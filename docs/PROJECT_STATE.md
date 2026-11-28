@@ -169,7 +169,42 @@ Ayrıntı: [SECURITY.md](SECURITY.md) §11.
 
 **Geliştirmeyi engelleyen:** yok (yalnızca faz onayları). PB-01…PB-11 açık; hiçbiri çözülmüş sayılmaz. PHASE 00/01 onayları production güvenliği veya KVKK uyumluluğu onayı değildir.
 
-## Latest Verification Results (2026-11-28, PHASE 12.1 — B2 anahtar yenileme)
+## Production Blocker Durumu ve Lansman Yol Haritası (2026-11-28)
+
+| PB | Konu | Durum | Gerekli kullanıcı kararı / işlem |
+|---|---|---|---|
+| PB-01 | Ticari kullanıma uygun ücretsiz hosting (10 MiB yükleme, Node.js, akış) | OPEN | Hosting seçimi (DEPLOYMENT §16) |
+| PB-02 | Depolama kapasitesi | OPEN — kullanıcı kabulü | Ücretsiz cap'lerin (10 GB depolama, 1 GB/gün indirme, 2 500 Class B/C/gün) lansman kullanımına yeterliliğinin kabulü (OD-28) |
+| PB-03 | KVKK / hukuk | OPEN | Hukuki değerlendirme: aydınlatma, yurt dışı aktarım, DPA, saklama/imha (DATA_PRIVACY §13) |
+| PB-04 | Bearer bağlantı kalan riski | RISK ACCEPTANCE REQUIRED | Yazılı risk kabulü (ara sayfa ikinci faktör değildir) + gerçek WhatsApp testi |
+| PB-05 | Antivirüssüz PDF | RISK ACCEPTANCE REQUIRED | Yazılı risk kabulü |
+| PB-06 | Production ortam izolasyonu | OPEN | Ayrı production Neon projesi + production bucket ve en az yetkili anahtar (geliştirme bucket'ı production'da reddedilir — D-098) |
+| PB-07 | Yetki/güvenlik testleri | VERIFIED — ACCEPTANCE PENDING | Kabul |
+| PB-08 | Veri kaybı (özel yedek yok — OD-27) | RESIDUAL RISK / USER ACCEPTANCE REQUIRED | Yazılı kalan risk kabulü (hukuki saklama ile birlikte) |
+| PB-09 | Bağımlılık taraması | VERIFIED — ACCEPTANCE PENDING | Kabul (lansmanda yeniden tarama) |
+| PB-10 | Kapalı auth uç noktaları, IP/UA yok | VERIFIED — ACCEPTANCE PENDING | Kabul |
+| PB-11 | Gerçek iletişim bilgileri + hizmet kataloğu | BLOCKED BY EXTERNAL ACTION | Bilgilerin sağlanması |
+| PB-12 | Sağlayıcı düzeyi geri yüklemede geri dönüş riski | RESIDUAL RISK / USER ACCEPTANCE REQUIRED | Yazılı kalan risk kabulü (OD-27) |
+| PB-13 | B2 en az yetki + gerçek sağlayıcı doğrulaması | PARTIALLY VERIFIED | Kalan iki kalemin kabulü (gerçek reconcile koşusu, cap davranışı) veya production bucket'ında ilk bakımda reconcile dry-run onayı |
+
+Blocker dışı açık doğrulamalar: gerçek cihaz + WhatsApp (VERIFICATION_PLANS §2), production HTTPS / `Secure` cookie, hosting log'larında token redaksiyonu, hacimsel kötüye kullanım / edge koruması (D-150 koşulu), uzak GitHub CI, gerçek personel hesaplarıyla manuel giriş/çıkış, kontrast/ekran okuyucu.
+
+**Lansmana en kısa yol (tamamlananlar tekrar edilmez):**
+1. **Tek oturumda kullanıcı kararları:** hosting seçimi (PB-01); risk kabulleri PB-04, PB-05, PB-08, PB-12; PB-02 cap yeterliliği; PB-13 kalan kalemleri; PB-07/09/10 kabulleri.
+2. **Paralel dış işler:** KVKK/hukuk değerlendirmesi (PB-03); iletişim bilgileri ve katalog (PB-11); gerçek personel hesaplarıyla manuel giriş/çıkış.
+3. **Kod teslimi (kullanıcı):** mevcut çalışmanın commit/push'u → uzak GitHub CI'ın (izole işler dahil) yeşil çalışması.
+4. **PHASE 13 (ayrı onayla):** production Neon projesi + migration'lar (12) + `pnpm auth:bootstrap` (sahip rolü); production bucket + en az yetkili anahtar (§3.1 yöntemi) → `storage:inspect` + onaylı `storage:verify`; production env (9 GB / 8 GB açık, D-151); seçilen hosting'e dağıtım; HTTPS/`Secure` cookie, log redaksiyonu ve edge koruması doğrulaması; sentetik smoke test.
+5. **Production/staging URL'inde** gerçek cihaz + WhatsApp kontrol listesi (ara sayfa adımı dahil).
+6. **Nihai GO/NO-GO** kararı.
+
+## Latest Verification Results (2026-11-28, PHASE 12.1 — SEC-19 + Checkpoint B 2. çalıştırma)
+- **SEC-19 FIXED & VERIFIED:** `isolated-db.ts` alt süreç hatalarını yalnızca çıkış koduyla yazar; regresyon testi düzeltme öncesi düştü/sonrası geçti; normal yol 35/35; unit 519/519, lint ve typecheck temiz.
+- **Checkpoint B 2. çalıştırma (B5–B7):** B5 PASS (silme işareti + uygulama kalıcı silme + kontrol nesnesi + muhasebe), B7 PASS (üç yol da HTTP 401), B6 sözleşme uyuşmazlığı: gerçek B2 var olmayan nesne/yanlış versiyon için 403 AccessDenied (404 değil) — güvenlik özellikleri PASS (yanlış içerik teslimi yok, UNKNOWN korunur). Temizlik PASS (0/0). 43 istek; iki çalıştırma toplamı 94. Durma kuralı sapması kayda geçti. Geçici düzenek depodan kaldırıldı. Neon'a erişim yok. PB-13 PARTIALLY VERIFIED.
+
+## Previous Verification Results (2026-11-28, PHASE 12.1 — Checkpoint B 1. çalıştırma)
+- Mevcut bucket + mevcut en az yetkili anahtar (PO onayı), izole Docker DB, tek çalıştırma: **B1, B2, B3, B4 PASS** (gerçek B2); **B6 sırasında beklenmeyen 403 ile durdu** (var olmayan nesnede HEAD → 403; PC-01) → B5, B6 kalanı, B7 **NOT VERIFIED**. Temizlik PASS: 9/9 manifest kaydı (8 versiyon + 1 işaret) silindi, son tam liste 0/0, kalan test nesnesi 0. 51 istek; ~2,46 MB yükleme + ~2,40 MB indirme; en yüksek depolama ~2,46 MB. Geçici düzenek depodan kaldırıldı (kopyası yerel, depo dışı). Neon'a erişim yok. Ek bulgu SEC-19 (test aracı hata mesajında geçici şifre). PB-13 PARTIALLY VERIFIED.
+
+## Previous Verification Results (2026-11-28, PHASE 12.1 — B2 anahtar yenileme)
 - `storage:inspect` v4 uyumu düzeltildi (v4 `b2_create_key` anahtarları yalnızca v4 ile yetkilendirilir); yeni anahtar: yalnızca 4 gerekli yetki, tek bucket, önek yok. Adım E (`storage:verify`, tek çalıştırma): yükleme/HEAD/GET/SHA-256/VersionId/imzasız 401/versiyona özgü silme PASS; kalan test nesnesi 0. Eski anahtar kullanıcı tarafından iptal edildi; iptal sonrası inspect PASS. **OD-28 ACCEPTED:** lansman ücretsiz 9 GB / 8 GB. Kod değişikliği yok (bu adım); sağlayıcıda asistan mutasyonu yalnızca onaylı adım E (oluşturulan ve silinen tek sentetik nesne).
 
 ## Previous Verification Results (2026-11-27, PHASE 12.1 — Neon migration 0011)

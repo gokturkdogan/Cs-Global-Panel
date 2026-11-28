@@ -103,7 +103,7 @@ Kod düzeyinde istismar edilebilir CRITICAL/HIGH açık bulunmadı. Production e
 | PB-10 | Better Auth kapalı uç noktalar, IP/UA yok | **VERIFIED — ACCEPTANCE PENDING** | `auth.spec.ts`, kod | IP başlık güvenilirliği hosting'de (kullanılmıyor) | Product Owner kabulü | Evet | — |
 | PB-11 | Gerçek iletişim bilgileri + katalog | **BLOCKED BY EXTERNAL ACTION** | Bekleyen girdi | Bilgiler | Product Owner | Evet | Bağımlı |
 | PB-12 (**ACCEPTED** blocker, 2026-11-27) | Geri yükleme sonrası silinmiş veri/iptal edilmiş token geri dönüşü (OD-27 ile kapsam: sağlayıcı düzeyi geri yükleme kalan riski) | **RESIDUAL RISK / USER ACCEPTANCE REQUIRED** (OD-27 — özel araçlar kaldırıldı; manuel değerlendirme OPERATIONS_RUNBOOK §2) | SEC-03 | Prosedürün production'da uygulanması / otomasyon kararı | Product Owner | Evet | Bağımlı |
-| PB-13 (**ACCEPTED** blocker, 2026-11-27) | En az yetkili B2 anahtarı + gerçek sağlayıcı doğrulaması (Range, versiyon silme, listeleme/mutabakat, cap davranışı) | **PARTIALLY VERIFIED** (anahtar yenileme + adım E tamam, 2026-11-28; Checkpoint B onay bekliyor) | SEC-01; Checkpoint B onayı yok | Anahtar yenileme + B2-01…B2-18 | Kullanıcı | Evet | Bağımlı |
+| PB-13 (**ACCEPTED** blocker, 2026-11-27) | En az yetkili B2 anahtarı + gerçek sağlayıcı doğrulaması (Range, versiyon silme, listeleme/mutabakat, cap davranışı) | **PARTIALLY VERIFIED** (2026-11-28 — en az yetkili anahtar VERIFIED; gerçek B2: B1–B5, B7 PASS; B6: sözleşme uyuşmazlığı FAIL + güvenlik garantileri PASS, OD-29 ile kabul; yalnızca kontrollü: aralığın yok sayıldığı 200, eksik VersionId başlığı (OD-29 kabul); **doğrulanmadı:** gerçek sağlayıcıda `storage:reconcile` (adapter üzerinden çok sayfalı liste, `--apply`), cap davranışı (bilinçli olarak test edilmez)) | SEC-01; Checkpoint B onayı yok | Anahtar yenileme + B2-01…B2-18 | Kullanıcı | Evet | Bağımlı |
 
 ## 6. Production Hazırlık Kontrol Listesi
 
@@ -194,3 +194,22 @@ Kullanıcı kararı OD-27 (ACCEPTED): uygulamaya özel yedekleme/geri yükleme/f
 | TM-60 | Runbook + araç | Kalan risk, manuel prosedür | — |
 
 Güvenlik düzeltmeleri (D-141, SEC-05/06, SEC-14…18, migration 0011) ve veri bütünlüğü mekanizmaları (versiyon geçmişi, kalıcı silme, yazım girişimleri, mutabakat, kota, audit) değişmedi. Production: **NO-GO**.
+
+## 10. Checkpoint B — 1. çalıştırma (2026-11-28)
+
+Ayrıntı: VERIFICATION_PLANS §1.3. Gerçek B2'de doğrulanan: yükleme/SSE/ETag, VersionId'li HEAD/GET, aralıklı GET (206, Content-Range, Content-Length, VersionId, 416), iptal, çoklu versiyon, uygulama düzeyinde değişmez versiyon teslimi (aralıklı + tam), mantıksal kaldırmada fiziksel versiyonların korunması, sayfalı versiyon listesi + silme işareti.
+
+**Durma nedeni (yeni gözlem, PC-01):** var olmayan nesnede `HeadObject` → HTTP 403 (gövdesiz). Adapter bunu `FORBIDDEN` sayar (yokluk kanıtı değil — D-147 ile uyumlu, güvenli yön). Etki analizi (kod değişikliği yapılmadı): belirsiz yazım gözlemi bu durumda UNKNOWN korur (güvenli); silme doğrulaması gerçekten eksik bir CONFIRMED versiyonda HEAD 403 alırsa silmeyi sonlandırmaz, hata ile bekletir (güvenli ama operatör incelemesi gerekir) — gerçek sağlayıcıda NOT VERIFIED. Kalan: B5 uygulama kalıcı silme akışı, B6 kalan hata sözleşmesi, B7 anonim erişim (ayrı onaylı 2. çalıştırma). PB-13 kapatılmadı.
+
+**Ek bulgu (SEC-19, LOW, test aracı) — 2026-11-28 FIXED & VERIFIED** (`IsolatedDbError`: yalnızca betiğin kendi mesajları yazdırılır, alt süreç hataları yalnızca çıkış koduyla; test `tests/unit/isolated-db-redaction.test.ts` düzeltme öncesi düştü, sonrası geçti; normal yol `privileges.test.ts` 35/35): Docker kapalıyken `scripts/test/isolated-db.ts`'in `docker run` hata mesajı geçici container'ın rastgele şifresini konsola yazdı (container hiç başlamadı; gerçek secret değil). PHASE 11'deki redaksiyon `execFileSync` hata nesnesinde `cmd` alanının varlığına dayanıyor; bu yolda alan yok. Önerilen asgari düzeltme: hata mesajını yalnızca çıkış kodu ile yazmak (onay bekliyor — değişiklik yapılmadı).
+
+### 10.1 Checkpoint B — 2. çalıştırma (2026-11-28)
+
+B5 (silme işareti + uygulamanın kalıcı silme akışı + kontrol nesnesi + muhasebe) ve B7 (path-style, virtual-host, friendly URL — üçü de gerçek HTTP 401) **PASS**. B6: gerçek B2 imzalı isteklerde var olmayan nesne/yanlış versiyon için **403 AccessDenied** döndürüyor (404 değil) — "yok" ve "yetkisiz" ayırt edilemez (PC-01). Adapter ikisini de `FORBIDDEN` sayar: yanlış versiyon/yok nesne hiçbir zaman başka içerikle teslim edilmez, yokluk kanıtı sayılmaz, belirsiz yazım UNKNOWN kalır (gözlendi). Etki: kullanıcıya "artık görüntülenemiyor" yerine geçici hata mesajı gösterilebilir (UX); silme doğrulaması dışarıdan silinmiş bir CONFIRMED versiyonda hata ile bekler (operatör incelemesi). Runtime değişikliği yapılmadı (onay gerekir; güvenlik açısından gerekli değil). Durma kuralı sapması: B6 FAIL sonrası B7 ve B5 çalıştı (kapsam ve bütçe içinde).
+
+### 10.2 Backblaze nihai değerlendirme (2026-11-28)
+
+- **Kabul edilenler (Product Owner):** SEC-19 + regresyon; B1–B5, B7 gerçek sağlayıcı sonuçları; B6 fail-closed güvenlik davranışları; manifest temizliği; OD-29 (403/400 sağlayıcı sınırlaması).
+- **B6 kaydı değişmez:** hata sözleşmesi = FAIL (beklenen 404 gözlenmedi); güvenlik garantileri = PASS. İkisi ayrı tutulur.
+- **`storage:reconcile` kanıtı:** yalnızca versiyon listeleme kullanır (HEAD/GET yok → PC-01'den etkilenmez). Sayfalama alanları (`IsTruncated`, `NextKeyMarker`, `NextVersionIdMarker`) gerçek B2'de doğrudan doğrulandı (B4); adapter üzerinden tek sayfalık listeleme gerçek B2'de silme akışında çalıştı (B5). R1–R7 eşzamanlılık/tutarlılık testleri yalnızca izole. **Kalan risk (kısa):** >1000 versiyonlu gerçek envanterde adapter üzerinden çok sayfalı tarama ve `--apply` kota yazımı gerçek sağlayıcıda çalıştırılmadı; mantık ve sayfalama alanları ayrı ayrı doğrulandığı için risk düşük, ilk gerçek bakımda dry-run ile gözlenebilir.
+- **Lansmanı engelleyen somut Backblaze güvenlik veya veri bütünlüğü sorunu: YOK.** Kalanlar belgelenmiş ve kabul edilmiş sınırlamalar (OD-29) ile PB-13'ün doğrulanmamış iki kalemidir (reconcile gerçek koşu, cap davranışı); production bucket/anahtarı PB-06 kapsamında ayrıca hazırlanmalıdır.

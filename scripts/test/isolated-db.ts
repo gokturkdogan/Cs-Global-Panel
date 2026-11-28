@@ -34,6 +34,12 @@ if (command.length === 0) {
 }
 
 const secret = () => randomBytes(24).toString("hex");
+
+/**
+ * Bu betiğin kendi (değer içermeyen) hata mesajları. Alt süreç hataları (`execFileSync`) tam komut satırını —
+ * geçici şifreler dahil — mesajında taşır; bunlar yalnızca çıkış koduyla raporlanır (PHASE 12.1, SEC-19).
+ */
+class IsolatedDbError extends Error {}
 const container = `cs-global-isolated-${randomBytes(4).toString("hex")}`;
 const ownerPassword = secret();
 const runtimePassword = secret();
@@ -74,7 +80,7 @@ async function waitForDatabase(): Promise<void> {
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
   }
-  throw new Error("Geçici veritabanı zamanında hazır olmadı");
+  throw new IsolatedDbError("Geçici veritabanı zamanında hazır olmadı");
 }
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
@@ -113,7 +119,8 @@ try {
   );
   await waitForDatabase();
   const port = docker(["port", container, "5432/tcp"], { quiet: true }).split(":").pop();
-  if (port === undefined || !/^\d+$/.test(port)) throw new Error("Container portu okunamadı");
+  if (port === undefined || !/^\d+$/.test(port))
+    throw new IsolatedDbError("Container portu okunamadı");
 
   const env: NodeJS.ProcessEnv = {
     ...process.env,
@@ -153,14 +160,15 @@ try {
 
   for (const script of ["scripts/db/init.ts", "scripts/db/migrate.ts"]) {
     const code = await run(process.execPath, [script], env);
-    if (code !== 0) throw new Error(`${script} başarısız`);
+    if (code !== 0) throw new IsolatedDbError(`${script} başarısız`);
   }
   exitCode = await run(command[0]!, command.slice(1), env);
 } catch (error) {
-  // `execFileSync` hata mesajı tam komut satırını (geçici şifreler dahil) içerir → yazdırılmaz.
+  // `execFileSync` hata mesajı tam komut satırını (geçici şifreler dahil) içerir → yazdırılmaz; yalnızca
+  // bu betiğin kendi mesajları gösterilir (SEC-19: hata nesnesinde `cmd` alanı her zaman bulunmuyor).
   const status = (error as { status?: unknown }).status;
   console.error(
-    `[isolated-db] ${error instanceof Error && !("cmd" in error) ? error.message : `komut başarısız (çıkış kodu ${typeof status === "number" ? status : "bilinmiyor"})`}`,
+    `[isolated-db] ${error instanceof IsolatedDbError ? error.message : `komut başarısız (çıkış kodu ${typeof status === "number" ? status : "bilinmiyor"})`}`,
   );
   exitCode = 1;
 } finally {

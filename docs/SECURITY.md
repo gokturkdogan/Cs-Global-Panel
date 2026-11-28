@@ -240,6 +240,8 @@ Gerçek müşteri verisiyle production **açılmaz**, şunlar tamamlanana kadar:
 
 > **PHASE 12 durumları (2026-11-27):** PB-01 OPEN; PB-02 BLOCKED BY EXTERNAL ACTION; PB-03 OPEN; PB-04, PB-05 RISK ACCEPTANCE REQUIRED; PB-06 OPEN; PB-07, PB-09, PB-10 VERIFIED — ACCEPTANCE PENDING; PB-08 PARTIALLY VERIFIED; PB-11 BLOCKED BY EXTERNAL ACTION; PB-12 OPEN; PB-13 BLOCKED BY EXTERNAL ACTION. Ayrıntı ve kanıt: [SECURITY_AUDIT.md](SECURITY_AUDIT.md) §5. Hiçbiri kapatılmadı.
 >
+> **2026-11-28:** PB-13 PARTIALLY VERIFIED (anahtar + Checkpoint B; OD-29 sağlayıcı sınırlaması kabul edildi; gerçek sağlayıcıda reconcile ve cap davranışı doğrulanmadı). PB-02: lansman ücretsiz 9/8 GB (OD-28).
+>
 > **PHASE 12.1 (2026-11-27):** PB-12 ve PB-13 kullanıcı tarafından production blocker olarak kabul edildi. Durum değişiklikleri: PB-04 — D-141 otomatik önizleme riskini azalttı, kalan risk (bearer link) açık; PB-12 OPEN (kilitleme + karantina raporu eklendi, başlamış silme tespit edilemez); PB-13 BLOCKED BY EXTERNAL ACTION (yeni anahtar + Checkpoint B). Diğerleri değişmedi; hiçbiri kapatılmadı ([SECURITY_AUDIT.md](SECURITY_AUDIT.md) §8).
 
 ## 12. PHASE 04 Güvenlik Notları

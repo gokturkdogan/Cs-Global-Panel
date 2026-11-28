@@ -2,6 +2,36 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [PHASE 12.1 — Backblaze nihai kabul] — 2026-11-28
+
+### Changed
+- **OD-29 (ACCEPTED):** Backblaze 403/400 sağlayıcı sınırlaması ve operasyonel etkileri kabul edildi; runtime değişmez; 403 yokluk kanıtı değildir; anahtar yetkileri genişletilmez.
+- **D-147 → ACCEPTED** (gerçek/kontrollü kanıt ayrımı ve B6 sözleşme uyuşmazlığı ayrı kayıtlı). **PB-13 PARTIALLY VERIFIED** (gerçek reconcile koşusu ve cap davranışı doğrulanmadı).
+- Prosedür sapması (Checkpoint B 2. çalıştırma, B6 sonrası devam) DECISION_LOG §D'ye kaydedildi.
+- PROJECT_STATE: tek tablo halinde kalan production blocker'ları ve lansman yol haritası.
+- Yalnızca dokümantasyon; kod veya sağlayıcı değişikliği yok.
+
+## [PHASE 12.1 — SEC-19 ve Checkpoint B 2. çalıştırma] — 2026-11-28
+
+### Fixed
+- SEC-19: `scripts/test/isolated-db.ts` alt süreç hatasında komut satırını (geçici şifreler) yazdırmaz; yalnızca kendi mesajları veya çıkış kodu. Test: `tests/unit/isolated-db-redaction.test.ts`.
+
+### Verified (gerçek Backblaze B2)
+- B5 (silme işareti, uygulama kalıcı silme akışı, kontrol nesnesi, muhasebe) ve B7 (anonim erişim: path-style / virtual-host / friendly URL — 401) PASS. Bucket başlangıçtaki boş duruma döndü.
+
+### Found
+- PC-01 genişledi: var olmayan nesne ve yanlış VersionId için GET/HEAD → 403 (404 değil); adapter FORBIDDEN (güvenli yön); runtime değişikliği yok.
+
+## [PHASE 12.1 — Checkpoint B 1. çalıştırma] — 2026-11-28
+
+### Verified (gerçek Backblaze B2)
+- B1 yükleme/bütünlük, B2 aralıklı GET (206/Content-Range/Length/VersionId/416/iptal), B3 çoklu versiyon + uygulama düzeyinde değişmez teslim + mantıksal kaldırmada fiziksel koruma, B4 sayfalı versiyon listesi PASS. Bucket başlangıçtaki boş duruma döndü (kalan test nesnesi 0).
+
+### Found
+- PC-01: var olmayan nesnede `HeadObject` → HTTP 403 (404 değil); adapter FORBIDDEN (güvenli yön). Çalıştırma durma kuralıyla durdu; B5/B6/B7 NOT VERIFIED.
+- SEC-19 (LOW): `isolated-db.ts` Docker başlatma hatasında geçici şifreyi yazdırdı (düzeltme onay bekliyor).
+- Kod değişikliği yok; geçici test düzeneği kaldırıldı.
+
 ## [PHASE 12.1 — OD-28 ve B2 anahtar yenilemesinin tamamlanması] — 2026-11-28
 
 ### Changed

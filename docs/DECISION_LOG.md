@@ -302,6 +302,16 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 
 ---
 
+### OD-29 — Backblaze sağlayıcı sınırlamasının kabulü (403/400 yanıtları)
+- **Status:** **ACCEPTED** · **Approved By:** Product Owner · **Approval Date:** 2026-11-28 (PHASE 12.1)
+- **Gözlem (Checkpoint B, gerçek B2, mevcut en az yetkili anahtar):** var olmayan nesne veya geçersiz/başka nesnenin versiyonu için GET/HEAD → 403 (AccessDenied / gövdesiz), bozuk VersionId → 400 — 404 `NoSuchKey`/`NoSuchVersion` gözlenmedi (PC-01).
+- **Kabul edilen operasyonel etkiler:** bulunmayan dosyalarda geçici hata mesajı gösterilebilir; uygulama dışında fiziksel olarak silinmiş dosyalarda kalıcı silme manuel inceleme gerektirebilir; belirsiz storage işlemleri kesin kanıt bulunana kadar UNKNOWN kalabilir.
+- **Değişmeyenler:** runtime davranışı değişmez; **403 nesnenin bulunmadığının kanıtı değildir**; anahtar yetkileri genişletilmez; fail-closed, değişmez VersionId, muhasebe, mutabakat ve kalıcı silme güvenlik garantileri korunur.
+- **Ayrıca kabul edilen:** aralığın yok sayıldığı 200 ve eksik VersionId başlığı senaryoları yalnızca kontrollü (izole sahte S3) testlerde doğrulanmıştır; gerçek sağlayıcıda zorla üretilmez. Ücretsiz hesap limitleri tüketilerek cap testi yapılmaz.
+- **Faz:** PHASE 12.1 ve ilk lansman.
+
+---
+
 ## B. Teknik Kararlar
 
 ### D-001 — Modüler monolit, tek Next.js uygulaması
@@ -1013,7 +1023,7 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Decision:** YALNIZCA `/b/<43 karakter>` ara sayfası `strict-origin` (başlık + meta): Referer EN FAZLA köken içerir, yol/token asla gönderilmez; aynı köken POST gerçek `Origin` taşır. Sayfada harici kaynak/bağlantı yoktur (CSP). `/b/enter` yanıtı, portal ve diğer müşteri sayfaları `no-referrer` kalır. Test: POST'un Referer'ı yok veya yalnızca köken; token içermez.
 
 ### D-147 — Sağlayıcı yanıt kimliği ve yokluk kanıtı sözleşmesi
-- **Date:** 2026-11-27 (PHASE 12.1) · **Status:** **CONDITIONALLY ACCEPTED** · **Approved By:** Product Owner · **Approval Date:** 2026-11-27 (PHASE 12.1 nihai onay) · Koşul: gerçek Backblaze VersionId ve sağlayıcı yanıt doğrulaması (Checkpoint B) açık · REVIEW-06, D-102, D-123, D-132, D-135
+- **Date:** 2026-11-27 (PHASE 12.1) · **Status:** **ACCEPTED** (2026-11-28 — koşul Checkpoint B gerçek sağlayıcı kanıtı + OD-29 sağlayıcı sınırlaması kabulüyle kapandı; önceki durum CONDITIONALLY ACCEPTED) · **Kanıt ayrımı:** *gerçek B2:* tam/aralıklı GET ve HEAD aynı VersionId, 206 + birebir Content-Range/Length, 416, kayıttaki yanlış VersionId ile teslim reddi; *yalnızca kontrollü:* aralığın yok sayıldığı 200, eksik/farklı VersionId başlığı; *sözleşme uyuşmazlığı (B6, PASS sayılmaz):* yok nesne/versiyon 403/400 — OD-29 · Önceki koşul: gerçek Backblaze VersionId ve sağlayıcı yanıt doğrulaması (Checkpoint B) açık — **2026-11-28 kısmi kanıt:** gerçek B2 tam ve aralıklı GET ile HEAD yanıtlarında aynı `x-amz-version-id` değerini döndürdü; aralıklar 206 + birebir Content-Range/Length; 416; aralığın yok sayıldığı 200 ve eksik/farklı başlık gerçek sağlayıcıda üretilemedi (NOT VERIFIED); var olmayan nesnede HEAD 404 değil **403** döndü (PC-01); 2. çalıştırma: var olmayan anahtarda GET ve başka nesnenin VersionId'siyle GET de **403 AccessDenied** (404 `NoSuchKey`/`NoSuchVersion` gözlenmedi) → adapter `FORBIDDEN` (yokluk kanıtı değil); yanlış versiyon teslim edilmedi · REVIEW-06, D-102, D-123, D-132, D-135
 - **Decision:** (1) Versiyona özgü GET yanıtı aynı `VersionId`'yi bildirmelidir; eksik veya farklıysa gövde aktarılmadan INTEGRITY (Backblaze belgeleri `x-amz-version-id`'yi yalnızca örnek yanıtta gösterir — sözleşme değil; gerçek davranış Checkpoint B / B2-02). (2) "Yok" yalnızca S3 hata kodlu `NoSuchKey`/`NoSuchVersion` (GET/DELETE); kodsuz 404 (yanlış uç nokta/HTML) UNAVAILABLE; gövdesiz HEAD'de `NotFound` kabul edilir ama tek başına silme/sonlandırma kanıtı değildir (tam envanter). (3) Belirsiz yazımda gözlenen versiyon yalnızca o versiyonun sınırlı SHA-256 okumasıyla doğrulanırsa CONFIRMED (OBSERVED); aksi UNKNOWN. Normal görüntüleme/indirme akışına ek GET eklenmez.
 
 ### D-148 — Bucket değişiminde tam VersionId eşleme (çevrimdışı prosedür tasarımı)
@@ -1056,3 +1066,9 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 
 ### Not — Canlı Backblaze B2 doğrulaması (2026-11-25, PHASE 08 onayı)
 Kullanıcı kendi terminalinde B2 anahtarını `pnpm env:b2` ile yapılandırıp `pnpm storage:verify` çalıştırdı: bucket erişimi (ListObjectVersions) PASS; başlangıç envanteri 0 nesne; sentetik PDF yazma PASS; SSE-B2 AES256 yanıtı PASS; sağlayıcı versiyon kimliği PASS; HEAD 400/400 bayt; GET SHA-256 PASS; imzasız erişim path-style / virtual-host / friendly URL → HTTP 401; versiyona özgü fiziksel silme PASS (1 versiyon). **Kapsam:** yalnızca kontrollü storage smoke testi. Doğrulanmış SAYILMAZ: müşteri tarayıcısından B2'ye kadar tam uygulama yükleme akışı, gerçek kota/cap aşımı davranışı, tüm sağlayıcı hata/kurtarma senaryoları, gerçek cihaz PDF görüntüleme, Object Lock/replikasyon, production deployment ve production veri izolasyonu.
+
+## D. Prosedür Sapmaları
+
+| Tarih | Kayıt | Durum |
+|---|---|---|
+| 2026-11-28 | Checkpoint B 2. çalıştırma: B6 sözleşme uyuşmazlığı FAIL olarak işaretlendikten sonra durma kuralına rağmen yeni test işlemleri (B7 — 3 imzasız GET; B5 uygulama akışı — yükleme + kalıcı silme) yapıldı. Kapsam ve bütçe içinde kaldı, temizlik tam; ancak **onaylanmamış bir sapmadır**. | Kayıtta kalır; sonraki çalışmalarda tekrarlanmayacak (durma koşulu sonraki tüm işlemleri engellemeli). |

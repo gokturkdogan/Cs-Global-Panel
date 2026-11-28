@@ -228,3 +228,7 @@ Elle çalıştırılır, otomatik testlerde yoktur: bucket erişimi + sınırlı
 ## OD-28 — Ücretsiz plan ile lansman (2026-11-28)
 
 İlk production lansmanı: `STORAGE_MAX_TOTAL_BYTES=9000000000`, `STORAGE_WARNING_BYTES=8000000000`, `MAX_PDF_SIZE_BYTES=10485760` (production'da açıkça — D-151). 100 GB / 90 GB hedefi ve yıllık ~10 USD bütçe (OD-26) lansman sonrası kapasite artışı için geçerlidir; artış ayrı kullanıcı onayıyla, ödeme yöntemi eklenmeden önce yapılamaz; otomatik geçiş yok. Runtime anahtarı en az yetkili (`listFiles, readFiles, writeFiles, deleteFiles`; 2026-11-28 yenilendi, eski anahtar iptal edildi).
+
+### Checkpoint B gözlemi (2026-11-28, gerçek B2)
+
+Var olmayan nesne anahtarında `HeadObject` gövdesiz **HTTP 403**, `GetObject` **403 AccessDenied** döndü; başka nesnenin VersionId'siyle GET de 403 AccessDenied, bozuk VersionId 400 InvalidRequest (beklenen 404 değil; neden doğrulanmadı). Bu anahtarla yokluk ve yetkisizlik sağlayıcı yanıtından ayırt edilemez. Adapter bu yanıtı `FORBIDDEN` sayar — yokluk kanıtı olarak KULLANILMAZ (D-147). Yokluk kararları tam versiyon envanterine dayanmaya devam eder (D-116/D-123).
