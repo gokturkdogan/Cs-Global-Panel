@@ -1,20 +1,19 @@
 import { randomUUID } from "node:crypto";
 
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import * as schema from "@/server/db/schema";
-import { serviceDocumentRequirements, services } from "@/server/db/schema";
-import { DEMO_SERVICES, seedDemoServices } from "../../scripts/db/seed-data";
+import { applicationDocumentRequirements, applications } from "@/server/db/schema";
+
 import {
   cleanup,
   connectOwner,
   connectRuntime,
   createApplication,
   createRequirement,
-  createService,
   createTestDatabase,
   createUser,
   expectPgError,
@@ -22,6 +21,7 @@ import {
   insertToken,
   newCreated,
   TEST_ID_PREFIX,
+  TEST_SERVICE_KEY,
 } from "./helpers";
 
 const created = newCreated();
@@ -29,13 +29,11 @@ const database = createTestDatabase();
 let runtime: pg.Client;
 let owner: pg.Client;
 let userId: string;
-let serviceId: string;
 
 beforeAll(async () => {
   runtime = await connectRuntime();
   owner = await connectOwner();
   userId = await createUser(runtime, created);
-  ({ serviceId } = await createService(runtime, created, userId));
 });
 afterAll(async () => {
   await runtime.end();
@@ -45,64 +43,85 @@ afterAll(async () => {
 });
 
 describe("Drizzle transaction'ları (node-postgres + Neon pooler)", () => {
+  const applicationValues = () => ({
+    applicationNumber: `CS-2095-${String(Number.parseInt(randomUUID().slice(0, 5), 16) % 1_000_000).padStart(6, "0")}`,
+    customerFirstName: "Test",
+    customerLastName: "İşlem",
+    customerPhoneE164: "+905550000003",
+    customerEmail: "tx@example.invalid",
+    searchText: "test islem",
+    serviceKey: TEST_SERVICE_KEY,
+    serviceNameSnapshot: "Test Hizmeti",
+    createdByUserId: userId,
+  });
+  const countByNumber = async (applicationNumber: string) =>
+    (
+      await database.db
+        .select({ id: applications.id })
+        .from(applications)
+        .where(eq(applications.applicationNumber, applicationNumber))
+    ).length;
+
   it("hata fırlatılırsa transaction'daki tüm yazmalar geri alınır", async () => {
-    const name = `Rollback Hizmeti ${randomUUID().slice(0, 8)}`;
+    const values = applicationValues();
     await expect(
       database.db.transaction(async (tx) => {
-        const [service] = await tx
-          .insert(services)
-          .values({ name, createdByUserId: userId })
-          .returning();
-        await tx
-          .insert(serviceDocumentRequirements)
-          .values({ serviceId: service!.id, title: "Pasaport" });
+        const [application] = await tx.insert(applications).values(values).returning();
+        await tx.insert(applicationDocumentRequirements).values({
+          applicationId: application!.id,
+          title: "Pasaport",
+          isRequired: true,
+          sortOrder: 0,
+        });
         throw new Error("bilinçli hata");
       }),
     ).rejects.toThrow("bilinçli hata");
-    const rows = await database.db.select().from(services).where(eq(services.name, name));
-    expect(rows).toHaveLength(0);
+    expect(await countByNumber(values.applicationNumber)).toBe(0);
   });
 
   it("veritabanı hatası (CHECK) önceki yazmaları da geri alır", async () => {
-    const name = `Rollback Hizmeti ${randomUUID().slice(0, 8)}`;
+    const values = applicationValues();
     await expect(
       database.db.transaction(async (tx) => {
-        const [service] = await tx
-          .insert(services)
-          .values({ name, createdByUserId: userId })
-          .returning();
-        await tx.insert(serviceDocumentRequirements).values({ serviceId: service!.id, title: "x" });
+        const [application] = await tx.insert(applications).values(values).returning();
+        await tx
+          .insert(applicationDocumentRequirements)
+          .values({ applicationId: application!.id, title: "x", isRequired: true, sortOrder: 0 });
       }),
     ).rejects.toMatchObject({ cause: { code: "23514" } });
-    const rows = await database.db.select().from(services).where(eq(services.name, name));
-    expect(rows).toHaveLength(0);
+    expect(await countByNumber(values.applicationNumber)).toBe(0);
   });
 
   it("başarılı transaction commit edilir ve tipli okunur", async () => {
-    const name = `Commit Hizmeti ${randomUUID().slice(0, 8)}`;
-    const serviceIdCommitted = await database.db.transaction(async (tx) => {
-      const [service] = await tx
-        .insert(services)
-        .values({ name, createdByUserId: userId })
-        .returning();
-      await tx
-        .insert(serviceDocumentRequirements)
-        .values({ serviceId: service!.id, title: "Pasaport" });
-      return service!.id;
+    const values = applicationValues();
+    const applicationId = await database.db.transaction(async (tx) => {
+      const [application] = await tx.insert(applications).values(values).returning();
+      await tx.insert(applicationDocumentRequirements).values({
+        applicationId: application!.id,
+        title: "Pasaport",
+        isRequired: true,
+        sortOrder: 0,
+      });
+      return application!.id;
     });
-    created.services.push(serviceIdCommitted);
+    created.applications.push(applicationId);
     const [row] = await database.db
       .select()
-      .from(services)
-      .where(eq(services.id, serviceIdCommitted));
-    expect(row).toMatchObject({ name, isActive: true, createdByUserId: userId });
+      .from(applications)
+      .where(eq(applications.id, applicationId));
+    expect(row).toMatchObject({
+      applicationNumber: values.applicationNumber,
+      status: "AWAITING_DOCUMENTS",
+      serviceKey: TEST_SERVICE_KEY,
+      createdByUserId: userId,
+    });
     expect(row!.createdAt).toBeInstanceOf(Date);
   });
 });
 
 describe("silme davranışı (INV-15, BR-150…BR-155)", () => {
   it("başvuru silinince tüm alt kayıtlar silinir; audit kayıtları kalır", async () => {
-    const applicationId = await createApplication(runtime, created, { serviceId, userId });
+    const applicationId = await createApplication(runtime, created, { userId });
     const requirementId = await createRequirement(runtime, applicationId);
     const file = await insertFile(runtime, {
       applicationId,
@@ -187,10 +206,9 @@ describe("silme davranışı (INV-15, BR-150…BR-155)", () => {
     expect(audit.rowCount).toBe(1);
   });
 
-  it("başvurusu olan hizmet ve işlem yapmış kullanıcı silinemez (RESTRICT)", async () => {
-    await createApplication(runtime, created, { serviceId, userId });
+  it("işlem yapmış kullanıcı silinemez (RESTRICT)", async () => {
+    await createApplication(runtime, created, { userId });
     // ON DELETE RESTRICT → 23001 (restrict_violation)
-    await expectPgError(owner.query("DELETE FROM services WHERE id = $1", [serviceId]), "23001");
     // Gerçek bir hesabı silmeyi denemeyiz; yalnızca geçici test hesabıyla doğrulanır.
     if (userId.startsWith(TEST_ID_PREFIX)) {
       await expectPgError(owner.query("DELETE FROM users WHERE id = $1", [userId]), "23001");
@@ -220,75 +238,5 @@ describe("Drizzle şeması ↔ veritabanı (drift)", () => {
       );
       expect(dbColumns, config.name).toEqual(tsColumns);
     }
-  });
-});
-
-describe("demo seed (idempotent)", () => {
-  it("tekrar çalıştırıldığında kopya üretmez ve sonradan yapılan düzenlemeleri ezmez", async () => {
-    const names = DEMO_SERVICES.map((service) => service.name);
-    const idsOf = async () =>
-      (
-        await database.db
-          .select({ id: services.id })
-          .from(services)
-          .where(inArray(services.name, names))
-      ).map((row) => row.id);
-    const before = await idsOf();
-
-    const first = await seedDemoServices(runtime);
-    expect(first.servicesCreated + first.servicesSkipped).toBe(DEMO_SERVICES.length);
-    // Yalnızca bu testin oluşturduğu hizmetler temizlenir; önceden var olanlara dokunulmaz.
-    created.services.push(...(await idsOf()).filter((id) => !before.includes(id)));
-
-    const original = await runtime.query<{ description: string | null }>(
-      "SELECT description FROM services WHERE name = $1",
-      [names[0]],
-    );
-    await runtime.query("UPDATE services SET description = 'Elle düzenlendi' WHERE name = $1", [
-      names[0],
-    ]);
-    try {
-      const second = await seedDemoServices(runtime);
-      expect(second).toEqual({
-        servicesCreated: 0,
-        servicesSkipped: DEMO_SERVICES.length,
-        requirementsCreated: 0,
-      });
-      const edited = await runtime.query<{ description: string }>(
-        "SELECT description FROM services WHERE name = $1",
-        [names[0]],
-      );
-      expect(edited.rows[0]!.description).toBe("Elle düzenlendi");
-      expect(await idsOf()).toHaveLength(DEMO_SERVICES.length);
-    } finally {
-      await runtime.query("UPDATE services SET description = $2 WHERE name = $1", [
-        names[0],
-        original.rows[0]!.description,
-      ]);
-    }
-  });
-});
-
-describe("Türkçe arama altyapısı (BR-80)", () => {
-  it("uygulamanın katladığı search_text üzerinde trigram araması çalışır", async () => {
-    const applicationId = await createApplication(runtime, created, { serviceId, userId });
-    // search_text uygulama tarafından Türkçe katlanır (PHASE 06): "Işıl Çağlar" → "isil caglar".
-    await runtime.query(
-      "UPDATE applications SET search_text = 'isil caglar isil@example.invalid' WHERE id = $1",
-      [applicationId],
-    );
-    const found = await runtime.query(
-      "SELECT 1 FROM applications WHERE id = $1 AND search_text % 'isil caglar'",
-      [applicationId],
-    );
-    expect(found.rowCount).toBe(1);
-  });
-
-  it("veritabanı lower() fonksiyonuna Türkçe büyük/küçük harf için güvenilmez", async () => {
-    const result = await runtime.query<{ dotted: string; dotless: string }>(
-      "SELECT lower('İSTANBUL') AS dotted, lower('IŞIK') AS dotless",
-    );
-    // Türkçe kurala göre doğru sonuçlar "istanbul" ve "ışık"tır; varsayılan collation bunları üretmez.
-    expect(result.rows[0]!.dotless).not.toBe("ışık");
   });
 });

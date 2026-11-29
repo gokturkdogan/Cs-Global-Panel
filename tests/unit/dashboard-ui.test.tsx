@@ -77,19 +77,20 @@ describe("dashboard sayaç tanımları (D-070)", () => {
 });
 
 describe("menü", () => {
-  it("dört öğe, iki hesap için aynı; ayarlar/hesap/çalışan yok", () => {
+  it("üç öğe, iki hesap için aynı; hizmet yönetimi (OD-31), ayarlar/hesap/çalışan yok", () => {
     expect(DASHBOARD_NAV_ITEMS.map((item) => item.label)).toEqual([
       "Genel Bakış",
       "Başvurular",
-      "Hizmetler",
       "İşlem Geçmişi",
     ]);
-    expect(JSON.stringify(DASHBOARD_NAV_ITEMS)).not.toMatch(/settings|account|employee|ayar/i);
+    expect(JSON.stringify(DASHBOARD_NAV_ITEMS)).not.toMatch(
+      /settings|account|employee|ayar|services|hizmet/i,
+    );
   });
 
   it("aktif öğe: Genel Bakış yalnızca tam eşleşmede, diğerleri alt sayfalarıyla", () => {
     expect(isNavItemActive("/dashboard", "/dashboard")).toBe(true);
-    expect(isNavItemActive("/dashboard", "/dashboard/services")).toBe(false);
+    expect(isNavItemActive("/dashboard", "/dashboard/audit-logs")).toBe(false);
     expect(isNavItemActive("/dashboard/applications", "/dashboard/applications/x")).toBe(true);
     expect(isNavItemActive("/dashboard/applications", "/dashboard/applicationsx")).toBe(false);
   });

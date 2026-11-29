@@ -1,26 +1,14 @@
 import type { Metadata } from "next";
 
-import { ErrorState } from "@/components/dashboard/error-state";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { ApplicationCreateForm } from "@/features/applications/components/application-create-form";
-import { listServiceOptions, type ServiceOption } from "@/features/applications/queries";
 import { requireStaff } from "@/server/auth/staff";
-import { getDb } from "@/server/db/client";
-import { pgErrorCode } from "@/server/db/errors";
 
 export const metadata: Metadata = { title: "Yeni Başvuru | CS Global" };
 
-/** Yeni başvuru: yalnızca aktif hizmetler seçilebilir (sunucu ayrıca doğrular — BR-21). */
+/** Yeni başvuru: hizmet kod içi katalogdan seçilir (OD-31); sunucu ayrıca doğrular. */
 export default async function NewApplicationPage() {
   await requireStaff();
-  let services: ServiceOption[] | null = null;
-  try {
-    services = (await listServiceOptions(getDb())).filter((service) => service.isActive);
-  } catch (error) {
-    console.error("[applications] Hizmet listesi okunamadı", {
-      code: pgErrorCode(error) ?? "unknown",
-    });
-  }
   return (
     <div className="grid gap-6">
       <PageHeader
@@ -32,7 +20,7 @@ export default async function NewApplicationPage() {
           { label: "Yeni Başvuru" },
         ]}
       />
-      {services === null ? <ErrorState /> : <ApplicationCreateForm services={services} />}
+      <ApplicationCreateForm />
     </div>
   );
 }

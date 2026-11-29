@@ -3,7 +3,7 @@ CS Global Customer Panel
 
 **CS Global Visa Management Platform** — CS Global'in vize danışmanlık süreçlerinde müşteri evraklarının toplanması, incelenmesi ve süreç takibi için geliştirilen web platformu.
 
-- **Şirket Yönetim Paneli:** İki sabit şirket hesabı (ADMIN ve EMPLOYEE, eşit yetkili) için başvuru, evrak inceleme ve hizmet yönetimi.
+- **Şirket Yönetim Paneli:** İki sabit şirket hesabı (ADMIN ve EMPLOYEE, eşit yetkili) için başvuru ve evrak inceleme. Hizmetler ve evrak listeleri kod içinde sabittir (`src/config/service-catalog.ts`, OD-31); uygulama içi hizmet yönetimi yoktur.
 - **Müşteri Paneli:** Başvuruya özel bağlantı ile doğrudan erişilen, mobil öncelikli evrak yükleme ve süreç takip ekranı.
 
 > Bu platform bir konsolosluk veya resmî vize başvuru sistemi değildir.
@@ -87,7 +87,6 @@ Tek veritabanı (D-059): Neon projesindeki `neondb` uygulama, migration, seed ve
 | `pnpm db:verify` | Salt okunur bağlantı kontrolü (sürüm, TLS, roller, tablolar, migration sayısı) | Hiçbir şey yazmaz |
 | `pnpm db:init` | En az yetkili `cs_app_runtime` rolünü oluşturur/şifresini eşitler, rol zaman aşımlarını tanımlar | Bu projeye ait olmayan tablo varsa durur |
 | `pnpm db:migrate` | Bekleyen migration'ları uygular (sahip rol, pooler olmayan bağlantı) | Önce `db:init` |
-| `pnpm db:seed` | Demo hizmet ve evrak şablonları ekler (idempotent; personel hesabı yok) | Gerçek katalog varken dikkat |
 | `pnpm db:studio` | Drizzle Studio'yu yalnızca `127.0.0.1`'de açar | Gerçek kişisel veri varken kullanmayın |
 | `pnpm db:generate` | Şema değişikliğinden yeni migration üretir (SQL incelenmeli) | Bağlantı gerekmez |
 | `pnpm db:check` | Migration dosyalarının tutarlılık kontrolü | Bağlantı gerekmez |

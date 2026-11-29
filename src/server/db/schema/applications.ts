@@ -11,10 +11,10 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import { SERVICE_KEY_MAX_LENGTH } from "../../../config/service-catalog";
 import { ACCESS_TOKEN_REVOKE_REASONS, APPLICATION_STATUSES } from "../../../config/statuses";
 import { users } from "./auth";
 import { auditTimestamps, inList, timestamptz } from "./helpers";
-import { services } from "./services";
 
 /**
  * Yıllık başvuru numarası sayacı (D-008, BR-10/BR-11). Numara başvuru transaction'ı içinde
@@ -46,9 +46,8 @@ export const applications = pgTable(
     customerPhoneE164: text("customer_phone_e164").notNull(),
     customerEmail: text("customer_email").notNull(),
     searchText: text("search_text").notNull(),
-    serviceId: uuid("service_id")
-      .notNull()
-      .references(() => services.id, { onDelete: "restrict" }),
+    /** Kod içi katalog anahtarı (OD-31, `src/config/service-catalog.ts`); hizmet tablosu yoktur. */
+    serviceKey: text("service_key").notNull(),
     serviceNameSnapshot: text("service_name_snapshot").notNull(),
     status: text("status", { enum: APPLICATION_STATUSES }).notNull().default("AWAITING_DOCUMENTS"),
     statusChangedAt: timestamptz("status_changed_at").notNull().defaultNow(),
@@ -71,7 +70,12 @@ export const applications = pgTable(
   (t) => [
     index("applications_created_at_idx").on(t.createdAt.desc()),
     index("applications_status_created_at_idx").on(t.status, t.createdAt.desc()),
-    index("applications_service_created_at_idx").on(t.serviceId, t.createdAt.desc()),
+    index("applications_service_key_created_at_idx").on(t.serviceKey, t.createdAt.desc()),
+    // Biçim `SERVICE_KEY_PATTERN` ile aynı; katalogda olup olmadığı uygulama katmanında doğrulanır.
+    check(
+      "applications_service_key_check",
+      sql`char_length(${t.serviceKey}) <= ${sql.raw(String(SERVICE_KEY_MAX_LENGTH))} AND ${t.serviceKey} ~ '^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$'`,
+    ),
     index("applications_phone_idx").on(t.customerPhoneE164),
     index("applications_email_idx").on(t.customerEmail),
     index("applications_search_text_trgm_idx").using("gin", t.searchText.op("gin_trgm_ops")),

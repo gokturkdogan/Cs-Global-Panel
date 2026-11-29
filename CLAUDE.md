@@ -30,7 +30,7 @@ Temel stack kullanıcı onayı olmadan değiştirilmez. Yeni bağımlılık içi
 - Mutasyon = Server Action; binary / storage callback / auth / `/b/<token>` / cron = Route Handler.
 - Akış: **Zod → oturumu sunucuda çöz (`requireStaff()` / müşteri oturumu) → kaynak kontrolü → domain guard (kilit altında) → transaction → audit → DTO**.
 - Statü geçişleri yalnızca merkezi state machine ile (`docs/STATE_TRANSITIONS.md`); personel de yalnızca matristeki geçişleri yapar.
-- Transaction içinde ağ çağrısı yok; kilit sırası (services → service_document_requirements →) applications → requirements → files → storage_quota_state; güncellemeler `expectedVersion` ile (D-074).
+- Transaction içinde ağ çağrısı yok; kilit sırası applications → requirements → files → storage_quota_state (hizmet kataloğu kod içindedir — OD-31); güncellemeler `expectedVersion` ile (D-074).
 - Veritabanı: uygulama yalnızca `getDb()` (`cs_app_runtime`, en az yetki) ile; şema değişikliği = `pnpm db:generate` + SQL incelemesi + yeni migration (uygulanmış migration değiştirilmez, `push` yok); yeni tablo GRANT'ı aynı migration'da; statü değerleri `src/config/statuses.ts`; ayrıntı `docs/DATABASE_SCHEMA.md` §9.
 - `cacheComponents` kapalı; hassas veride `use cache` / `force-static` / `revalidate` yasak; korumalı yanıtlar `no-store`.
 - Ön-getirme: `Link` yalnızca ana gezinme/breadcrumb'da ön-getirir; liste/tablo/sayfalama/aksiyon bağlantıları `prefetch={false}`; `/b/…` ve dosya uç noktaları asla `Link` değildir (D-137, statik test). Performans iddiası ölçümle (`pnpm perf:isolated`, `pnpm perf:db:isolated`); indeks yalnızca EXPLAIN ölçümüyle gerekçelenirse.

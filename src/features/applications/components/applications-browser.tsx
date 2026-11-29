@@ -9,11 +9,12 @@ import { EmptyState } from "@/components/dashboard/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SEARCH_QUERY_MAX_LENGTH } from "@/config/constants";
+import { CATALOG_SERVICES } from "@/config/service-catalog";
 import { messages } from "@/lib/messages";
 
 import { searchApplicationsAction } from "../actions";
 import { APPLICATION_STATUS_PRESENTATION } from "../domain/status-labels";
-import type { ApplicationList, ServiceOption } from "../queries";
+import type { ApplicationList } from "../queries";
 import {
   APPLICATION_PAGE_SIZES,
   APPLICATION_STATUS_FILTERS,
@@ -24,7 +25,6 @@ import { ApplicationTable } from "./application-table";
 type Props = {
   readonly initial: ApplicationList;
   readonly filters: ApplicationListFilters;
-  readonly services: readonly ServiceOption[];
 };
 
 const selectClass =
@@ -36,7 +36,7 @@ const selectClass =
  * gönderilir (tarayıcı geçmişi ve erişim loglarına sızmaz). Arama sonucu sayfa yenilenince sıfırlanır.
  * Sayfa, URL filtreleri değişince bileşeni `key` ile yeniden kurar (geri/ileri gezinmesi tutarlı).
  */
-export function ApplicationsBrowser({ initial, filters, services }: Props) {
+export function ApplicationsBrowser({ initial, filters }: Props) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [activeQuery, setActiveQuery] = useState("");
@@ -51,7 +51,7 @@ export function ApplicationsBrowser({ initial, filters, services }: Props) {
   function urlFor(next: ApplicationListFilters) {
     const params = new URLSearchParams();
     if (next.status !== "ALL") params.set("status", next.status);
-    if (next.serviceId !== "") params.set("serviceId", next.serviceId);
+    if (next.serviceKey !== "") params.set("serviceKey", next.serviceKey);
     if (next.page !== 1) params.set("page", String(next.page));
     if (next.pageSize !== 20) params.set("pageSize", String(next.pageSize));
     const value = params.toString();
@@ -90,7 +90,7 @@ export function ApplicationsBrowser({ initial, filters, services }: Props) {
     load({ ...current, page: 1 }, "");
   }
 
-  const filtered = activeQuery !== "" || current.status !== "ALL" || current.serviceId !== "";
+  const filtered = activeQuery !== "" || current.status !== "ALL" || current.serviceKey !== "";
 
   return (
     <div className="grid gap-4">
@@ -164,14 +164,14 @@ export function ApplicationsBrowser({ initial, filters, services }: Props) {
             <select
               id="filter-service"
               className={selectClass}
-              value={current.serviceId}
+              value={current.serviceKey}
               disabled={pending}
-              onChange={(event) => load({ ...current, serviceId: event.target.value, page: 1 })}
+              onChange={(event) => load({ ...current, serviceKey: event.target.value, page: 1 })}
             >
               <option value="">Tüm hizmetler</option>
-              {services.map((service) => (
-                <option key={service.id} value={service.id}>
-                  {service.isActive ? service.name : `${service.name} (pasif)`}
+              {CATALOG_SERVICES.map((service) => (
+                <option key={service.key} value={service.key}>
+                  {service.name}
                 </option>
               ))}
             </select>

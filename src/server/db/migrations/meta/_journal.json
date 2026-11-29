@@ -92,6 +92,13 @@
       "when": 1795953047265,
       "tag": "0012_upload_staging",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795963113615,
+      "tag": "0013_remove_service_tables",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,8 @@ import { mkdirSync } from "node:fs";
 
 import { devices, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
 
+import { findCatalogService } from "@/config/service-catalog";
+
 import { connect, resolveDatabaseUrls } from "../../scripts/db/lib";
 import { fixtures } from "../support/pdf-fixtures";
 import { isIsolatedTestDatabase, ISOLATION_SKIP_REASON } from "../support/isolation";
@@ -87,56 +89,49 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     );
     test.setTimeout(240_000);
     const tag = randomBytes(3).toString("hex");
-    const serviceName = `Ana Senaryo Vizesi ${tag}`;
+    // OD-31: hizmet kod içi katalogdan — Amerika Vizesi → Emekli (10 evrak; 6 zorunlu).
+    const documents = findCatalogService("vize-danismanlik/amerika-vizesi/emekli")!.documents;
+    const required = documents.flatMap((document, index) => (document.isRequired ? [index] : []));
+    const revised = documents.findIndex((document) => document.title === "Kimlik fotoğrafı");
     const opened: string[] = [];
     await context.route("https://wa.me/**", async (route) => {
       opened.push(route.request().url());
       await route.fulfill({ status: 200, contentType: "text/html", body: "<p>yakalandı</p>" });
     });
 
-    // 1. ADMIN giriş.
+    // 1. ADMIN giriş. 2. Hizmetler menüsü yok; "yakında" hizmet seçilemez (başvuru oluşmaz).
     await signIn(page, admin);
-    // 2. Hizmet oluşturma.
-    await page.goto("/dashboard/services/new");
-    await page.getByLabel("Hizmet adı").fill(serviceName);
-    await page.getByRole("button", { name: "Hizmeti Oluştur" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: serviceName })).toBeVisible();
-    // 3. Evrak gereksinimleri (2 zorunlu, 1 isteğe bağlı).
-    for (const [title, required] of [
-      ["Pasaport", true],
-      ["Banka Dökümü", true],
-      ["Ek Belge", false],
-    ] as const) {
-      await page.getByRole("button", { name: "Yeni Evrak Ekle" }).click();
-      const form = page.getByRole("form", { name: "Yeni evrak gereksinimi" });
-      await form.getByLabel("Evrak adı").fill(title);
-      await form
-        .getByLabel("Müşteriye gösterilecek yükleme talimatı")
-        .fill(`${title} — okunaklı PDF yükleyiniz.`);
-      if (!required) await form.getByLabel("Zorunlu evrak").uncheck();
-      await form.getByRole("button", { name: "Evrakı Ekle" }).click();
-      await expect(
-        page
-          .getByTestId("requirement-item")
-          .filter({ has: page.getByRole("heading", { name: title }) }),
-      ).toBeVisible();
-    }
-    // (Adım 2–3'ün parçası) Yeni hizmet varsayılan olarak pasif oluşturulur; evraklar eklendikten sonra aktifleştirilir.
-    await page.getByRole("button", { name: "Hizmeti aktifleştir" }).click();
-    await expect(page.getByRole("button", { name: "Hizmeti pasifleştir" })).toBeVisible();
-    // 4. ADMIN çıkış.
+    await page.goto("/dashboard/applications/new");
+    await page.locator("#application-serviceKey").selectOption({ label: "VİZE DANIŞMANLIK" });
+    await page
+      .locator("#application-serviceKey-1")
+      .selectOption({ label: "Arabistan Vizesi (yakında)" });
+    await expect(page.getByTestId("service-coming-soon")).toHaveText(
+      "Bu hizmet yakında verilecektir.",
+    );
+    await page
+      .locator("#application-serviceKey")
+      .selectOption({ label: "YABANCI DANIŞMANLIK (yakında)" });
+    await expect(page.getByTestId("service-coming-soon")).toBeVisible();
+    await expect(page.locator("#application-serviceKey-1")).toHaveCount(0);
+    // 3–4. ADMIN çıkış (kaydedilmemiş değişiklik uyarısı tetiklenmesin diye seçim temizlenir).
+    await page.locator("#application-serviceKey").selectOption({ value: "" });
     await signOut(page, admin.username);
 
     // 5. EMPLOYEE aynı giriş ekranından (zorunlu şifre değişimi yok).
     await signIn(page, employee);
-    // 6. Yeni başvuru.
+    // 6. Yeni başvuru: VİZE DANIŞMANLIK → Amerika Vizesi → Emekli; evrak listesi katalogdan.
     await page.goto("/dashboard/applications/new");
     await page.locator("#application-firstName").fill("Ece");
     await page.locator("#application-lastName").fill("Kaya");
     await page.locator("#application-phone").fill("0532 765 43 21");
     await page.locator("#application-email").fill(`ece.${tag}@example.invalid`);
-    await page.locator("#application-serviceId").selectOption({ label: serviceName });
-    await expect(page.getByTestId("service-preview").getByRole("listitem")).toHaveCount(3);
+    await page.locator("#application-serviceKey").selectOption({ label: "VİZE DANIŞMANLIK" });
+    await page.locator("#application-serviceKey-1").selectOption({ label: "Amerika Vizesi" });
+    await page.locator("#application-serviceKey-2").selectOption({ label: "Emekli" });
+    await expect(page.getByTestId("service-preview").getByRole("listitem")).toHaveCount(
+      documents.length,
+    );
     await page.getByRole("button", { name: "Başvuru Oluştur" }).click();
     await expect(
       page.getByRole("heading", { name: "Başvuru başarıyla oluşturuldu!" }),
@@ -169,49 +164,52 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await expect(customer).toHaveURL(/\/portal\/[A-Za-z0-9_-]{22}$/);
     expect(customer.url()).not.toContain(token);
     await expect(customer.getByRole("heading", { level: 1 })).toContainText("Ece Kaya");
-    // 9. PDF yükleme (ilerleme → "Yükleme tamamlandı").
+    // 9. PDF yükleme (ilerleme → "Yükleme tamamlandı") — tüm zorunlu evraklar.
     const docs = customer.getByTestId("portal-document");
-    await choosePdf(docs.nth(0), "pasaport.pdf");
-    await choosePdf(docs.nth(1), "dokum-v1.pdf");
+    for (const index of required) {
+      await choosePdf(docs.nth(index), index === revised ? "kimlik-v1.pdf" : `evrak-${index}.pdf`);
+    }
     await expect(customer.getByTestId("document-progress")).toContainText(
-      "2 / 2 zorunlu evrak yüklendi · %100",
+      `${required.length} / ${required.length} zorunlu evrak yüklendi · %100`,
     );
     // 10. İncelemeye gönder.
     await customer.getByRole("button", { name: "İncelemeye Gönder" }).click();
     await confirm(customer, "İncelemeye Gönder");
     await expect(customer.getByTestId("submitted-notice")).toBeVisible();
 
-    // 11. EMPLOYEE inceler; Pasaport onay.
+    // 11. EMPLOYEE inceler; düzeltme istenecek evrak dışındakileri onaylar.
     await page.reload();
     const staffDocs = page.getByTestId("staff-document");
-    await expect(staffDocs.nth(0).getByTestId("review-actions")).toContainText("v1");
-    await staffDocs.nth(0).getByRole("button", { name: "Onayla" }).click();
-    await confirm(page, "Onayla");
-    await expect(staffDocs.nth(0)).toContainText("Onaylandı");
-    // 12. Banka Dökümü için gerekçeli düzeltme + "Düzeltmeye Gönder".
-    await staffDocs.nth(1).getByRole("button", { name: "Düzeltme İste" }).click();
+    for (const index of required.filter((value) => value !== revised)) {
+      await expect(staffDocs.nth(index).getByTestId("review-actions")).toContainText("v1");
+      await staffDocs.nth(index).getByRole("button", { name: "Onayla" }).click();
+      await confirm(page, "Onayla");
+      await expect(staffDocs.nth(index)).toContainText("Onaylandı");
+    }
+    // 12. Kimlik fotoğrafı için gerekçeli düzeltme + "Düzeltmeye Gönder".
+    await staffDocs.nth(revised).getByRole("button", { name: "Düzeltme İste" }).click();
     await page
       .getByRole("alertdialog")
       .getByRole("textbox")
-      .fill("Dökümün son üç ayı eksik; lütfen tam dökümü yükleyiniz.");
+      .fill("Fotoğraf bulanık; lütfen net bir kimlik fotoğrafı yükleyiniz.");
     await page
       .getByRole("alertdialog")
       .getByRole("button", { name: "Düzeltme İste", exact: true })
       .click();
     await expect(page.getByRole("alertdialog")).toBeHidden({ timeout: 20_000 });
-    await expect(staffDocs.nth(1)).toContainText("Düzeltme Gerekli");
+    await expect(staffDocs.nth(revised)).toContainText("Düzeltme Gerekli");
     await page.locator('[data-action="REQUEST_REVISION"]').click();
     await confirm(page, "Düzeltmeye Gönder");
     await expect(page.getByTestId("application-history")).toContainText("Düzeltme talep edildi");
 
     // 13. Müşteri açıklamayı görür.
     await customer.reload();
-    await expect(docs.nth(1)).toContainText(
-      "Dökümün son üç ayı eksik; lütfen tam dökümü yükleyiniz.",
+    await expect(docs.nth(revised)).toContainText(
+      "Fotoğraf bulanık; lütfen net bir kimlik fotoğrafı yükleyiniz.",
     );
-    await expect(docs.nth(0).getByTestId("pdf-upload")).toHaveCount(0); // onaylı evrak kilitli
+    await expect(docs.nth(required[0]!).getByTestId("pdf-upload")).toHaveCount(0); // onaylı evrak kilitli
     // 14. Evrağı değiştirir (yeni versiyon).
-    await choosePdf(docs.nth(1), "dokum-v2.pdf");
+    await choosePdf(docs.nth(revised), "kimlik-v2.pdf");
     // 15. Tekrar gönderir.
     await customer.getByRole("button", { name: "Yeniden İncelemeye Gönder" }).click();
     await confirm(customer, "Yeniden İncelemeye Gönder");
@@ -219,8 +217,8 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
 
     // 16. EMPLOYEE yeni versiyonu (v2) onaylar → "Evrakları Onayla".
     await page.reload();
-    await expect(staffDocs.nth(1).getByTestId("review-actions")).toContainText("v2");
-    await staffDocs.nth(1).getByRole("button", { name: "Onayla" }).click();
+    await expect(staffDocs.nth(revised).getByTestId("review-actions")).toContainText("v2");
+    await staffDocs.nth(revised).getByRole("button", { name: "Onayla" }).click();
     await confirm(page, "Onayla");
     await page.locator('[data-action="APPROVE_DOCUMENTS"]').click();
     await confirm(page, "Evrakları Onayla");
@@ -255,11 +253,17 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
           WHERE f.application_id = $1 ORDER BY r.sort_order, f.version_number`,
         [applicationId],
       );
-      expect(files.rows.map((r) => [r.title, r.status, r.version_number])).toEqual([
-        ["Pasaport", "ACTIVE", 1],
-        ["Banka Dökümü", "SUPERSEDED", 1],
-        ["Banka Dökümü", "ACTIVE", 2],
-      ]);
+      expect(files.rows.map((r) => [r.title, r.status, r.version_number])).toEqual(
+        required.flatMap((index) => {
+          const title = documents[index]!.title;
+          return index === revised
+            ? [
+                [title, "SUPERSEDED", 1],
+                [title, "ACTIVE", 2],
+              ]
+            : [[title, "ACTIVE", 1]];
+        }),
+      );
       const reviews = await db.query<{ title: string; decision: string; version_number: number }>(
         `SELECT r.title, d.decision, f.version_number FROM document_reviews d
            JOIN application_document_requirements r ON r.id = d.requirement_id
@@ -267,10 +271,13 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
           WHERE d.application_id = $1 ORDER BY d.created_at`,
         [applicationId],
       );
+      const revisedTitle = documents[revised]!.title;
       expect(reviews.rows.map((r) => [r.title, r.decision, r.version_number])).toEqual([
-        ["Pasaport", "APPROVED", 1],
-        ["Banka Dökümü", "REVISION_REQUIRED", 1],
-        ["Banka Dökümü", "APPROVED", 2],
+        ...required
+          .filter((index) => index !== revised)
+          .map((index) => [documents[index]!.title, "APPROVED", 1]),
+        [revisedTitle, "REVISION_REQUIRED", 1],
+        [revisedTitle, "APPROVED", 2],
       ]);
       const history = await db.query<{ transition_code: string; actor_type: string }>(
         "SELECT transition_code, actor_type FROM application_status_history WHERE application_id = $1 ORDER BY created_at, id",
@@ -292,11 +299,11 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
       const counts = Object.fromEntries(audit.rows.map((r) => [r.action, r.n]));
       expect(counts).toMatchObject({
         APPLICATION_CREATED: 1,
-        DOCUMENT_UPLOADED: 2,
+        DOCUMENT_UPLOADED: required.length,
         DOCUMENT_REPLACED: 1,
         APPLICATION_SUBMITTED: 1,
         APPLICATION_RESUBMITTED: 1,
-        DOCUMENT_APPROVED: 2,
+        DOCUMENT_APPROVED: required.length,
         DOCUMENT_REVISION_REQUESTED: 1,
         APPLICATION_STATUS_CHANGED: 4,
       });
@@ -305,7 +312,7 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
           .query("SELECT metadata FROM audit_logs WHERE application_id = $1", [applicationId])
           .then((r) => r.rows),
       );
-      expect(auditText).not.toMatch(/son üç ayı|Ece|Kaya|dokum-v|pasaport\.pdf/);
+      expect(auditText).not.toMatch(/bulanık|Ece|Kaya|kimlik-v|evrak-\d\.pdf/);
       const tokenRow = await db.query(
         "SELECT count(*)::int AS n FROM application_access_tokens WHERE application_id = $1 AND revoked_at IS NULL",
         [applicationId],

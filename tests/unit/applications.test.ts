@@ -4,13 +4,19 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import {
+  CATALOG_SERVICES,
+  findCatalogService,
+  SERVICE_CATALOG,
+  SERVICE_KEY_PATTERN,
+  type CatalogNode,
+} from "@/config/service-catalog";
 import { formatPhoneForDisplay, normalizePhone } from "@/features/applications/domain/phone";
 import {
   asApplicationNumber,
   buildApplicationSearchText,
   phoneDigitsQuery,
 } from "@/features/applications/domain/search-text";
-import { templateFingerprint } from "@/features/applications/domain/template-fingerprint";
 import { buildWhatsAppMessage, buildWhatsAppUrl } from "@/features/applications/domain/whatsapp";
 import {
   accessLinkMutationSchema,
@@ -290,21 +296,84 @@ describe("WhatsApp (OD-21, BR-160, BR-161)", () => {
   });
 });
 
-describe("şablon parmak izi (D-079)", () => {
-  const service = { id: randomUUID(), version: 1 };
-  const reqs = [
-    { id: randomUUID(), version: 1, sortOrder: 10 },
-    { id: randomUUID(), version: 1, sortOrder: 20 },
-  ];
-  it("hizmet version, evrak version, sıra ve küme değişikliklerini yakalar", () => {
-    const base = templateFingerprint(service, reqs);
-    expect(base).toMatch(/^[0-9a-f]{64}$/);
-    expect(templateFingerprint(service, reqs)).toBe(base);
-    expect(templateFingerprint({ ...service, version: 2 }, reqs)).not.toBe(base);
-    expect(templateFingerprint(service, [{ ...reqs[0]!, version: 2 }, reqs[1]!])).not.toBe(base);
-    expect(templateFingerprint(service, [{ ...reqs[0]!, sortOrder: 30 }, reqs[1]!])).not.toBe(base);
-    expect(templateFingerprint(service, [reqs[0]!])).not.toBe(base);
-    expect(templateFingerprint(service, [reqs[1]!, reqs[0]!])).not.toBe(base);
+describe("hizmet kataloğu (OD-31, kod içi)", () => {
+  const all = (nodes: readonly CatalogNode[], path: string[] = []): [string, CatalogNode][] =>
+    nodes.flatMap((node) => {
+      const key = [...path, node.key].join("/");
+      return [
+        [key, node] as [string, CatalogNode],
+        ...(node.kind === "group" ? all(node.children, [...path, node.key]) : []),
+      ];
+    });
+
+  it("iki ana kategori ve Product Owner'ın verdiği ağaç; yalnızca Amerika Vizesi — Emekli seçilebilir", () => {
+    expect(SERVICE_CATALOG.map((node) => [node.name, node.kind])).toEqual([
+      ["VİZE DANIŞMANLIK", "group"],
+      ["YABANCI DANIŞMANLIK", "coming-soon"],
+    ]);
+    const visa = SERVICE_CATALOG[0]!;
+    if (visa.kind !== "group") throw new Error("group");
+    expect(visa.children.map((node) => node.name)).toEqual([
+      "Amerika Vizesi",
+      "Arabistan Vizesi",
+      "Çin Vizesi",
+      "D Tipi Ulusal Vize",
+      "Kanada Vizesi",
+      "Rusya Vizesi",
+      "Schengen Vize",
+      "UK Vize",
+    ]);
+    expect(visa.children.slice(1).every((node) => node.kind === "coming-soon")).toBe(true);
+    const usa = visa.children[0]!;
+    if (usa.kind !== "group") throw new Error("group");
+    expect(usa.children.map((node) => [node.name, node.kind])).toEqual([
+      ["Emekli", "service"],
+      ["İşveren", "coming-soon"],
+      ["Maaşlı", "coming-soon"],
+      ["Memur", "coming-soon"],
+    ]);
+    expect(CATALOG_SERVICES.map((service) => [service.key, service.name])).toEqual([
+      ["vize-danismanlik/amerika-vizesi/emekli", "Amerika Vizesi — Emekli"],
+    ]);
+  });
+
+  it("Emekli evrak listesi: 10 evrak, 4 isteğe bağlı; başlıklar DB kısıtlarına uygun", () => {
+    const documents = findCatalogService("vize-danismanlik/amerika-vizesi/emekli")!.documents;
+    expect(documents.map((document) => document.title)).toEqual([
+      "Pasaport fotoğrafı",
+      "Varsa eski vizeler ve giriş-çıkış damgaları",
+      "Kimlik fotoğrafı",
+      "E-devletten: Yerleşim yeri belgesi",
+      "E-devletten: Vukuatlı nüfus kaydı",
+      "E-devletten: SGK hizmet dökümü",
+      "E-devletten: Emekli belgesi",
+      "Araç – tapu fotokopisi",
+      "Evcil hayvan karnesi",
+      "Türkiye'de devam eden kursu varsa belgesi",
+    ]);
+    expect(documents.filter((document) => !document.isRequired)).toHaveLength(4);
+    for (const service of CATALOG_SERVICES) {
+      expect(service.documents.length, service.key).toBeGreaterThan(0);
+      expect(new Set(service.documents.map((document) => document.title)).size).toBe(
+        service.documents.length,
+      );
+      for (const { title } of service.documents) {
+        expect(title.length >= 2 && title.length <= 150 && title === title.trim(), title).toBe(
+          true,
+        );
+      }
+    }
+  });
+
+  it("anahtarlar benzersiz ve DB CHECK biçiminde; yakında/kategori anahtarı hizmet değildir", () => {
+    const entries = all(SERVICE_CATALOG);
+    expect(new Set(entries.map(([key]) => key)).size).toBe(entries.length);
+    for (const [key] of entries) expect(SERVICE_KEY_PATTERN.test(key), key).toBe(true);
+    for (const [key, node] of entries) {
+      expect(findCatalogService(key) !== null, key).toBe(node.kind === "service");
+    }
+    expect(findCatalogService("")).toBeNull();
+    expect(findCatalogService("vize-danismanlik/amerika-vizesi/emekli/")).toBeNull();
   });
 });
 
@@ -314,9 +383,8 @@ describe("başvuru şemaları", () => {
     lastName: "O'Brien-Işık",
     phone: "0532 111 22 33",
     email: "  Cagla@Example.INVALID ",
-    serviceId: randomUUID(),
+    serviceKey: "vize-danismanlik/amerika-vizesi/emekli",
     idempotencyKey: randomUUID(),
-    templateFingerprint: "a".repeat(64),
   };
 
   it("adlar normalize; e-posta küçük harf; uluslararası adlar kabul", () => {
@@ -373,13 +441,15 @@ describe("başvuru şemaları", () => {
     ).toBe(false);
   });
 
-  it("kimlik, parmak izi, token kimliği ve filtreler doğrulanır", () => {
-    expect(createApplicationSchema.safeParse({ ...valid, serviceId: "1 OR 1=1" }).success).toBe(
+  it("hizmet anahtarı, token kimliği ve filtreler doğrulanır", () => {
+    for (const serviceKey of ["1 OR 1=1", "", "Vize/Amerika", "a".repeat(201)]) {
+      expect(createApplicationSchema.safeParse({ ...valid, serviceKey }).success, serviceKey).toBe(
+        false,
+      );
+    }
+    expect(createApplicationSchema.safeParse({ ...valid, serviceId: randomUUID() }).success).toBe(
       false,
     );
-    expect(
-      createApplicationSchema.safeParse({ ...valid, templateFingerprint: "xyz" }).success,
-    ).toBe(false);
     expect(
       accessLinkMutationSchema.safeParse({
         applicationId: randomUUID(),
@@ -390,11 +460,20 @@ describe("başvuru şemaları", () => {
     expect(
       applicationListFiltersSchema.parse({
         status: "HACK",
-        serviceId: "x",
+        serviceKey: "X Y/../",
         page: "-3",
         pageSize: "1000",
       }),
-    ).toEqual({ status: "ALL", serviceId: "", page: 1, pageSize: 20 });
+    ).toEqual({ status: "ALL", serviceKey: "", page: 1, pageSize: 20 });
+    // Filtre geçerli biçimdeki anahtarı kabul eder (katalogdan kaldırılmış hizmetin eski kayıtları dahil).
+    for (const [serviceKey, expected] of [
+      ["vize-danismanlik/amerika-vizesi/emekli", "vize-danismanlik/amerika-vizesi/emekli"],
+      ["eski/hizmet", "eski/hizmet"],
+      ["Eski Hizmet", ""],
+      ["a".repeat(201), ""],
+    ] as const) {
+      expect(applicationListFiltersSchema.parse({ serviceKey }).serviceKey).toBe(expected);
+    }
     expect(
       applicationListFiltersSchema.parse({ status: "UNDER_REVIEW", page: "3", pageSize: "50" }),
     ).toMatchObject({ status: "UNDER_REVIEW", page: 3, pageSize: 50 });
@@ -402,7 +481,7 @@ describe("başvuru şemaları", () => {
       applicationSearchSchema.safeParse({
         q: "x".repeat(101),
         status: "ALL",
-        serviceId: "",
+        serviceKey: "",
         page: 1,
         pageSize: 20,
       }).success,
@@ -411,7 +490,7 @@ describe("başvuru şemaları", () => {
       applicationSearchSchema.safeParse({
         q: "a",
         status: "ALL",
-        serviceId: "",
+        serviceKey: "",
         page: 1,
         pageSize: 1000,
       }).success,
@@ -426,7 +505,7 @@ describe("başvuru katmanı statik güvenceleri", () => {
 
   it("her action requireStaff + Zod ile başlar", () => {
     const bodies = actions.split("export async function ").slice(1);
-    expect(bodies).toHaveLength(8);
+    expect(bodies).toHaveLength(7);
     for (const body of bodies) {
       expect(body).toMatch(/await requireStaff\(\);/);
       expect(body).toMatch(/Schema\.safeParse\(input\)/);
@@ -437,7 +516,7 @@ describe("başvuru katmanı statik güvenceleri", () => {
     expect(service).not.toContain("writeAuditLog(db");
     for (const match of service.matchAll(/metadata: \{([^}]*)\}/g)) {
       expect(match[1]).toMatch(
-        /^\s*(serviceId: service\.id|accessTokenId: [\w.]+|changedFields)\s*,?\s*$/,
+        /^\s*(serviceKey: service\.key|accessTokenId: [\w.]+|changedFields)\s*,?\s*$/,
       );
     }
     for (const source of [actions, service, queries]) {

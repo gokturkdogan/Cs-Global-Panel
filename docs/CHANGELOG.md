@@ -2,6 +2,13 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [OD-31 — Hizmetler kod içinde sabit] — 2026-11-29 (Product Owner onayı bekliyor)
+- Product Owner talimatı (OD-31): hizmetler ve evrak listeleri veritabanında değil kod içinde (`src/config/service-catalog.ts`). Katalog: VİZE DANIŞMANLIK (Amerika Vizesi → Emekli/İşveren/Maaşlı/Memur, Arabistan, Çin, D Tipi Ulusal, Kanada, Rusya, Schengen, UK) ve YABANCI DANIŞMANLIK. Şimdilik yalnızca **Amerika Vizesi → Emekli** seçilebilir (10 evrak: 6 zorunlu, 4 isteğe bağlı — isteğe bağlı ayrımı varsayım, onay bekler); diğerleri "Bu hizmet yakında verilecektir."
+- Kaldırılanlar: "Hizmetler" menüsü ve sayfaları, `src/features/services`, hizmet önizleme action'ı ve şablon parmak izi (`STALE_PREVIEW`), `pnpm db:seed` (yalnızca demo hizmet ekliyordu), ilgili testler.
+- "Yeni Başvuru" formunda kademeli katalog seçimi (kategori → vize → başvuru türü); evrak listesi katalogdan kopyalanır (BR-30). Liste filtresi `serviceKey`.
+- Migration **0013** (`service_key`, hizmet/şablon tabloları CASCADE olmadan kaldırıldı, audit metadata `serviceKey`): izole DB'de ve **development `neondb`'de uygulandı** (3 demo hizmet + 12 demo şablon silindi; başvuru 0; diğer veri değişmedi).
+- Testler: unit 520/520 · izole integration 301/10 · izole E2E 1. tam çalıştırma 510/20/106 (WhatsApp testinde silinen değişken hatası — düzeltildi; ayrıca Mobile/WebKit'te aynı zaman diliminde ~8 dk takılma kaynaklı zaman aşımları), 2. tam çalıştırma **530/0/106** · Neon integration 56/12 · Neon E2E 252/0/384 · Neon parmak izi önce/sonra/test sonrası tutarlı.
+
 ## [PHASE 12.2 — Acceptance & Neon Migration] — 2026-11-29 (Product Owner onayı bekliyor)
 - Product Owner kabulü: D-157 (raporlanan ayrıntılarla) ve D-158 ACCEPTED; D-153 SUPERSEDED; D-152/D-154/D-155/D-156 koşullu kabul ve OD-30 geçerli. Kabul edilen sınırlar: 32 MiB bütçe, 30 dk oturum, ≤ 3 parça, ≤ 4 000 000 bayt parça gövdesi, ≤ 10 485 760 bayt PDF. PB-03 açık.
 - Migration 0012 development `neondb`'ye uygulandı (`pnpm db:migrate`; 13 migration, 23 tablo). Ön/son parmak izi, katalog ve runtime yasak işlem denetimi (27/27), Neon integration 68/17/0 ve E2E 287/0/421. Mevcut veri, şema ve yetkiler değişmedi. Kod değişikliği yok; deployment, B2 mutasyonu, commit/push yok.

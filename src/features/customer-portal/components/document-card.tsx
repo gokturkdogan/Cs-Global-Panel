@@ -5,7 +5,7 @@ import { DocumentStatusBadge } from "@/features/applications/components/document
 import { PdfUpload } from "@/features/documents/components/pdf-upload";
 import { PdfViewerDialog } from "@/features/documents/components/pdf-viewer/pdf-viewer-dialog";
 import { formatFileSize } from "@/features/documents/domain/filename";
-import { RequiredBadge } from "@/features/services/components/status-badges";
+import { RequiredBadge } from "@/features/documents/components/required-badge";
 import { formatDateTime } from "@/lib/format";
 import { messages } from "@/lib/messages";
 

@@ -231,7 +231,7 @@ Server Actions public endpoint kabul edilir; her action kendi kontrolünü yapar
 | `/dashboard/applications` | Tek liste; arama, statü/hizmet/tarih filtresi, sayfalama | Personel | ✅ | `requireStaff` | RSC | no-store | Yüksek |
 | `/dashboard/applications/new` | Başvuru oluşturma + sonuç ekranı | Personel | ✅ | `requireStaff` | RSC + client form | no-store | Yüksek |
 | `/dashboard/applications/[id]` | Detay: müşteri bilgisi, evraklar, inceleme, yorum, not, geçmiş, bağlantı, geri alma/yeniden açma/silme | Personel | ✅ | `requireStaff` + kaynak kontrolü | RSC + client adalar | no-store | **Çok yüksek** |
-| `/dashboard/services` · `/new` · `/[serviceId]` | Hizmet listesi (arama, durum filtresi) · yeni hizmet · genel bilgiler + durum + evrak şablonları (PHASE 05 — uygulandı) | Personel | ✅ | `requireStaff` | RSC + client form | no-store | Düşük |
+| ~~`/dashboard/services` · `/new` · `/[serviceId]`~~ (kaldırıldı — OD-31; hizmetler `src/config/service-catalog.ts`) | Hizmet listesi (arama, durum filtresi) · yeni hizmet · genel bilgiler + durum + evrak şablonları (PHASE 05 — uygulandı) | Personel | ✅ | `requireStaff` | RSC + client form | no-store | Düşük |
 | `/dashboard/audit-logs` | Genel işlem geçmişi | Personel | ✅ | `requireStaff` | RSC | no-store | Orta |
 | `GET /b/[token]` | Token doğrula → cookie → 303 `/portal/<ctx>` (PHASE 07 — uygulandı) | Anonim | Token | Token geçerliliği | Route Handler | no-store | Token |
 | `/portal/[context]` | Müşteri paneli (PHASE 07 — uygulandı, salt okunur) | CUSTOMER | Portal cookie + URL bağlamı | Tek başvuru, `requireCustomerAccess` | RSC + küçük client adalar | no-store | **Çok yüksek** |
@@ -322,7 +322,7 @@ Kurallar (D-016):
 - **CSP + Radix:** kaydırma kilidinin `<style>` etiketi için nonce `CspNonce` ile `get-nonce`'a verilir (D-071).
 
 ## PHASE 05 Notları (uygulandı)
-- **Hizmet modülü:** `src/features/services/{schemas,queries,service,actions}.ts` + `components/`. Katmanlar: `schemas` (Zod, istemci+sunucu ortak) → `actions` ("use server": `requireStaff()` + parse + `revalidatePath`) → `service` (server-only, tek transaction, kilit + version + audit) → Drizzle (runtime rolü). Okuma `queries` (DTO).
+- **Hizmet modülü (KALDIRILDI — OD-31; katalog `src/config/service-catalog.ts`, seçim `src/features/applications/components/service-picker.tsx`):** `src/features/services/{schemas,queries,service,actions}.ts` + `components/`. Katmanlar: `schemas` (Zod, istemci+sunucu ortak) → `actions` ("use server": `requireStaff()` + parse + `revalidatePath`) → `service` (server-only, tek transaction, kilit + version + audit) → Drizzle (runtime rolü). Okuma `queries` (DTO).
 - **Ortak yardımcılar:** `src/lib/action-result.ts` (`ActionResult`), `src/lib/search.ts` (BR-80 katlaması, LIKE kaçışı), `src/server/db/errors.ts` (yalnızca PG hata kodu), `src/components/dashboard/{confirm-dialog,form-field,use-unsaved-changes}.tsx`, `src/components/ui/textarea.tsx`.
 - **Kilit sözleşmesi:** services → service_document_requirements → (başvuru zinciri). Ayrıntı ve PHASE 06 snapshot sözleşmesi: DATABASE_SCHEMA §6, D-074.
 - **Test altyapısı:** `scripts/test/isolated-db.ts` (Docker, geçici PostgreSQL 18.7 — D-077).

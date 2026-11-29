@@ -122,6 +122,7 @@ export const AUDIT_METADATA_KEYS = [
   "requirementId",
   "reviewId",
   "serviceId",
+  "serviceKey",
   "to",
   "transitionCode",
   "versionNumber",

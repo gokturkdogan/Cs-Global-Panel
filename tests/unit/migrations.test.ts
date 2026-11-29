@@ -40,6 +40,10 @@ describe("migration dosyaları", () => {
       // PHASE 10.1: hata kodu listesi genişletildi — CHECK aynı migration'da yeniden eklenir (veri silinmez).
       "0008_upload_write_tracking.sql":
         /ALTER TABLE "(application_deletion_objects|application_deletions)" DROP CONSTRAINT "(app_deletion_objects_last_error_check|app_deletions_last_error_check)";/g,
+      // OD-31: hizmet/şablon tabloları kod içi kataloğa taşındı (Product Owner kararı; demo veri silinir,
+      // başvuru snapshot'ları ve audit korunur). Audit metadata CHECK'i aynı migration'da yeniden eklenir.
+      "0013_remove_service_tables.sql":
+        /(ALTER TABLE "applications" DROP CONSTRAINT "applications_service_id_services_id_fk";|ALTER TABLE "application_document_requirements" DROP CONSTRAINT "app_doc_reqs_source_requirement_fk";|DROP INDEX "applications_service_created_at_idx";|ALTER TABLE "applications" DROP COLUMN "service_id";|ALTER TABLE "application_document_requirements" DROP COLUMN "source_requirement_id";|DROP TABLE "service_document_requirements";|DROP TABLE "services";|ALTER TABLE "audit_logs" DROP CONSTRAINT "audit_logs_metadata_check";)/g,
     };
     for (const file of sqlFiles) {
       const allowed = ALLOWED_DESTRUCTIVE[file];

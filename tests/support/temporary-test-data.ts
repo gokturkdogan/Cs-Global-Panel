@@ -10,9 +10,5 @@ import type pg from "pg";
  */
 export async function removeTemporaryTestData(client: pg.ClientBase): Promise<void> {
   await client.query("DELETE FROM applications WHERE created_by_user_id LIKE 'test-%'");
-  await client.query(
-    "DELETE FROM service_document_requirements WHERE service_id IN (SELECT id FROM services WHERE created_by_user_id LIKE 'test-%')",
-  );
-  await client.query("DELETE FROM services WHERE created_by_user_id LIKE 'test-%'");
   await client.query("DELETE FROM users WHERE id LIKE 'test-%'");
 }

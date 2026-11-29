@@ -11,8 +11,6 @@ export async function dataFingerprint(client: Pick<pg.Client, "query">) {
     (SELECT count(*) FROM users)::int AS users,
     (SELECT coalesce(left(md5(string_agg(id || coalesce(password, '') || updated_at::text, ',' ORDER BY id)), 8), '') FROM accounts) AS accounts,
     (SELECT count(*) FROM sessions WHERE id NOT LIKE 'test-%')::int AS sessions,
-    (SELECT count(*) FROM services)::int AS services,
-    (SELECT count(*) FROM service_document_requirements)::int AS templates,
     (SELECT count(*) FROM applications)::int AS applications,
     (SELECT count(*) FROM application_document_requirements)::int AS requirements,
     (SELECT count(*) FROM application_document_files)::int AS files,

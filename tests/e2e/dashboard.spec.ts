@@ -14,7 +14,7 @@ import { collectErrors } from "./console-errors";
  */
 test.skip(!sessionsAvailable, sessionsSkipReason);
 
-const NAV = ["Genel Bakış", "Başvurular", "Hizmetler", "İşlem Geçmişi"] as const;
+const NAV = ["Genel Bakış", "Başvurular", "İşlem Geçmişi"] as const;
 
 const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024;
 
@@ -103,7 +103,7 @@ test.describe("panel iskeleti", () => {
     expect(JSON.stringify(admin)).not.toMatch(/Ayarlar|Çalışan|Kullanıcı Yönetimi|Hesabım/);
   });
 
-  test("menü gezinmesi: aktif öğe, konum yolu, hazır olmayan modüller 404 değil, Hizmetler gerçek modül", async ({
+  test("menü gezinmesi: aktif öğe, konum yolu, hazır olmayan modüller 404 değil; Hizmetler menüsü yok (OD-31)", async ({
     page,
     signInAs,
   }) => {
@@ -112,7 +112,6 @@ test.describe("panel iskeleti", () => {
     await page.goto("/dashboard");
     for (const [label, path] of [
       ["Başvurular", "/dashboard/applications"],
-      ["Hizmetler", "/dashboard/services"],
       ["İşlem Geçmişi", "/dashboard/audit-logs"],
       ["Genel Bakış", "/dashboard"],
     ] as const) {
@@ -125,13 +124,16 @@ test.describe("panel iskeleti", () => {
       await expect(active.locator('[aria-current="page"]')).toHaveText(label);
       if (!isDesktop(page)) await page.keyboard.press("Escape");
       if (path !== "/dashboard") {
-        // Tüm menü modülleri gerçek (Hizmetler PHASE 05, Başvurular PHASE 06, İşlem Geçmişi PHASE 10).
+        // Tüm menü modülleri gerçek (Başvurular PHASE 06, İşlem Geçmişi PHASE 10).
         await expect(page.getByText("Henüz kullanıma hazır değil")).toHaveCount(0);
         await expect(page.getByRole("navigation", { name: "Konum" })).toHaveText(
           new RegExp(`Panel\\s*${label}`),
         );
       }
     }
+    const menu = await openMenu(page);
+    await expect(menu.getByRole("link", { name: "Hizmetler" })).toHaveCount(0);
+    if (!isDesktop(page)) await page.keyboard.press("Escape");
     expect(errors).toEqual([]);
   });
 
@@ -233,7 +235,7 @@ test.describe("hesap menüsü ve oturum", () => {
     await page.goto("/dashboard");
     await expect(page.getByRole("heading", { level: 1, name: "Genel Bakış" })).toBeVisible();
     await runtimeDb.query("DELETE FROM sessions WHERE id = $1", [session.sessionId]);
-    await page.goto("/dashboard/services");
+    await page.goto("/dashboard/applications");
     await expect(page).toHaveURL(/\/login$/);
   });
 
@@ -386,19 +388,15 @@ test.describe("veri (Desktop Chrome, sıralı)", () => {
       await runtimeDb.query<{ id: string }>("SELECT id FROM users ORDER BY role LIMIT 1")
     ).rows[0]!;
     const suffix = randomBytes(4).toString("hex");
-    const service = await runtimeDb.query<{ id: string }>(
-      "INSERT INTO services (name, created_by_user_id) VALUES ($1, $2) RETURNING id",
-      [`E2E Test Hizmeti ${suffix}`, user.id],
-    );
     const number = `CS-2096-${String(Number.parseInt(suffix, 16) % 1_000_000).padStart(6, "0")}`;
     const application = await runtimeDb.query<{ id: string }>(
       `INSERT INTO applications (application_number, customer_first_name, customer_last_name,
-         customer_phone_e164, customer_email, search_text, service_id, service_name_snapshot,
+         customer_phone_e164, customer_email, search_text, service_key, service_name_snapshot,
          created_by_user_id, status, created_at, status_changed_at)
        VALUES ($1, 'Sentetik', 'Kişi', '+905550000098', 'e2e+dash@example.invalid', 'sentetik',
          $2, $3, $4, 'UNDER_REVIEW', now() + interval '2000 days', now() - interval '9000 days')
        RETURNING id`,
-      [number, service.rows[0]!.id, `E2E Test Hizmeti ${suffix}`, user.id],
+      [number, "vize-danismanlik/amerika-vizesi/emekli", `E2E Test Hizmeti ${suffix}`, user.id],
     );
     try {
       await signInAs("admin");
@@ -422,15 +420,11 @@ test.describe("veri (Desktop Chrome, sıralı)", () => {
       expect(html).not.toContain("e2e+dash@example.invalid");
     } finally {
       // Başvuru satırı runtime rolüyle yalnızca kalıcı silme iş akışı üzerinden silinebilir (D-117);
-      // test temizliği ve hizmet silme (OD-12) sahip bağlantısıyla.
+      // test temizliği sahip bağlantısıyla.
       const { connect, resolveDatabaseUrls } = await import("../../scripts/db/lib");
       const owner = await connect(resolveDatabaseUrls().owner, "cs-global-e2e-cleanup");
       try {
         await owner.query("DELETE FROM applications WHERE id = $1", [application.rows[0]!.id]);
-        await owner.query("DELETE FROM service_document_requirements WHERE service_id = $1", [
-          service.rows[0]!.id,
-        ]);
-        await owner.query("DELETE FROM services WHERE id = $1", [service.rows[0]!.id]);
       } finally {
         await owner.end();
       }

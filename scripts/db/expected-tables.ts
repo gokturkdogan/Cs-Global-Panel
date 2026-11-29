@@ -1,11 +1,9 @@
-/** Bu projenin public şemasındaki tablolar (DATABASE_SCHEMA.md — 23 tablo). */
+/** Bu projenin public şemasındaki tablolar (DATABASE_SCHEMA.md — 21 tablo). */
 export const EXPECTED_TABLES: readonly string[] = [
   "users",
   "sessions",
   "accounts",
   "verifications",
-  "services",
-  "service_document_requirements",
   "application_number_counters",
   "applications",
   "application_document_requirements",

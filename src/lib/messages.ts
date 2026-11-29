@@ -25,32 +25,10 @@ export const messages = {
     saved: "Değişiklikler kaydedildi.",
     unsavedChanges: "Kaydedilmemiş değişiklikler var.",
   },
-  services: {
-    duplicateName: "Bu adla bir hizmet zaten var.",
-    created: "Hizmet oluşturuldu. Şimdi evrak gereksinimlerini ekleyebilirsiniz.",
-    activated: "Hizmet aktifleştirildi.",
-    deactivated: "Hizmet pasifleştirildi.",
-    requirementCreated: "Evrak gereksinimi eklendi.",
-    requirementActivated: "Evrak gereksinimi aktifleştirildi.",
-    requirementDeactivated: "Evrak gereksinimi pasifleştirildi.",
-    requirementMoved: "Sıralama güncellendi.",
-    snapshotNotice:
-      "Bu hizmette yapılan değişiklikler yeni başvurular için geçerlidir. Mevcut başvuruların evrak listeleri değişmez.",
-    noActiveRequirementWarning:
-      "Bu hizmette aktif evrak gereksinimi yok. Aktif evrak gereksinimi olmayan hizmetle başvuru oluşturulamaz.",
-    emptyTitle: "Henüz hizmet bulunmuyor.",
-    emptyDescription: "Yeni bir hizmet oluşturarak başlayabilirsiniz.",
-    noResults: "Aramanıza uygun hizmet bulunamadı.",
-    requirementsEmpty: "Bu hizmette henüz evrak gereksinimi yok.",
-  },
   applications: {
     created: "Başvuru başarıyla oluşturuldu!",
-    stalePreview:
-      "Seçilen hizmetin evrak listesi siz formu doldururken değişti. Güncel listeyi kontrol edip tekrar deneyin.",
-    serviceUnavailable:
-      "Seçilen hizmet aktif değil veya bulunamadı. Lütfen başka bir hizmet seçin.",
-    noActiveRequirements:
-      "Bu hizmette aktif evrak gereksinimi yok; başvuru oluşturulamaz. Önce hizmete evrak ekleyin.",
+    serviceUnavailable: "Seçilen hizmet şu anda verilmiyor. Lütfen başka bir hizmet seçin.",
+    serviceComingSoon: "Bu hizmet yakında verilecektir.",
     tokenConfigMissing:
       "Müşteri bağlantısı şu anda oluşturulamıyor (sunucu yapılandırması eksik). İşlem yapılmadı.",
     linkUnavailable: "Bu başvurunun aktif müşteri bağlantısı yok.",
@@ -67,8 +45,6 @@ export const messages = {
     emptyTitle: "Henüz başvuru bulunmuyor.",
     emptyDescription: "Yeni Başvuru ile ilk başvuruyu oluşturabilirsiniz.",
     noResults: "Aramanıza veya filtrelere uygun başvuru bulunamadı.",
-    noActiveServices:
-      "Aktif hizmet bulunmuyor. Başvuru oluşturmak için önce bir hizmeti aktifleştirin.",
     validation: {
       firstNameRequired: "Ad zorunludur.",
       lastNameRequired: "Soyad zorunludur.",

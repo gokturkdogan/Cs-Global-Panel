@@ -10,12 +10,12 @@ import * as schema from "@/server/db/schema";
 
 import {
   connectRuntime,
-  createService,
   createTestDatabase,
   createUser,
   newCreated,
   randomHex,
   urls,
+  TEST_SERVICE_KEY,
 } from "./helpers";
 
 /**
@@ -42,8 +42,6 @@ describe("dashboard genel bakış sorguları", () => {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
     before = await queryDashboardOverview(db);
 
-    const { serviceId } = await createService(client, newCreated(), userId);
-
     // Benzersiz, sentetik başvuru numaraları (2097 yılı — gerçek numaralarla çakışmaz).
     const base = Number.parseInt(randomHex(3), 16) % 900_000;
     let sequence = 0;
@@ -58,13 +56,13 @@ describe("dashboard genel bakış sorguları", () => {
       numbers[key] = number;
       await client.query(
         `INSERT INTO applications (application_number, customer_first_name, customer_last_name,
-           customer_phone_e164, customer_email, search_text, service_id, service_name_snapshot,
+           customer_phone_e164, customer_email, search_text, service_key, service_name_snapshot,
            created_by_user_id, status, created_at, status_changed_at, deletion_requested_at,
            deletion_requested_by_user_id)
          VALUES ($1, 'Test', $2, '+905550000099', 'test+dash@example.invalid', 'test', $3,
            'Test Hizmeti', $4, $5, ${createdAtSql}, ${options.statusChangedAtSql ?? "now()"},
            ${options.deletionRequested ? "now()" : "NULL"}, ${options.deletionRequested ? "$4" : "NULL"})`,
-        [number, `Kisi${key}`, serviceId, userId, status],
+        [number, `Kisi${key}`, TEST_SERVICE_KEY, userId, status],
       );
     };
 

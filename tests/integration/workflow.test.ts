@@ -58,9 +58,6 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
     await owner.query("DELETE FROM applications WHERE created_by_user_id = ANY($1::text[])", [
       createdUsers,
     ]);
-    await owner.query("DELETE FROM services WHERE created_by_user_id = ANY($1::text[])", [
-      createdUsers,
-    ]);
     await owner.query("DELETE FROM users WHERE id = ANY($1::text[])", [createdUsers]);
     await owner.end();
     await pool.end();

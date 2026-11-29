@@ -42,22 +42,18 @@ export const PDF_CASES = [
 
 async function bulkSeed(db: pg.Client, userId: string) {
   const existing = await db.query<{ n: number }>(
-    "SELECT count(*)::int AS n FROM services WHERE name LIKE 'Perf Hizmet %'",
+    "SELECT count(*)::int AS n FROM applications WHERE application_number LIKE 'CS-2094-%'",
   );
   if (existing.rows[0]!.n > 0) return;
+  // OD-31: hizmet tablosu yok; 5 sentetik katalog anahtarı + ad snapshot'ı.
   await db.query(
-    `INSERT INTO services (name, created_by_user_id, updated_by_user_id)
-       SELECT 'Perf Hizmet ' || g, $1, $1 FROM generate_series(1, 5) g`,
-    [userId],
-  );
-  await db.query(
-    `WITH s AS (SELECT id, name, row_number() OVER (ORDER BY name) AS rn FROM services WHERE name LIKE 'Perf Hizmet %')
-     INSERT INTO applications (application_number, customer_first_name, customer_last_name, customer_phone_e164,
-        customer_email, search_text, service_id, service_name_snapshot, created_by_user_id, status)
+    `INSERT INTO applications (application_number, customer_first_name, customer_last_name, customer_phone_e164,
+        customer_email, search_text, service_key, service_name_snapshot, created_by_user_id, status)
      SELECT 'CS-2094-' || lpad(g::text, 12, '0'), 'Sentetik' || g, 'Müşteri', '+90532' || lpad(g::text, 7, '0'),
-        'perf' || g || '@example.invalid', 'sentetik' || g, s.id, s.name, $1,
+        'perf' || g || '@example.invalid', 'sentetik' || g, 'perf/hizmet-' || (1 + g % 5),
+        'Perf Hizmet ' || (1 + g % 5), $1,
         (ARRAY['AWAITING_DOCUMENTS','UNDER_REVIEW','REVISION_REQUIRED','DOCUMENTS_APPROVED','IN_PROCESS','COMPLETED','CANCELLED'])[1 + g % 7]
-       FROM generate_series(1, 100) g JOIN s ON s.rn = 1 + g % 5`,
+       FROM generate_series(1, 100) g`,
     [userId],
   );
   await db.query(
@@ -205,12 +201,6 @@ test.describe("PHASE 11 performans ölçümü (izole)", () => {
           [app.applicationId],
         )
       ).rows;
-      const serviceId = (
-        await runtimeDb.query<{ id: string }>(
-          "SELECT service_id AS id FROM applications WHERE id = $1",
-          [app.applicationId],
-        )
-      ).rows[0]!.id;
 
       const contextOptions = {
         viewport: testInfo.project.use.viewport,
@@ -248,13 +238,10 @@ test.describe("PHASE 11 performans ölçümü (izole)", () => {
           url: `/dashboard/applications/${app.applicationId}`,
           ready: heading(app.number),
         },
-        { name: "services", url: "/dashboard/services", ready: heading("Hizmetler") },
         {
-          name: "service-detail",
-          url: `/dashboard/services/${serviceId}`,
-          ready: async (page) => {
-            await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-          },
+          name: "application-new",
+          url: "/dashboard/applications/new",
+          ready: heading("Yeni Başvuru"),
         },
         { name: "audit-logs", url: "/dashboard/audit-logs", ready: heading("İşlem Geçmişi") },
       ];

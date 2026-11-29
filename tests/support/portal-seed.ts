@@ -87,21 +87,18 @@ export async function seedApplication(
   const firstName = options.firstName ?? "Deniz";
   const lastName = options.lastName ?? "Aydın";
   const serviceName = options.serviceName ?? `Portal Vize ${tag}`;
-  const service = await db.query<{ id: string }>(
-    "INSERT INTO services (name, created_by_user_id, updated_by_user_id) VALUES ($1, $2, $2) RETURNING id",
-    [serviceName.slice(0, 150), userId],
-  );
   const number = `CS-2093-${randomInt(100_000_000_000, 999_999_999_999)}`; /* 12 hane: paket genelinde çakışma ihmal edilebilir (D-133 notu) */
   const application = await db.query<{ id: string }>(
     `INSERT INTO applications (application_number, customer_first_name, customer_last_name, customer_phone_e164, customer_email,
-       search_text, service_id, service_name_snapshot, created_by_user_id, status)
+       search_text, service_key, service_name_snapshot, created_by_user_id, status)
      VALUES ($1, $2, $3, '+905320000123', $4, 'portal test', $5, $6, $7, $8) RETURNING id`,
     [
       number,
       firstName,
       lastName,
       `portal.${tag}@example.invalid`,
-      service.rows[0]!.id,
+      // OD-31: katalog anahtarı; görünen ad snapshot'tır (testler sentetik ad kullanabilir).
+      "vize-danismanlik/amerika-vizesi/emekli",
       serviceName.slice(0, 150),
       userId,
       options.status ?? "AWAITING_DOCUMENTS",

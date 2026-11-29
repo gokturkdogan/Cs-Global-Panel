@@ -1,6 +1,5 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 
 import { describedBy, FormField } from "@/components/dashboard/form-field";
@@ -8,81 +7,60 @@ import { useUnsavedChangesWarning } from "@/components/dashboard/use-unsaved-cha
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MAX_PDF_SIZE_BYTES } from "@/config/constants";
-import { RequiredBadge } from "@/features/services/components/status-badges";
 import type { ActionResult } from "@/lib/action-result";
 import { fieldErrorsOf } from "@/lib/field-errors";
 import { messages } from "@/lib/messages";
 
-import { createApplicationAction, getServicePreviewAction } from "../actions";
-import type { ServiceOption, ServicePreview } from "../queries";
+import { createApplicationAction } from "../actions";
 import { customerFieldsSchema } from "../schemas";
 import type { CreatedApplication } from "../service";
 import { CreateSuccess } from "./create-success";
+import { selectionOf, ServicePicker } from "./service-picker";
 
-const EMPTY = { firstName: "", lastName: "", phone: "", email: "", serviceId: "" };
-type Field = keyof typeof EMPTY;
-const ORDER: Field[] = ["firstName", "lastName", "phone", "email", "serviceId"];
-const MAX_PDF_MB = MAX_PDF_SIZE_BYTES / (1024 * 1024);
+const EMPTY = { firstName: "", lastName: "", phone: "", email: "" };
+type Field = keyof typeof EMPTY | "serviceKey";
+const ORDER: Field[] = ["firstName", "lastName", "phone", "email", "serviceKey"];
 
 /**
- * Yeni başvuru formu. Hizmet seçilince aktif evraklar sunucudan önizlenir; gönderimde önizlemenin
- * parmak izi gönderilir — şablon bu arada değiştiyse sunucu reddeder ve önizleme yenilenir (D-079).
- * Aynı form gönderimi (çift tıklama/ağ hatası) aynı idempotency anahtarıyla tekrar edilir → tek kayıt.
+ * Yeni başvuru formu. Hizmet kod içi katalogdan adım adım seçilir (OD-31); evrak listesi katalogdan
+ * gösterilir ve başvuruya sunucuda aynı katalogdan kopyalanır. Aynı form gönderimi (çift tıklama/ağ
+ * hatası) aynı idempotency anahtarıyla tekrar edilir → tek kayıt.
  */
-export function ApplicationCreateForm({
-  services,
-}: {
-  readonly services: readonly ServiceOption[];
-}) {
+export function ApplicationCreateForm() {
   const [values, setValues] = useState(EMPTY);
+  const [servicePath, setServicePath] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [preview, setPreview] = useState<ServicePreview | null>(null);
-  const [previewState, setPreviewState] = useState<"idle" | "loading" | "error">("idle");
   const [result, setResult] = useState<CreatedApplication | null>(null);
   const [pending, startTransition] = useTransition();
   const submitting = useRef(false);
   const idempotencyKey = useRef<string | null>(null);
-  const previewRequest = useRef(0);
   const refs = useRef<Partial<Record<Field, HTMLInputElement | HTMLSelectElement | null>>>({});
 
-  const dirty = result === null && JSON.stringify(values) !== JSON.stringify(EMPTY);
+  const dirty =
+    result === null && (JSON.stringify(values) !== JSON.stringify(EMPTY) || servicePath.length > 0);
   useUnsavedChangesWarning(dirty && !pending);
 
-  const set = (field: Field, value: string) =>
+  const set = (field: keyof typeof EMPTY, value: string) =>
     setValues((current) => ({ ...current, [field]: value }));
   const focusFirst = (fieldErrors: Record<string, string>) => {
     const field = ORDER.find((name) => fieldErrors[name]);
     if (field) refs.current[field]?.focus();
   };
 
-  async function loadPreview(serviceId: string) {
-    const id = ++previewRequest.current;
-    setPreview(null);
-    if (serviceId === "") return setPreviewState("idle");
-    setPreviewState("loading");
-    const response = await getServicePreviewAction({ serviceId });
-    if (id !== previewRequest.current) return;
-    if (response.ok) {
-      setPreview(response.data);
-      setPreviewState("idle");
-    } else {
-      setPreviewState("error");
-      setErrors((current) => ({ ...current, serviceId: response.error.message }));
-    }
-  }
-
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || submitting.current) return;
     setFeedback(null);
-    const { serviceId, ...customer } = values;
-    const check = customerFieldsSchema.safeParse(customer);
+    const check = customerFieldsSchema.safeParse(values);
     const fieldErrors = check.success ? {} : fieldErrorsOf(check.error);
-    if (serviceId === "") fieldErrors.serviceId = messages.applications.validation.serviceRequired;
-    else if (preview === null) fieldErrors.serviceId = messages.applications.serviceUnavailable;
-    if (Object.keys(fieldErrors).length > 0) {
+    const selection = selectionOf(servicePath);
+    if (selection.kind === "none") {
+      fieldErrors.serviceKey = messages.applications.validation.serviceRequired;
+    } else if (selection.kind === "coming-soon") {
+      fieldErrors.serviceKey = messages.applications.serviceComingSoon;
+    }
+    if (Object.keys(fieldErrors).length > 0 || selection.kind !== "service") {
       setErrors(fieldErrors);
       focusFirst(fieldErrors);
       return;
@@ -90,12 +68,7 @@ export function ApplicationCreateForm({
     setErrors({});
     submitting.current = true;
     idempotencyKey.current ??= crypto.randomUUID();
-    const input = {
-      ...customer,
-      serviceId,
-      idempotencyKey: idempotencyKey.current,
-      templateFingerprint: preview!.fingerprint,
-    };
+    const input = { ...values, serviceKey: selection.key, idempotencyKey: idempotencyKey.current };
     startTransition(async () => {
       let response: ActionResult<CreatedApplication>;
       try {
@@ -108,11 +81,6 @@ export function ApplicationCreateForm({
       if (response.ok) {
         setResult(response.data);
         window.scrollTo({ top: 0 });
-        return;
-      }
-      if (response.error.code === "STALE_PREVIEW") {
-        setFeedback(response.error.message);
-        await loadPreview(serviceId);
         return;
       }
       setErrors(response.error.fieldErrors ?? {});
@@ -128,7 +96,7 @@ export function ApplicationCreateForm({
         onNew={() => {
           setResult(null);
           setValues(EMPTY);
-          setPreview(null);
+          setServicePath([]);
           idempotencyKey.current = null; // bilinçli yeni başvuru: yeni anahtar
         }}
       />
@@ -136,7 +104,7 @@ export function ApplicationCreateForm({
   }
 
   const field = (
-    name: Exclude<Field, "serviceId">,
+    name: keyof typeof EMPTY,
     label: string,
     props: React.ComponentProps<typeof Input>,
     hint?: string,
@@ -204,103 +172,19 @@ export function ApplicationCreateForm({
         <h2 id="service-section" className="text-lg leading-7 font-semibold">
           Hizmet Bilgileri
         </h2>
-        {services.length === 0 ? (
-          <Alert variant="destructive" role="note">
-            <AlertDescription>{messages.applications.noActiveServices}</AlertDescription>
-          </Alert>
-        ) : (
-          <FormField id="application-serviceId" label="Hizmet" required error={errors.serviceId}>
-            <select
-              ref={(element) => {
-                refs.current.serviceId = element;
-              }}
-              id="application-serviceId"
-              value={values.serviceId}
-              onChange={(event) => {
-                set("serviceId", event.target.value);
-                setErrors((current) =>
-                  Object.fromEntries(
-                    Object.entries(current).filter(([key]) => key !== "serviceId"),
-                  ),
-                );
-                void loadPreview(event.target.value);
-              }}
-              aria-invalid={errors.serviceId ? true : undefined}
-              aria-describedby={describedBy("application-serviceId", { error: errors.serviceId })}
-              className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none aria-invalid:border-destructive md:text-sm"
-            >
-              <option value="">Hizmet seçin</option>
-              {services.map((service) => (
-                <option key={service.id} value={service.id}>
-                  {service.name}
-                </option>
-              ))}
-            </select>
-          </FormField>
-        )}
-
-        <div
-          aria-live="polite"
-          aria-busy={previewState === "loading"}
-          data-testid="service-preview"
-          className="grid gap-3"
-        >
-          {previewState === "loading" ? (
-            <p className="text-sm text-muted-foreground">Evrak listesi yükleniyor…</p>
-          ) : null}
-          {preview !== null ? (
-            <>
-              {preview.service.description ? (
-                <p className="text-sm whitespace-pre-line text-muted-foreground">
-                  {preview.service.description}
-                </p>
-              ) : null}
-              <h3 className="text-sm font-semibold text-foreground">
-                Müşteriden istenecek evraklar ({preview.requirements.length})
-              </h3>
-              {preview.requirements.length === 0 ? (
-                <Alert variant="destructive" role="note">
-                  <AlertDescription>{messages.applications.noActiveRequirements}</AlertDescription>
-                </Alert>
-              ) : (
-                <ol className="grid gap-2">
-                  {preview.requirements.map((requirement, index) => (
-                    <li key={requirement.id} className="grid gap-1 rounded-lg border p-3">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <span className="text-sm font-medium wrap-anywhere">
-                          <span className="mr-1.5 text-muted-foreground tabular-nums">
-                            {index + 1}.
-                          </span>
-                          {requirement.title}
-                        </span>
-                        <RequiredBadge isRequired={requirement.isRequired} />
-                      </div>
-                      {requirement.instructions ? (
-                        <p className="text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
-                          {requirement.instructions}
-                        </p>
-                      ) : null}
-                    </li>
-                  ))}
-                </ol>
-              )}
-              <p className="text-xs text-muted-foreground">
-                Tüm evraklar: yalnızca PDF, dosya başına en fazla {MAX_PDF_MB} MB, evrak başına tek
-                aktif dosya.
-              </p>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="w-fit"
-                onClick={() => void loadPreview(values.serviceId)}
-              >
-                <RefreshCw aria-hidden="true" />
-                Evrak listesini yenile
-              </Button>
-            </>
-          ) : null}
-        </div>
+        <ServicePicker
+          path={servicePath}
+          onChange={(path) => {
+            setServicePath(path);
+            setErrors((current) =>
+              Object.fromEntries(Object.entries(current).filter(([key]) => key !== "serviceKey")),
+            );
+          }}
+          error={errors.serviceKey}
+          firstFieldRef={(element) => {
+            refs.current.serviceKey = element;
+          }}
+        />
       </section>
 
       <div className="grid gap-3 xl:col-span-2">
@@ -320,7 +204,7 @@ export function ApplicationCreateForm({
               {messages.common.unsavedChanges}
             </span>
           ) : null}
-          <Button type="submit" size="lg" disabled={pending || services.length === 0}>
+          <Button type="submit" size="lg" disabled={pending}>
             {pending ? "Oluşturuluyor…" : "Başvuru Oluştur"}
           </Button>
         </div>

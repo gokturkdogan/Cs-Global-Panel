@@ -610,7 +610,7 @@ test.describe("müşteri portalı (izole veritabanı)", () => {
         "/dashboard",
         "/dashboard/applications",
         `/dashboard/applications/${app.applicationId}`,
-        "/dashboard/services",
+        "/dashboard/applications/new",
       ]) {
         await customer.goto(path);
         await expect(customer).toHaveURL(/\/login$/);

@@ -143,7 +143,7 @@ Tek paylaşılan bileşen `src/components/shared/logo.tsx`: "CS Global" metin lo
 
 - `lg+`: sol sabit sidebar (**248px**, PHASE 04), üst header (hesap menüsü: avatar + kullanıcı adı → "Çıkış Yap"), içerik alanında breadcrumb + sayfa başlığı + aksiyonlar.
 - `<lg`: header'da menü butonu → `Sheet` drawer.
-- Sidebar: Genel Bakış, Başvurular, Hizmetler, İşlem Geçmişi — **iki hesap için aynı** (OD-24); rol bazlı menü yok. Çalışanlar, Ayarlar ve hesap sayfası **yok**.
+- Sidebar: Genel Bakış, Başvurular, İşlem Geçmişi (Hizmetler menüsü OD-31 ile kaldırıldı) — **iki hesap için aynı** (OD-24); rol bazlı menü yok. Çalışanlar, Ayarlar ve hesap sayfası **yok**.
 - Giriş ekranı: logo + kullanıcı adı + şifre + "Giriş yap". "Şifremi unuttum" / "Kayıt ol" **yok** (OD-11).
 - Başvuru listesi: tek liste; üstte statü sekmeleri/filtreleri: Tüm Başvurular · Evrak Bekleniyor · İncelemede · Düzeltme Bekleniyor · Evraklar Onaylandı · Başvuru İşlemde · Tamamlandı · İptal Edildi (OD-23).
 - Tablolar: sticky header, satır hover, `md` altında kart listesine dönüşüm veya tablo içinde yatay scroll.
@@ -210,7 +210,7 @@ Uzun içerik kuralları: `min-w-0`, kullanıcı/şablon metinlerinde `wrap-anywh
 
 Son başvurular: ≥768px tablo (`caption` sr-only, `th scope="col"`), altında kart listesi (yatay kaydırma yok); satırlar bağlantı değildir (detay PHASE 06). Pasif "Yeni Başvuru" butonu `disabled` + görünür açıklama metni (`aria-describedby`). Ekran görüntüleri (yerel, commit edilmez): `screenshots/phase-04/`.
 
-## 11. PHASE 05 Uygulanan Bileşenler (hizmet yönetimi)
+## 11. PHASE 05 Uygulanan Bileşenler (hizmet yönetimi — KALDIRILDI, OD-31; "Yeni Başvuru" formunda kademeli katalog seçimi: `ServicePicker`, mevcut `select` stiliyle)
 
 | Bileşen | Dosya | Kurallar |
 |---|---|---|

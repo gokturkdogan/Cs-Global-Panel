@@ -9,7 +9,7 @@ import { ApplicationsBrowser } from "@/features/applications/components/applicat
 import { DeletionQueueCard } from "@/features/deletion/components/deletion-queue-card";
 import { listDeletionQueue } from "@/features/deletion/queries";
 import { messages } from "@/lib/messages";
-import { listApplications, listServiceOptions } from "@/features/applications/queries";
+import { listApplications } from "@/features/applications/queries";
 import { applicationListFiltersSchema } from "@/features/applications/schemas";
 import { requireStaff } from "@/server/auth/staff";
 import { getDb } from "@/server/db/client";
@@ -28,19 +28,17 @@ export default async function ApplicationsPage({ searchParams }: PageProps) {
   const raw = await searchParams;
   const filters = applicationListFiltersSchema.parse({
     status: single(raw.status),
-    serviceId: single(raw.serviceId),
+    serviceKey: single(raw.serviceKey),
     page: single(raw.page),
     pageSize: single(raw.pageSize),
   });
 
   let data: Awaited<ReturnType<typeof listApplications>> | null = null;
-  let services: Awaited<ReturnType<typeof listServiceOptions>> = [];
   let deletionQueue: Awaited<ReturnType<typeof listDeletionQueue>> = { items: [], total: 0 };
   try {
     const db = getDb();
-    [data, services, deletionQueue] = [
+    [data, deletionQueue] = [
       await listApplications(db, { ...filters, q: "" }),
-      await listServiceOptions(db),
       await listDeletionQueue(db),
     ];
   } catch (error) {
@@ -71,12 +69,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps) {
       {data === null ? (
         <ErrorState />
       ) : (
-        <ApplicationsBrowser
-          key={JSON.stringify(filters)}
-          initial={data}
-          filters={filters}
-          services={services}
-        />
+        <ApplicationsBrowser key={JSON.stringify(filters)} initial={data} filters={filters} />
       )}
     </div>
   );

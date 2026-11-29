@@ -11,18 +11,12 @@ import { pgErrorCode } from "@/server/db/errors";
 import { getAccessTokenEnv, type AccessTokenEnv } from "@/server/env";
 
 import { normalizePhone } from "./domain/phone";
-import {
-  getServicePreview,
-  listApplications,
-  type ApplicationList,
-  type ServicePreview,
-} from "./queries";
+import { listApplications, type ApplicationList } from "./queries";
 import {
   accessLinkMutationSchema,
   applicationRefSchema,
   applicationSearchSchema,
   createApplicationSchema,
-  servicePreviewSchema,
   updateCustomerSchema,
 } from "./schemas";
 import * as service from "./service";
@@ -55,26 +49,6 @@ function revalidateApplication(applicationId: string | null) {
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/applications");
   if (applicationId !== null) revalidatePath(`/dashboard/applications/${applicationId}`);
-}
-
-export async function getServicePreviewAction(
-  input: unknown,
-): Promise<ActionResult<ServicePreview>> {
-  await requireStaff();
-  const parsed = servicePreviewSchema.safeParse(input);
-  if (!parsed.success) return validationFailure(fieldErrorsOf(parsed.error));
-  try {
-    const preview = await getServicePreview(getDb(), parsed.data.serviceId);
-    if (preview === null) {
-      return fail({ code: "NOT_FOUND", message: messages.applications.serviceUnavailable });
-    }
-    return ok(preview);
-  } catch (error) {
-    console.error("[applications] Hizmet önizlemesi okunamadı", {
-      code: pgErrorCode(error) ?? "unknown",
-    });
-    return fail({ code: "INTERNAL", message: messages.common.internal });
-  }
 }
 
 /** Kişisel veri içerebilen arama POST gövdesinde gelir (URL, geçmiş ve erişim loglarına yazılmaz). */

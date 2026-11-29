@@ -140,7 +140,6 @@ test.describe("PHASE 12 erişilebilirlik (izole)", () => {
       ["applications", "/dashboard/applications"],
       ["application-new", "/dashboard/applications/new"],
       ["detail", `/dashboard/applications/${app.applicationId}`],
-      ["services", "/dashboard/services"],
       ["audit", "/dashboard/audit-logs"],
     ] as const) {
       await page.goto(path);

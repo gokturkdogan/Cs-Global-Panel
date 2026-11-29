@@ -26,9 +26,9 @@ Tümü `requireStaff()` ile başlar — iki hesap için aynı kontrol, rol/izin 
 
 | Action | Input | Çıktı | Audit |
 |---|---|---|---|
-| `getServicePreviewAction` (okuma) | `{ serviceId }` | `{ service: { id, name, description }, requirements: [{ id, title, description, instructions, isRequired }], fingerprint }` | — |
-| `createApplicationAction` | `{ idempotencyKey, firstName, lastName, phone, email, serviceId, **templateFingerprint** }` (**`internalNote` yok**) | `{ applicationId, applicationNumber, customerFullName, serviceName, status, accessLink, accessTokenId, replayed }` (**`whatsappUrl` yok** — paylaşım ayrı action) | `APPLICATION_CREATED {serviceId}`, `ACCESS_LINK_CREATED {accessTokenId}` |
-| `searchApplicationsAction` (okuma; arama metni URL'de değil) | `{ q, status, serviceId, page, pageSize }` | `{ items, total, page, pageSize, pageCount }` | — |
+| ~~`getServicePreviewAction`~~ | — | **Kaldırıldı (OD-31):** evrak listesi istemcide kod içi katalogdan gösterilir | — |
+| `createApplicationAction` | `{ idempotencyKey, firstName, lastName, phone, email, **serviceKey** }` (OD-31: katalog anahtarı; `serviceId`/`templateFingerprint` kaldırıldı; "yakında"/kategori/bilinmeyen anahtar → `VALIDATION` `fieldErrors.serviceKey`; **`internalNote` yok**) | `{ applicationId, applicationNumber, customerFullName, serviceName, status, accessLink, accessTokenId, replayed }` (**`whatsappUrl` yok** — paylaşım ayrı action) | `APPLICATION_CREATED {serviceKey}`, `ACCESS_LINK_CREATED {accessTokenId}` |
+| `searchApplicationsAction` (okuma; arama metni URL'de değil) | `{ q, status, serviceKey, page, pageSize }` | `{ items, total, page, pageSize, pageCount }` | — |
 | `updateCustomerInfoAction` | `{ applicationId, expectedVersion, firstName, lastName, phone, email }` | `{ version, changed, contactChanged }` | `APPLICATION_UPDATED {changedFields}` |
 | `revealAccessLinkAction` | `{ applicationId }` | `{ accessLink, accessTokenId } \| { accessLink: null, accessTokenId: null }` | `ACCESS_LINK_VIEWED {accessTokenId}` |
 | `prepareWhatsAppShareAction` (**yeni**) | `{ applicationId }` | `{ whatsappUrl, message, accessTokenId, recipientName, recipientPhone }` | **`ACCESS_LINK_SHARE_PREPARED`** `{accessTokenId}` |
@@ -85,7 +85,7 @@ Liste filtreleri (`searchParams`, Zod): `q` (2–100), `status` (`ALL` \| 7 stat
 > | `addCommentAction` | `{ applicationId, requirementId?, body (1–2000), idempotencyKey (UUID — PHASE 09.1, D-113) }` | `{ commentId, created }` (aynı anahtar + aynı içerik → mevcut sonuç; farklı içerik/kapsam → `CONFLICT`) | `DOCUMENT_COMMENT_ADDED {id}` (yalnızca gerçek eklemede) |
 > Hata kodları: `VALIDATION`, `NOT_FOUND` (yok / başka başvuru / silinmekte), `CONFLICT` (eski sürüm, eski dosya versiyonu, eşzamanlı işlem, bağlam uyuşmazlığı), `NOT_ALLOWED` (matris dışı geçiş veya guard — Türkçe neden), `UNAUTHENTICATED` (müşteri oturumu/bağlantısı bitti), `INTERNAL`. Hedef statü, aktör, rol, evrak/dosya statüsü istemciden alınmaz.
 
-### 2.3 Hizmetler (`features/services/actions.ts`) — personel — **PHASE 05'te uygulandı** (D-072…D-076)
+### 2.3 Hizmetler (`features/services/actions.ts`) — **KALDIRILDI (OD-31, 2026-11-29)** — hizmetler kod içi katalogdadır; aşağıdaki tanımlar geçmiş için korunur (D-072…D-076 Superseded)
 Tüm action'lar nesne girdi alır, `requireStaff()` → Zod `.strict()` → servis (tek transaction: kilit → ilişki → `expectedVersion` → yazma → audit) sırasını izler ve `ActionResult<T>` döndürür. Hata kodları: `VALIDATION` (+`fieldErrors`), `NOT_FOUND` (yok veya başka hizmete ait evrak — IDOR), `CONFLICT` (eski version / kilit), `DUPLICATE` (aynı ad, büyük/küçük harf duyarsız), `INTERNAL`.
 
 | Action | Input | Çıktı | Audit |

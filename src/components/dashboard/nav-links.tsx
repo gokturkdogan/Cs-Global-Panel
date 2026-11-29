@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  BriefcaseBusiness,
-  FileText,
-  History,
-  LayoutDashboard,
-  type LucideIcon,
-} from "lucide-react";
+import { FileText, History, LayoutDashboard, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -16,7 +10,6 @@ import { cn } from "@/lib/utils";
 const ICONS = {
   overview: LayoutDashboard,
   applications: FileText,
-  services: BriefcaseBusiness,
   auditLogs: History,
 } as const satisfies Record<DashboardNavKey, LucideIcon>;
 

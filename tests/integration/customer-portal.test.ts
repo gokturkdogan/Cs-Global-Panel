@@ -4,18 +4,17 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { findCatalogService } from "@/config/service-catalog";
 import { normalizePhone } from "@/features/applications/domain/phone";
-import { getServicePreview } from "@/features/applications/queries";
 import * as applications from "@/features/applications/service";
 import { getCustomerPortalView } from "@/features/customer-portal/queries";
-import * as services from "@/features/services/service";
 import { checkCustomerAccess, resolveAccessToken } from "@/server/customer-session/access";
 import { createSessionValue, newContextId } from "@/server/customer-session/session";
 import * as schema from "@/server/db/schema";
 import { parseAccessTokenEnv, parseCustomerSessionEnv } from "@/server/env";
 
 import { isIsolatedTestDatabase, ISOLATION_SKIP_REASON } from "../support/isolation";
-import { connectOwner, createRuntimePool, insertFile, testId } from "./helpers";
+import { connectOwner, createRuntimePool, insertFile, TEST_SERVICE_KEY, testId } from "./helpers";
 
 /**
  * Müşteri portalı erişimi (PHASE 07, D-087…D-092). Commit eden testler → YALNIZCA izole veritabanı.
@@ -50,27 +49,6 @@ describe.runIf(isIsolatedTestDatabase())(`müşteri portalı — ${ISOLATION_SKI
   });
 
   async function newApplication(firstName = "Ayşe") {
-    const service = await services.createService(db, actor, {
-      name: `Portal Testi ${randomUUID().slice(0, 6)}`,
-      description: null,
-      isActive: true,
-    });
-    if (!service.ok) throw new Error("service");
-    const serviceId = service.data.serviceId;
-    for (const [title, isRequired] of [
-      ["Pasaport", true],
-      ["Fotoğraf", false],
-      ["Banka Dökümü", true],
-    ] as const) {
-      await services.createRequirement(db, actor, {
-        serviceId,
-        title,
-        description: null,
-        instructions: `${title} talimatı\n<script>alert(1)</script>`,
-        isRequired,
-      });
-    }
-    const preview = await getServicePreview(db, serviceId);
     const created = await applications.createApplication(
       db,
       actor,
@@ -79,14 +57,13 @@ describe.runIf(isIsolatedTestDatabase())(`müşteri portalı — ${ISOLATION_SKI
         lastName: "Yıldız",
         phone: normalizePhone("0532 777 88 99")!,
         email: `portal.${randomUUID().slice(0, 6)}@example.invalid`,
-        serviceId,
+        serviceKey: TEST_SERVICE_KEY,
         idempotencyKey: randomUUID(),
-        templateFingerprint: preview!.fingerprint,
       },
       tokenEnv,
     );
     if (!created.ok) throw new Error(created.error.code);
-    return { ...created.data, serviceId, token: created.data.accessLink!.split("/b/")[1]! };
+    return { ...created.data, token: created.data.accessLink!.split("/b/")[1]! };
   }
 
   const cookieFor = (
@@ -256,25 +233,16 @@ describe.runIf(isIsolatedTestDatabase())(`müşteri portalı — ${ISOLATION_SKI
       [app.applicationId, noteMarker, actor.userId],
     );
 
-    // Şablon sonradan değişir → müşteri başvuru anındaki evrakları görür.
-    await services.updateService(db, actor, {
-      serviceId: app.serviceId,
-      expectedVersion: 1,
-      name: `Yeni Ad ${randomUUID().slice(0, 4)}`,
-      description: null,
-    });
-    await services.createRequirement(db, actor, {
-      serviceId: app.serviceId,
-      title: "Sonradan Eklenen",
-      description: null,
-      instructions: null,
-      isRequired: true,
-    });
+    // Evrak talimatı düz metindir; işaretleme içerse de render'da etkisizdir (sentetik talimat).
+    await owner.query(
+      "UPDATE application_document_requirements SET instructions = $2 WHERE application_id = $1 AND title = 'Pasaport fotoğrafı'",
+      [app.applicationId, "Pasaport talimatı\n<script>alert(1)</script>"],
+    );
 
     // Düzeltme: snapshot evrakı REVISION_REQUIRED + müşteri açıklamalı inceleme kaydı (PHASE 09 verisi simülasyonu).
     const requirement = (
       await owner.query<{ id: string }>(
-        "SELECT id FROM application_document_requirements WHERE application_id = $1 AND title = 'Pasaport'",
+        "SELECT id FROM application_document_requirements WHERE application_id = $1 AND title = 'Pasaport fotoğrafı'",
         [app.applicationId],
       )
     ).rows[0]!;
@@ -304,11 +272,9 @@ describe.runIf(isIsolatedTestDatabase())(`müşteri portalı — ${ISOLATION_SKI
       serviceName: app.serviceName,
       status: "AWAITING_DOCUMENTS",
     });
-    expect(view!.documents.map((item) => [item.title, item.isRequired])).toEqual([
-      ["Pasaport", true],
-      ["Fotoğraf", false],
-      ["Banka Dökümü", true],
-    ]);
+    expect(view!.documents.map((item) => [item.title, item.isRequired])).toEqual(
+      findCatalogService(TEST_SERVICE_KEY)!.documents.map((item) => [item.title, item.isRequired]),
+    );
     expect(view!.documents[0]).toMatchObject({
       status: "REVISION_REQUIRED",
       revisionMessage: "Sayfa okunaklı değil, lütfen yeniden tarayın.",
@@ -337,7 +303,6 @@ describe.runIf(isIsolatedTestDatabase())(`müşteri portalı — ${ISOLATION_SKI
       "sha256",
       other.applicationNumber,
       "Başkası",
-      "Sonradan Eklenen",
       "blob",
       actor.userId,
     ]) {

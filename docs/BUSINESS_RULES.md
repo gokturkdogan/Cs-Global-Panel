@@ -27,6 +27,8 @@
 
 ## 3. Hizmetler ve Evrak Şablonları
 
+> **OD-31 (Product Owner, 2026-11-29):** Hizmetler ve evrak listeleri **kod içinde sabittir** (`src/config/service-catalog.ts`); veritabanında hizmet/şablon tablosu ve uygulama içi hizmet yönetimi yoktur. BR-20, BR-21, BR-22, BR-23, BR-25, BR-32 ve aşağıdaki PHASE 05 uygulama notları **Superseded by OD-31** (geçmiş için korunur). Geçerli kurallar: **BR-26** katalog iki ana kategoriden oluşur (VİZE DANIŞMANLIK, YABANCI DANIŞMANLIK); bir hizmet ya alt seçenekli kategori, ya seçilebilir hizmet ya da "yakında" olabilir. **BR-27** Yalnızca seçilebilir hizmetle başvuru açılır; "yakında" olan seçilince "Bu hizmet yakında verilecektir." gösterilir ve sunucu da reddeder. **BR-28** Seçilebilir her hizmetin en az bir evrakı vardır (başlık, zorunlu/isteğe bağlı; isteğe bağlı açıklama/talimat). Şu an seçilebilir tek hizmet: Amerika Vizesi → Emekli (10 evrak, 6 zorunlu).
+
 - **BR-20** Hizmetler kodda tanımlanmaz; personel (iki hesap eşit — OD-24) panelden yönetir.
 - **BR-21** Pasif hizmet yeni başvuruda seçilemez (sunucuda da doğrulanır). Mevcut başvurular etkilenmez.
 - **BR-22** Hizmetler fiziksel olarak silinmez; pasifleştirilir.
@@ -37,9 +39,9 @@
 
 ## 4. Snapshot (zorunlu)
 
-- **BR-30** Başvuru oluşturulduğunda hizmetin **o anki aktif** evrak şablonları `application_document_requirements` tablosuna kopyalanır (başlık, açıklama, talimat, zorunluluk, sıra). Hizmet adı da `service_name_snapshot` olarak kopyalanır. Kaynak şablon ID'si yalnızca izlenebilirlik için saklanır (`source_requirement_id`, nullable).
+- **BR-30** Başvuru oluşturulduğunda seçilen hizmetin **kod içi katalogdaki** evrak listesi `application_document_requirements` tablosuna kopyalanır (başlık, açıklama, talimat, zorunluluk, sıra). Hizmet adı `service_name_snapshot`, katalog anahtarı `service_key` olarak saklanır (OD-31; `source_requirement_id` kaldırıldı). Katalog sonradan değişse de mevcut başvurunun adı ve evrak listesi değişmez.
 - **BR-31** Şablonda sonradan yapılan değişiklikler mevcut başvuruları **etkilemez**.
-- **BR-32** Hizmetin aktif evrak şablonu yoksa başvuru oluşturulamaz.
+- **BR-32** ~~Hizmetin aktif evrak şablonu yoksa başvuru oluşturulamaz.~~ Superseded by OD-31/BR-27–BR-28 (evraksız veya "yakında" hizmetle başvuru açılmaz).
 - **BR-33** Mevcut başvuruya sonradan özel evrak ekleme MVP'de yoktur; `source_requirement_id = NULL` olan satırlar ileride buna izin verir (ek alan/tablo oluşturulmaz).
 
 ## 5. Evrak Yükleme (OD-16, OD-17)

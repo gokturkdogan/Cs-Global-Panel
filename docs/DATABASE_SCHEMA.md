@@ -150,9 +150,11 @@ erDiagram
 
 Better Auth `rateLimit` tablosu **oluşturulmaz**: `disableIpTracking` yerleşik HTTP rate limiter'ı kapattığı için giriş sınırlaması `rate_limit_buckets` ile yapılır (SECURITY §2).
 
-## 4. Domain Tabloları (16)
+## 4. Domain Tabloları (14 — OD-31 ile 2 tablo kaldırıldı)
 
-### 4.1 `services`
+> **OD-31 (2026-11-29, migration 0013):** §4.1 `services` ve §4.2 `service_document_requirements` **kaldırıldı** — hizmetler ve evrak listeleri kod içindedir (`src/config/service-catalog.ts`). Aşağıdaki iki tablo tanımı geçmiş için korunur. Başvuru `service_id` yerine `service_key` taşır (§4.4); `application_document_requirements.source_requirement_id` kaldırıldı.
+
+### 4.1 `services` (KALDIRILDI — OD-31)
 | Kolon | Tip | Null | Default | Kısıt |
 |---|---|---|---|---|
 | `id` | uuid | ✗ | gen | PK |
@@ -166,7 +168,7 @@ Better Auth `rateLimit` tablosu **oluşturulmaz**: `disableIpTracking` yerleşik
 
 Index `(is_active, sort_order)`. Silme yok (BR-22).
 
-### 4.2 `service_document_requirements` (şablon)
+### 4.2 `service_document_requirements` (şablon — KALDIRILDI, OD-31)
 | Kolon | Tip | Null | Default | Kısıt |
 |---|---|---|---|---|
 | `id` | uuid | ✗ | gen | PK |
@@ -202,7 +204,7 @@ Satır kilidi eşzamanlı oluşturmaları sıraya koyar; geri alınan transactio
 | `customer_phone_e164` | text | ✗ | | CHECK `~ '^\+[1-9][0-9]{7,14}$'`; **UNIQUE değil** |
 | `customer_email` | text | ✗ | | Normalize, ≤254; **UNIQUE değil** |
 | `search_text` | text | ✗ | | BR-80 (uygulama üretir) |
-| `service_id` | uuid | ✗ | | FK services RESTRICT |
+| `service_key` | text | ✗ | | Kod içi katalog anahtarı (OD-31; migration 0013 — eskiden `service_id` FK services). CHECK ≤200 + `^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$`; katalogda seçilebilir olduğu uygulamada doğrulanır |
 | `service_name_snapshot` | text | ✗ | | Oluşturma anındaki hizmet adı |
 | `status` | text | ✗ | `'AWAITING_DOCUMENTS'` | CHECK 7 değer |
 | `status_changed_at` | timestamptz | ✗ | now() | |
@@ -218,7 +220,7 @@ Satır kilidi eşzamanlı oluşturmaları sıraya koyar; geri alınan transactio
 Index:
 - `(created_at DESC)` — varsayılan liste
 - `(status, created_at DESC)` — statü filtresi + dashboard sayaçları
-- `(service_id, created_at DESC)` — hizmet filtresi
+- `(service_key, created_at DESC)` — hizmet filtresi (OD-31; eski `(service_id, …)` kaldırıldı)
 - `(customer_phone_e164)`, `(customer_email)` — arama
 - `GIN (search_text gin_trgm_ops)` — `pg_trgm` (Neon desteği PHASE 02'de doğrulanır; yoksa btree + `ILIKE 'prefix%'` yedek)
 - `(deletion_requested_at) WHERE deletion_requested_at IS NOT NULL` — yarım kalan silmeleri bulmak
@@ -535,6 +537,10 @@ Migration eklenmedi (5 migration, 17 tablo). Müşteri oturumu için tablo yoktu
 
 ### 9.16 PHASE 12.2 — migration 0012 (D-152…D-156)
 `0012_upload_staging.sql` (drizzle-kit üretimi — D-157 şifreli şeması için hiçbir kalıcı ortamda uygulanmamışken yeniden üretildi, yeni migration eklenmedi — + elle eklenen `SET STORAGE EXTERNAL`, iki trigger fonksiyonu, GRANT; yalnızca ekleme, DROP/DELETE yok): `upload_sessions`, `upload_session_chunks` (§4.15–4.16). 23 tablo. İzole Docker veritabanında uygulandı ve test edildi; **development `neondb`'ye 2026-11-29'da Product Owner onayıyla `pnpm db:migrate` ile uygulandı** (13 migration, 23 tablo; önceki 12 migration özeti değişmedi; mevcut veri/şema/yetki parmak izi önce = sonra; yeni şema katalog + runtime yasak işlem denetimi 27/27). D-149 koruması korunur. Geri alma (ayrı onayla, yeni migration): iki tablo ve iki fonksiyon kaldırılır; staging geçicidir — açık oturumlar iptal sayılır, kalıcı veri kaybı olmaz; parçalı yol kapanır, ≤ 4 000 000 bayt tek istekli yol etkilenmez. Not: §9.2'deki `verifications` satırı 0011 ile SELECT'e indirildi (D-144).
+
+
+### 9.17 OD-31 — migration 0013 (hizmet/şablon tablolarının kaldırılması)
+`0013_remove_service_tables.sql` (drizzle-kit üretimi; sıra elle düzeltildi — üretilen `DROP TABLE … CASCADE` bağlı FK'leri sessizce silip sonraki `DROP CONSTRAINT`'i başarısız kılardı; gereksiz `DISABLE ROW LEVEL SECURITY` satırları çıkarıldı): FK'ler, `applications_service_created_at_idx`, `applications.service_id`, `application_document_requirements.source_requirement_id` kaldırılır; `service_document_requirements` ve `services` **CASCADE olmadan** silinir (trigger ve GRANT'ler tabloyla düşer); `applications.service_key text NOT NULL` + CHECK + `(service_key, created_at DESC)` indeksi; `audit_logs_metadata_check` `serviceKey` anahtarıyla yeniden tanımlanır (geçmiş `serviceId` anahtarı geçerli kalır). **Kalıcı veri etkisi:** hizmet ve şablon satırları silinir. `service_key NOT NULL` boş `applications` gerektirir; değilse migration tümüyle geri alınır (sessiz varsayılan yok). `tests/unit/migrations.test.ts` izin listesine gerekçeyle eklendi. 21 tablo. **Development `neondb`'ye 2026-11-29'da Product Owner onayıyla uygulandı** (14 migration; önce: 3 hizmet + 12 şablon, başvuru 0; sonra: iki tablo yok, kalan 21 tablonun verisi değişmedi, audit 155 / son id 970; katalog denetimi 8/8). Geri alma: yeni migration ile tablolar boş olarak yeniden oluşturulabilir; silinen demo satırları geri gelmez (sağlayıcı geri yüklemesi dışında).
 
 ### 9.9 PHASE 09 — iş akışı (şema değişikliği yok)
 Migration eklenmedi (6 migration, 18 tablo). Kullanılanlar: `applications` (`status`, `status_changed_at`, `submitted_at`, `version`, `updated_by_user_id`), `application_document_requirements` (`status`, `version`), `document_reviews` (değiştirilemez; bileşik FK dosya → evrak → başvuru), `document_comments`, `application_status_history` (T7–T12 gerekçe CHECK; müşteri aktörü token FK), `application_document_files` (`REMOVED`, `EXPIRED`). Review/yorum/geçmiş tabloları runtime rolünde yalnızca SELECT+INSERT (append-only).

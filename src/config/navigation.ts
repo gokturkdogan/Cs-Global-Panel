@@ -5,7 +5,6 @@
 export const DASHBOARD_NAV_ITEMS = [
   { key: "overview", href: "/dashboard", label: "Genel Bakış" },
   { key: "applications", href: "/dashboard/applications", label: "Başvurular" },
-  { key: "services", href: "/dashboard/services", label: "Hizmetler" },
   { key: "auditLogs", href: "/dashboard/audit-logs", label: "İşlem Geçmişi" },
 ] as const;
 

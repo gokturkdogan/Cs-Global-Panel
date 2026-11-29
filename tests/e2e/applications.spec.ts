@@ -2,7 +2,6 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 
 import type { BrowserContext, Page, TestInfo } from "@playwright/test";
-import type pg from "pg";
 
 import { isIsolatedTestDatabase, ISOLATION_SKIP_REASON } from "../support/isolation";
 import { expect, sessionsAvailable, sessionsSkipReason, test } from "./fixtures";
@@ -38,34 +37,14 @@ async function screenshot(page: Page, testInfo: TestInfo, name: string, projects
   });
 }
 
-/** İzole veritabanında sentetik aktif hizmet + evraklar (geçici hesap adına). */
-async function seedService(
-  db: pg.Client,
-  userId: string,
-  titles: { title: string; required?: boolean; active?: boolean }[],
-) {
-  const name = `E2E Vize ${tag()}`;
-  const service = await db.query<{ id: string }>(
-    "INSERT INTO services (name, description, created_by_user_id, updated_by_user_id) VALUES ($1, 'Sentetik test hizmeti', $2, $2) RETURNING id",
-    [name, userId],
-  );
-  const serviceId = service.rows[0]!.id;
-  for (const [index, item] of titles.entries()) {
-    await db.query(
-      `INSERT INTO service_document_requirements (service_id, title, instructions, is_required, is_active, sort_order, created_by_user_id, updated_by_user_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`,
-      [
-        serviceId,
-        item.title,
-        `${item.title} için PDF yükleyin.\nOkunaklı olmalı.`,
-        item.required ?? true,
-        item.active ?? true,
-        (index + 1) * 10,
-        userId,
-      ],
-    );
-  }
-  return { serviceId, name };
+/** OD-31: seçilebilir tek katalog hizmeti (VİZE DANIŞMANLIK → Amerika Vizesi → Emekli; 10 evrak). */
+const SERVICE_NAME = "Amerika Vizesi — Emekli";
+const SERVICE_DOCUMENTS = 10;
+
+async function selectEmekli(page: Page) {
+  await page.locator("#application-serviceKey").selectOption({ label: "VİZE DANIŞMANLIK" });
+  await page.locator("#application-serviceKey-1").selectOption({ label: "Amerika Vizesi" });
+  await page.locator("#application-serviceKey-2").selectOption({ label: "Emekli" });
 }
 
 async function fillCustomer(
@@ -80,7 +59,6 @@ async function fillCustomer(
 
 async function createViaUi(
   page: Page,
-  serviceName: string,
   customer = {
     firstName: "Çağla",
     lastName: "Işık",
@@ -90,7 +68,7 @@ async function createViaUi(
 ) {
   await page.goto("/dashboard/applications/new");
   await fillCustomer(page, customer);
-  await page.locator("#application-serviceId").selectOption({ label: serviceName });
+  await selectEmekli(page);
   await expect(page.getByTestId("service-preview").getByRole("listitem").first()).toBeVisible();
   await page.getByRole("button", { name: "Başvuru Oluştur" }).click();
   await expect(page.getByRole("heading", { name: "Başvuru başarıyla oluşturuldu!" })).toBeVisible();
@@ -174,14 +152,8 @@ test.describe("başvurular — salt okunur", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Yeni Başvuru" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Müşteri Bilgileri" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Hizmet Bilgileri" })).toBeVisible();
-    await expect(page.locator("option", { hasText: "(pasif)" })).toHaveCount(0);
-    if ((await page.locator("#application-serviceId").count()) === 0) {
-      // Aktif hizmet yoksa form gönderilemez ve açık uyarı gösterilir.
-      await expect(page.getByText("Aktif hizmet bulunmuyor.", { exact: false })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Başvuru Oluştur" })).toBeDisabled();
-      return;
-    }
     await page.getByRole("button", { name: "Başvuru Oluştur" }).click();
+    await expect(page.getByText("Hizmet seçin.", { exact: true })).toBeVisible();
     await expect(page.getByText("Ad zorunludur.", { exact: true })).toBeVisible();
     await expect(page.getByText("Soyad zorunludur.", { exact: true })).toBeVisible();
     await expect(page.getByText("Telefon numarası zorunludur.", { exact: true })).toBeVisible();
@@ -281,29 +253,23 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     baseURL,
   }, testInfo) => {
     const errors = collectErrors(page);
-    const admin = await signInAs("admin");
-    const { name, serviceId } = await seedService(runtimeDb, admin.userId, [
-      { title: "Pasaport" },
-      { title: "Eski Evrak", active: false },
-      { title: "Fotoğraf", required: false },
-    ]);
-
+    await signInAs("admin");
+    const email = `Omer.${tag()}@Example.INVALID`;
     await page.goto("/dashboard/applications/new");
     await screenshot(page, testInfo, "new-application-form-desktop", ["Desktop Chrome"]);
     await fillCustomer(page, {
       firstName: "Ömer",
       lastName: "Çakır",
       phone: "+90 (532) 111-22-33",
-      email: `Omer.${tag()}@Example.INVALID`,
+      email,
     });
     await page.locator("#application-phone").fill("12");
-    await page.locator("#application-serviceId").selectOption({ label: name });
+    await selectEmekli(page);
     const preview = page.getByTestId("service-preview");
-    await expect(preview.getByRole("listitem")).toHaveCount(2);
-    await expect(preview.getByRole("listitem").nth(0)).toContainText("Pasaport");
+    await expect(preview.getByRole("listitem")).toHaveCount(SERVICE_DOCUMENTS);
+    await expect(preview.getByRole("listitem").nth(0)).toContainText("Pasaport fotoğrafı");
     await expect(preview.getByRole("listitem").nth(0)).toContainText("Zorunlu");
     await expect(preview.getByRole("listitem").nth(1)).toContainText("İsteğe bağlı");
-    await expect(preview).not.toContainText("Eski Evrak");
     await expect(preview).toContainText("yalnızca PDF, dosya başına en fazla 10 MB");
     await screenshot(page, testInfo, "service-preview-desktop", ["Desktop Chrome"]);
 
@@ -317,7 +283,7 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     const summary = page.getByTestId("create-success-summary");
     await expect(summary).toContainText(/CS-\d{4}-\d{6}/);
     await expect(summary).toContainText("Ömer Çakır");
-    await expect(summary).toContainText(name);
+    await expect(summary).toContainText(SERVICE_NAME);
     await expect(summary).toContainText("Evrak Bekleniyor");
     const link = await page.locator("#created-link").inputValue();
     expect(link).toMatch(new RegExp(`^${new URL(baseURL!).origin}/b/[A-Za-z0-9_-]{43}$`));
@@ -327,8 +293,8 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     ).toBeVisible();
     await screenshot(page, testInfo, "application-success-desktop", ["Desktop Chrome"]);
 
-    const mine = await runtimeDb.query("SELECT 1 FROM applications WHERE service_id = $1", [
-      serviceId,
+    const mine = await runtimeDb.query("SELECT 1 FROM applications WHERE customer_email = $1", [
+      email.toLowerCase(),
     ]);
     expect(mine.rowCount).toBe(1); // çift tıklama → tek kayıt (paralel testlerden bağımsız)
     const token = link.split("/b/")[1]!;
@@ -373,33 +339,40 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     expect(errors).toEqual([]);
   });
 
-  test("eski önizleme: şablon değişince oluşturulmaz, önizleme yenilenir; ikinci denemede güncel liste", async ({
+  test("yakında olan hizmet seçilemez: mesaj gösterilir, başvuru oluşmaz; alt seçimler yol değişince sıfırlanır", async ({
     page,
     signInAs,
     runtimeDb,
   }) => {
-    const admin = await signInAs("admin");
-    const { name, serviceId } = await seedService(runtimeDb, admin.userId, [{ title: "Pasaport" }]);
+    await signInAs("admin");
+    const email = `ayse.${tag()}@example.invalid`;
     await page.goto("/dashboard/applications/new");
     await fillCustomer(page, {
       firstName: "Ayşe",
       lastName: "Yılmaz",
       phone: "05321112233",
-      email: `ayse.${tag()}@example.invalid`,
+      email,
     });
-    await page.locator("#application-serviceId").selectOption({ label: name });
-    await expect(page.getByTestId("service-preview")).toContainText("Pasaport");
-    await runtimeDb.query(
-      "UPDATE service_document_requirements SET title = 'Pasaport (güncel)', version = version + 1 WHERE service_id = $1",
-      [serviceId],
-    );
+    await page.locator("#application-serviceKey").selectOption({ label: "VİZE DANIŞMANLIK" });
+    await page.locator("#application-serviceKey-1").selectOption({ label: "Amerika Vizesi" });
+    await page.locator("#application-serviceKey-2").selectOption({ label: "Memur (yakında)" });
+    const comingSoon = page.getByTestId("service-coming-soon");
+    await expect(comingSoon).toHaveText("Bu hizmet yakında verilecektir.");
+    await expect(page.getByTestId("service-preview").getByRole("listitem")).toHaveCount(0);
     await page.getByRole("button", { name: "Başvuru Oluştur" }).click();
-    await expect(page.getByText(/evrak listesi siz formu doldururken değişti/)).toBeVisible();
-    await expect(page.getByTestId("service-preview")).toContainText("Pasaport (güncel)");
+    await expect(page.locator("#application-serviceKey-2")).toHaveAttribute("aria-invalid", "true");
+    // Alt kategorisi olmayan vize: doğrudan sonuç (yakında); üst seçim değişince alt alan kalkar.
+    await page.locator("#application-serviceKey-1").selectOption({ label: "Çin Vizesi (yakında)" });
+    await expect(page.locator("#application-serviceKey-2")).toHaveCount(0);
+    await expect(comingSoon).toBeVisible();
     expect(
-      (await runtimeDb.query("SELECT 1 FROM applications WHERE service_id = $1", [serviceId]))
+      (await runtimeDb.query("SELECT 1 FROM applications WHERE customer_email = $1", [email]))
         .rowCount,
     ).toBe(0);
+    // Seçilebilir hizmete geçilince oluşturulur.
+    await page.locator("#application-serviceKey-1").selectOption({ label: "Amerika Vizesi" });
+    await page.locator("#application-serviceKey-2").selectOption({ label: "Emekli" });
+    await expect(comingSoon).toHaveCount(0);
     await page.getByRole("button", { name: "Başvuru Oluştur" }).click();
     await expect(
       page.getByRole("heading", { name: "Başvuru başarıyla oluşturuldu!" }),
@@ -410,12 +383,10 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     page,
     context,
     signInAs,
-    runtimeDb,
   }) => {
-    const admin = await signInAs("admin");
+    await signInAs("admin");
     const opened = await interceptWhatsApp(context);
-    const { name } = await seedService(runtimeDb, admin.userId, [{ title: "Pasaport" }]);
-    const created = await createViaUi(page, name, {
+    const created = await createViaUi(page, {
       firstName: "Zeynep",
       lastName: "Şahin",
       phone: "0532 444 55 66",
@@ -434,7 +405,7 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     expect(
       text.startsWith("Sayın Zeynep Şahin,\n\nCS Global'i tercih ettiğiniz için teşekkür ederiz."),
     ).toBe(true);
-    expect(text).toContain(`${name} danışmanlık süreciniz için`);
+    expect(text).toContain(`${SERVICE_NAME} danışmanlık süreciniz için`);
     expect(text).toContain(`\n${created.link}\n`);
     expect(await dialog.getByRole("link", { name: "WhatsApp'ta aç" }).getAttribute("rel")).toBe(
       "noopener noreferrer",
@@ -452,23 +423,22 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
   test("detay: snapshot, geçmiş, müşteri düzenleme (iletişim uyarısı), bağlantı göster/yenile/iptal/yeniden oluştur", async ({
     page,
     signInAs,
-    runtimeDb,
   }, testInfo) => {
-    const admin = await signInAs("admin");
-    const { name } = await seedService(runtimeDb, admin.userId, [
-      { title: "Pasaport" },
-      { title: "Fotoğraf", required: false },
-    ]);
-    const created = await createViaUi(page, name);
+    await signInAs("admin");
+    const created = await createViaUi(page);
     await openDetail(page);
     await expect(page.getByTestId("application-summary")).toContainText("Evrak Bekleniyor");
-    await expect(page.getByTestId("application-requirements").getByRole("listitem")).toHaveCount(2);
+    await expect(page.getByTestId("application-requirements").getByRole("listitem")).toHaveCount(
+      SERVICE_DOCUMENTS,
+    );
     await expect(page.getByTestId("application-requirements")).toContainText("Yüklenmedi");
     await expect(page.getByTestId("application-history")).toContainText(
       "Başvuru oluşturuldu → Evrak Bekleniyor",
     );
     // PHASE 08: personel müşteri adına yükleyebilir (her evrak için bir buton).
-    await expect(page.getByRole("button", { name: "Müşteri Adına PDF Yükle" })).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "Müşteri Adına PDF Yükle" })).toHaveCount(
+      SERVICE_DOCUMENTS,
+    );
     await screenshot(page, testInfo, "application-detail-desktop", ["Desktop Chrome"]);
     await screenshot(page, testInfo, "application-detail-mobile", ["Mobile Chrome"]);
 
@@ -513,17 +483,15 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
   test("eşzamanlılık: eski müşteri formu ve eski bağlantı onayı reddedilir (iki hesap eşit)", async ({
     browser,
     signInAs,
-    runtimeDb,
   }) => {
     const adminContext = await browser.newContext();
     const employeeContext = await browser.newContext();
     try {
-      const admin = await signInAs("admin", adminContext);
+      await signInAs("admin", adminContext);
       await signInAs("employee", employeeContext);
-      const { name } = await seedService(runtimeDb, admin.userId, [{ title: "Pasaport" }]);
       const adminPage = await adminContext.newPage();
       const employeePage = await employeeContext.newPage();
-      await createViaUi(adminPage, name);
+      await createViaUi(adminPage);
       await openDetail(adminPage);
       await employeePage.goto(adminPage.url());
 
@@ -569,13 +537,15 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
       "veri yoğun; iki projede",
     );
     const admin = await signInAs("admin");
-    const { name, serviceId } = await seedService(runtimeDb, admin.userId, [{ title: "Pasaport" }]);
     const unique = randomBytes(2).toString("hex").replace(/[0-9]/g, "q");
+    // Sentetik, tek seferlik hizmet anahtarı (katalog dışı; filtre biçimi kabul eder) → paralel testlerden bağımsız.
+    const serviceKey = `e2e/liste-${unique}`;
+    const name = `E2E Liste ${unique}`;
     // 11 sentetik başvuru (doğrudan; oluşturma akışı ayrı testte) + bağlantısız.
     for (let i = 0; i < 11; i += 1) {
       const number = `CS-2094-${randomInt(100_000_000_000, 999_999_999_999)}`; /* 12 hane: paket genelinde çakışma ihmal edilebilir (D-133 notu) */
       await runtimeDb.query(
-        `INSERT INTO applications (application_number, customer_first_name, customer_last_name, customer_phone_e164, customer_email, search_text, service_id, service_name_snapshot, created_by_user_id, idempotency_key, created_at)
+        `INSERT INTO applications (application_number, customer_first_name, customer_last_name, customer_phone_e164, customer_email, search_text, service_key, service_name_snapshot, created_by_user_id, idempotency_key, created_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now() - make_interval(secs => $11))`,
         [
           number,
@@ -584,7 +554,7 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
           i === 0 ? "+905334445566" : `+9053200000${String(10 + i)}`,
           `k${i}.${unique}@example.invalid`,
           `${i === 0 ? "sukru" : "deneme"} kisi${unique} k${i}.${unique}@example.invalid ${i === 0 ? "905334445566 5334445566 05334445566" : `9053200000${10 + i}`}`,
-          serviceId,
+          serviceKey,
           name,
           admin.userId,
           randomUUID(),
@@ -592,7 +562,9 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
         ],
       );
     }
-    await page.goto(`/dashboard/applications?serviceId=${serviceId}&pageSize=10`);
+    await page.goto(
+      `/dashboard/applications?serviceKey=${encodeURIComponent(serviceKey)}&pageSize=10`,
+    );
     await expect(page.getByTestId("pagination-summary")).toHaveText("11 kayıt · Sayfa 1 / 2");
     await page.getByRole("button", { name: "Sonraki" }).click();
     await expect(page).toHaveURL(/page=2/);
@@ -615,7 +587,7 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
       const params = new URL(page.url()).searchParams;
       expect([...params.keys()].sort()).not.toContain("q");
       for (const [name, value] of params) {
-        if (name !== "serviceId") expect(value, name).not.toMatch(/444|şükrü|example\.invalid/i);
+        if (name !== "serviceKey") expect(value, name).not.toMatch(/444|şükrü|example\.invalid/i);
       }
     }
     await page.locator("#filter-status").selectOption("COMPLETED");
@@ -624,8 +596,8 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     ).toBeVisible();
 
     // Bağlantılı başvuru satırından kopyalama (yalnızca Chromium'da pano izni verilebilir).
-    const created = await createViaUi(page, name);
-    await page.goto(`/dashboard/applications?serviceId=${serviceId}`);
+    const created = await createViaUi(page);
+    await page.goto("/dashboard/applications?pageSize=50");
     const copyButton = page
       .getByRole("button", { name: `${created.number} bağlantısını kopyala` })
       .locator("visible=true");
@@ -646,8 +618,7 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     runtimeDb,
   }) => {
     const admin = await signInAs("admin");
-    const { name } = await seedService(runtimeDb, admin.userId, [{ title: "Pasaport" }]);
-    const created = await createViaUi(page, name);
+    const created = await createViaUi(page);
     await openDetail(page);
     const url = page.url();
     await runtimeDb.query(

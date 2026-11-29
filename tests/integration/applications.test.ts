@@ -4,16 +4,16 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { findCatalogService } from "@/config/service-catalog";
 import { normalizePhone } from "@/features/applications/domain/phone";
-import { getServicePreview, listApplications } from "@/features/applications/queries";
+import { listApplications } from "@/features/applications/queries";
 import * as applications from "@/features/applications/service";
-import * as services from "@/features/services/service";
 import type { Database } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
 import { parseAccessTokenEnv, type AccessTokenEnv } from "@/server/env";
 
 import { isIsolatedTestDatabase, ISOLATION_SKIP_REASON } from "../support/isolation";
-import { connectOwner, createRuntimePool, testId } from "./helpers";
+import { connectOwner, createRuntimePool, TEST_SERVICE_KEY, testId } from "./helpers";
 
 /**
  * Başvuru yönetimi ve müşteri bağlantısı (PHASE 06, D-078…D-086). Tümü commit eden testlerdir →
@@ -60,45 +60,13 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
     return value;
   };
 
-  async function newService(
-    requirements: { title: string; isRequired?: boolean; active?: boolean }[],
-  ) {
-    const created = await services.createService(db, actor, {
-      name: `Başvuru Testi ${tag()}`,
-      description: null,
-      isActive: true,
-    });
-    if (!created.ok) throw new Error(created.error.code);
-    const serviceId = created.data.serviceId;
-    const ids: string[] = [];
-    for (const item of requirements) {
-      const result = await services.createRequirement(db, actor, {
-        serviceId,
-        title: item.title,
-        description: null,
-        instructions: `${item.title} talimatı\nikinci satır`,
-        isRequired: item.isRequired ?? true,
-      });
-      if (!result.ok) throw new Error(result.error.code);
-      ids.push(result.data.requirementId);
-      if (item.active === false) {
-        await services.setRequirementActive(db, actor, {
-          serviceId,
-          requirementId: result.data.requirementId,
-          isActive: false,
-          expectedVersion: 1,
-        });
-      }
-    }
-    return { serviceId, requirementIds: ids };
-  }
+  /** OD-31: hizmet ve evrak listesi kod içi katalogdan (seçilebilir tek hizmet: Amerika Vizesi — Emekli). */
+  const catalogService = findCatalogService(TEST_SERVICE_KEY)!;
 
   async function create(
-    serviceId: string,
     overrides: Partial<applications.CreateApplicationData> = {},
     runner: Runner = db,
   ) {
-    const preview = await getServicePreview(db, serviceId);
     return applications.createApplication(
       runner,
       actor,
@@ -107,9 +75,8 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
         lastName: "Işıkoğlu",
         phone: phone("0532 111 22 33"),
         email: "cagla.test@example.invalid",
-        serviceId,
+        serviceKey: TEST_SERVICE_KEY,
         idempotencyKey: randomUUID(),
-        templateFingerprint: preview?.fingerprint ?? "0".repeat(64),
         ...overrides,
       },
       env,
@@ -119,13 +86,8 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
   const count = async (sql: string, params: unknown[] = []) =>
     (await owner.query<{ n: number }>(sql, params)).rows[0]!.n;
 
-  it("oluşturma: numara, ilk statü, sıralı snapshot (pasif hariç), geçmiş, token ve audit tek seferde", async () => {
-    const { serviceId, requirementIds } = await newService([
-      { title: "Pasaport" },
-      { title: "Eski Evrak", active: false },
-      { title: "Fotoğraf", isRequired: false },
-    ]);
-    const result = await create(serviceId);
+  it("oluşturma: numara, ilk statü, katalogdan sıralı evrak snapshot'ı, geçmiş, token ve audit tek seferde", async () => {
+    const result = await create();
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const created = result.data;
@@ -142,7 +104,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
 
     const app = (
       await owner.query(
-        "SELECT status, customer_phone_e164, customer_email, search_text, service_name_snapshot, created_by_user_id, version FROM applications WHERE id = $1",
+        "SELECT status, customer_phone_e164, customer_email, search_text, service_key, service_name_snapshot, created_by_user_id, version FROM applications WHERE id = $1",
         [created.applicationId],
       )
     ).rows[0];
@@ -152,25 +114,34 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
       customer_email: "cagla.test@example.invalid",
       created_by_user_id: actor.userId,
       version: 1,
+      service_key: TEST_SERVICE_KEY,
+      service_name_snapshot: "Amerika Vizesi — Emekli",
     });
+    expect(created.serviceName).toBe("Amerika Vizesi — Emekli");
     expect(app.search_text).toContain("cagla isikoglu");
     expect(app.search_text).toContain("05321112233");
 
     const snap = await owner.query(
-      "SELECT source_requirement_id, title, instructions, is_required, sort_order, status FROM application_document_requirements WHERE application_id = $1 ORDER BY sort_order",
+      "SELECT title, description, instructions, is_required, sort_order, status FROM application_document_requirements WHERE application_id = $1 ORDER BY sort_order",
       [created.applicationId],
     );
-    expect(snap.rows.map((row) => row.title)).toEqual(["Pasaport", "Fotoğraf"]);
-    expect(snap.rows[0]).toMatchObject({
-      source_requirement_id: requirementIds[0],
-      is_required: true,
-      status: "NOT_UPLOADED",
-      instructions: "Pasaport talimatı\nikinci satır",
-    });
-    expect(snap.rows[1]).toMatchObject({
-      source_requirement_id: requirementIds[2],
-      is_required: false,
-    });
+    expect(snap.rows).toEqual(
+      catalogService.documents.map((document, index) => ({
+        title: document.title,
+        description: document.description ?? null,
+        instructions: document.instructions ?? null,
+        is_required: document.isRequired,
+        sort_order: index,
+        status: "NOT_UPLOADED",
+      })),
+    );
+    expect(snap.rows).toHaveLength(10);
+    expect(snap.rows.filter((row) => !row.is_required).map((row) => row.title)).toEqual([
+      "Varsa eski vizeler ve giriş-çıkış damgaları",
+      "Araç – tapu fotokopisi",
+      "Evcil hayvan karnesi",
+      "Türkiye'de devam eden kursu varsa belgesi",
+    ]);
 
     const hist = await owner.query(
       "SELECT from_status, to_status, transition_code, actor_type, actor_user_id FROM application_status_history WHERE application_id = $1",
@@ -218,7 +189,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
       "APPLICATION_CREATED",
       "ACCESS_LINK_CREATED",
     ]);
-    expect(audit.rows[0].metadata).toEqual({ serviceId });
+    expect(audit.rows[0].metadata).toEqual({ serviceKey: TEST_SERVICE_KEY });
     expect(audit.rows[1].metadata).toEqual({ accessTokenId: tokenRow[0].id });
     const serialized = JSON.stringify(audit.rows);
     for (const secret of [
@@ -233,10 +204,9 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
   });
 
   it("aynı gönderim tekrarlanırsa (sıralı ve eşzamanlı) tek başvuru; bilinçli ikinci başvuru serbest", async () => {
-    const { serviceId } = await newService([{ title: "Pasaport" }]);
     const key = randomUUID();
-    const first = await create(serviceId, { idempotencyKey: key });
-    const again = await create(serviceId, { idempotencyKey: key });
+    const first = await create({ idempotencyKey: key });
+    const again = await create({ idempotencyKey: key });
     expect(first.ok && again.ok).toBe(true);
     if (!first.ok || !again.ok) return;
     expect(again.data).toMatchObject({
@@ -247,8 +217,8 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
 
     const raceKey = randomUUID();
     const [a, b] = await Promise.all([
-      create(serviceId, { idempotencyKey: raceKey }),
-      create(serviceId, { idempotencyKey: raceKey }),
+      create({ idempotencyKey: raceKey }),
+      create({ idempotencyKey: raceKey }),
     ]);
     expect(a.ok && b.ok).toBe(true);
     if (a.ok && b.ok) expect(a.data.applicationId).toBe(b.data.applicationId);
@@ -258,54 +228,38 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
       ]),
     ).toBe(1);
 
-    const second = await create(serviceId);
+    const second = await create();
     expect(second.ok && second.data.applicationId !== first.data.applicationId).toBe(true);
     expect(
-      await count("SELECT count(*)::int AS n FROM applications WHERE service_id = $1", [serviceId]),
-    ).toBe(3);
+      await count(
+        "SELECT count(*)::int AS n FROM applications WHERE idempotency_key = ANY($1::uuid[])",
+        [[key, raceKey]],
+      ),
+    ).toBe(2);
   });
 
-  it("pasif hizmet, aktif evraksız hizmet ve eski önizleme reddedilir; hiçbir kayıt/sayaç değişmez", async () => {
+  it("yakında olan, alt kategori ve bilinmeyen hizmet anahtarı reddedilir; hiçbir kayıt/sayaç değişmez", async () => {
     const before = await count(
       "SELECT coalesce(sum(last_value), 0)::int AS n FROM application_number_counters",
     );
-    const empty = await newService([]);
-    expect(await create(empty.serviceId)).toMatchObject({
-      ok: false,
-      error: { code: "VALIDATION", fieldErrors: { serviceId: expect.any(String) } },
-    });
-
-    const { serviceId, requirementIds } = await newService([{ title: "Pasaport" }]);
-    const preview = await getServicePreview(db, serviceId);
-    await services.updateRequirement(db, actor, {
-      serviceId,
-      requirementId: requirementIds[0]!,
-      expectedVersion: 1,
-      title: "Pasaport (yeni)",
-      description: null,
-      instructions: null,
-      isRequired: true,
-    });
-    expect(await create(serviceId, { templateFingerprint: preview!.fingerprint })).toMatchObject({
-      ok: false,
-      error: { code: "STALE_PREVIEW" },
-    });
-    await services.moveRequirement(db, actor, {
-      serviceId,
-      requirementId: requirementIds[0]!,
-      direction: "down",
-    });
-
-    await services.setServiceActive(db, actor, { serviceId, isActive: false, expectedVersion: 1 });
-    expect(await create(serviceId, { templateFingerprint: "a".repeat(64) })).toMatchObject({
-      ok: false,
-      error: { code: "VALIDATION" },
-    });
+    const rejected = [
+      "vize-danismanlik/arabistan-vizesi",
+      "vize-danismanlik/amerika-vizesi/isveren",
+      "yabanci-danismanlik",
+      "vize-danismanlik/amerika-vizesi",
+      "vize-danismanlik",
+      "olmayan/hizmet",
+    ];
+    for (const serviceKey of rejected) {
+      expect(await create({ serviceKey })).toMatchObject({
+        ok: false,
+        error: { code: "VALIDATION", fieldErrors: { serviceKey: expect.any(String) } },
+      });
+    }
     expect(
-      await count(
-        "SELECT count(*)::int AS n FROM applications WHERE service_id = ANY($1::uuid[])",
-        [[empty.serviceId, serviceId]],
-      ),
+      await count("SELECT count(*)::int AS n FROM applications WHERE service_key = ANY($1)", [
+        rejected,
+      ]),
     ).toBe(0);
     expect(
       await count("SELECT coalesce(sum(last_value), 0)::int AS n FROM application_number_counters"),
@@ -313,8 +267,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
   });
 
   it("eşzamanlı 12 oluşturma: numaralar benzersiz ve ardışık", async () => {
-    const { serviceId } = await newService([{ title: "Pasaport" }]);
-    const results = await Promise.all(Array.from({ length: 12 }, () => create(serviceId)));
+    const results = await Promise.all(Array.from({ length: 12 }, () => create()));
     expect(results.every((result) => result.ok)).toBe(true);
     const numbers = results.map((result) => (result.ok ? result.data.applicationNumber : ""));
     expect(new Set(numbers).size).toBe(12);
@@ -353,14 +306,14 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
   ])(
     "%s yazılamazsa her şey geri alınır (başvuru, snapshot, token, sayaç)",
     async (_name, table) => {
-      const { serviceId } = await newService([{ title: "Pasaport" }]);
+      const idempotencyKey = randomUUID();
       const counters = await count(
         "SELECT coalesce(sum(last_value), 0)::int AS n FROM application_number_counters",
       );
       const original = console.error;
       console.error = () => undefined;
       try {
-        expect(await create(serviceId, {}, failingInsert(table))).toMatchObject({
+        expect(await create({ idempotencyKey }, failingInsert(table))).toMatchObject({
           ok: false,
           error: { code: "INTERNAL" },
         });
@@ -368,8 +321,8 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
         console.error = original;
       }
       expect(
-        await count("SELECT count(*)::int AS n FROM applications WHERE service_id = $1", [
-          serviceId,
+        await count("SELECT count(*)::int AS n FROM applications WHERE idempotency_key = $1", [
+          idempotencyKey,
         ]),
       ).toBe(0);
       expect(
@@ -385,111 +338,39 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
     },
   );
 
-  it("kilit sözleşmesi: şablon mutasyonu sürerken oluşturma bekler; değişiklik commit edilince eski önizleme reddedilir", async () => {
-    const { serviceId, requirementIds } = await newService([{ title: "Pasaport" }]);
-    const holder = await pool.connect();
-    try {
-      await holder.query("BEGIN");
-      await holder.query("SELECT id FROM services WHERE id = $1 FOR NO KEY UPDATE", [serviceId]);
-      await holder.query(
-        "UPDATE service_document_requirements SET version = version + 1, title = 'Pasaport (yarış)' WHERE id = $1",
-        [requirementIds[0]],
-      );
-      let settled = false;
-      const pending = create(serviceId).then((value) => {
-        settled = true;
-        return value;
-      });
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      expect(settled).toBe(false); // FOR SHARE, şablon kilidinde bekliyor
-      await holder.query("COMMIT");
-      expect(await pending).toMatchObject({ ok: false, error: { code: "STALE_PREVIEW" } });
-    } finally {
-      holder.release();
-    }
-    // Güncel önizlemeyle oluşturma başarılı ve yeni başlığı alır.
-    const fresh = await create(serviceId);
-    expect(fresh.ok).toBe(true);
-    if (fresh.ok) {
-      const snap = await owner.query(
-        "SELECT title FROM application_document_requirements WHERE application_id = $1",
-        [fresh.data.applicationId],
-      );
-      expect(snap.rows).toEqual([{ title: "Pasaport (yarış)" }]);
-    }
-  });
-
-  it("şablon sonradan değişse de mevcut başvurunun snapshot'ı ve hizmet adı değişmez", async () => {
-    const { serviceId, requirementIds } = await newService([
-      { title: "A Evrakı" },
-      { title: "B Evrakı" },
-      { title: "C Evrakı" },
-    ]);
-    const created = await create(serviceId);
+  it("hizmet adı ve evrak listesi başvuruya kopyadır; liste filtresi katalog anahtarıyla çalışır", async () => {
+    const created = await create();
     if (!created.ok) throw new Error("setup");
-    const read = () =>
-      owner.query(
-        "SELECT title, instructions, is_required, sort_order FROM application_document_requirements WHERE application_id = $1 ORDER BY sort_order",
-        [created.data.applicationId],
-      );
-    const before = (await read()).rows;
-    await services.createRequirement(db, actor, {
-      serviceId,
-      title: "D Evrakı",
-      description: null,
-      instructions: null,
-      isRequired: true,
-    });
-    await services.updateRequirement(db, actor, {
-      serviceId,
-      requirementId: requirementIds[1]!,
-      expectedVersion: 1,
-      title: "B Yeni",
-      description: null,
-      instructions: "Yeni",
-      isRequired: false,
-    });
-    await services.setRequirementActive(db, actor, {
-      serviceId,
-      requirementId: requirementIds[2]!,
-      isActive: false,
-      expectedVersion: 1,
-    });
-    await services.moveRequirement(db, actor, {
-      serviceId,
-      requirementId: requirementIds[0]!,
-      direction: "down",
-    });
-    await services.updateService(db, actor, {
-      serviceId,
-      expectedVersion: 1,
-      name: `Yeni Ad ${tag()}`,
-      description: null,
-    });
-    await services.setServiceActive(db, actor, { serviceId, isActive: false, expectedVersion: 2 });
-    expect((await read()).rows).toEqual(before);
-    const detail = (
-      await owner.query("SELECT service_name_snapshot FROM applications WHERE id = $1", [
-        created.data.applicationId,
-      ])
-    ).rows[0];
-    expect(detail.service_name_snapshot).toBe(created.data.serviceName);
-    const list = await listApplications(db, {
-      q: created.data.applicationNumber,
-      status: "ALL",
-      serviceId,
-      page: 1,
-      pageSize: 20,
-    });
-    expect(list.items.map((item) => item.applicationNumber)).toEqual([
-      created.data.applicationNumber,
-    ]); // pasif hizmet filtresi
+    // Katalogdan kaldırılmış/eski bir hizmetin başvurusu (sentetik): ad ve evraklar kopyadan okunur.
+    const legacy = (
+      await owner.query<{ id: string; application_number: string }>(
+        `INSERT INTO applications (application_number, customer_first_name, customer_last_name, customer_phone_e164,
+           customer_email, search_text, service_key, service_name_snapshot, created_by_user_id)
+         VALUES ($1, 'Eski', 'Kayıt', '+905550000002', 'eski@example.invalid', 'eski kayit', 'eski/hizmet',
+           'Eski Hizmet', $2) RETURNING id, application_number`,
+        [`CS-2096-${String(Date.now() % 1_000_000).padStart(6, "0")}`, actor.userId],
+      )
+    ).rows[0]!;
+    try {
+      const list = (serviceKey: string, q: string) =>
+        listApplications(db, { q, status: "ALL", serviceKey, page: 1, pageSize: 20 });
+      const numbers = async (serviceKey: string, q: string) =>
+        (await list(serviceKey, q)).items.map((item) => item.applicationNumber);
+      expect(await numbers(TEST_SERVICE_KEY, created.data.applicationNumber)).toEqual([
+        created.data.applicationNumber,
+      ]);
+      expect(await numbers("", legacy.application_number)).toEqual([legacy.application_number]);
+      expect(await numbers(TEST_SERVICE_KEY, legacy.application_number)).toEqual([]);
+      const item = (await list("", legacy.application_number)).items[0]!;
+      expect(item.serviceName).toBe("Eski Hizmet");
+    } finally {
+      await owner.query("DELETE FROM applications WHERE id = $1", [legacy.id]);
+    }
   });
 
   it("müşteri düzenleme: yalnızca bu başvuru, version/çakışma, değişen alanlar (değerler audit'te yok)", async () => {
-    const { serviceId } = await newService([{ title: "Pasaport" }]);
-    const first = await create(serviceId);
-    const other = await create(serviceId);
+    const first = await create();
+    const other = await create();
     if (!first.ok || !other.ok) throw new Error("setup");
     const update = (expectedVersion: number, phoneInput: string, firstName = "Çağla") =>
       applications.updateCustomerInfo(db, actor, {
@@ -533,11 +414,10 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
   });
 
   it("arama (Türkçe, telefon, e-posta, numara), filtre, sayfalama ve belirleyici sıra", async () => {
-    const { serviceId } = await newService([{ title: "Pasaport" }]);
     const unique = tag();
     const made: string[] = [];
     for (let i = 0; i < 12; i += 1) {
-      const result = await create(serviceId, {
+      const result = await create({
         firstName: i === 0 ? "Şükrü" : "Deneme",
         lastName: `Kişi${unique}`,
         phone: phone(
@@ -557,7 +437,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
       listApplications(db, {
         q,
         status: extra.status ?? "ALL",
-        serviceId,
+        serviceKey: TEST_SERVICE_KEY,
         page: extra.page ?? 1,
         pageSize: extra.pageSize ?? 20,
       });
@@ -611,8 +491,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
   });
 
   it("bağlantı: görüntüleme aynı bağlantıyı verir; iptal, eski onay, yeniden oluşturma, yenileme ve WhatsApp", async () => {
-    const { serviceId } = await newService([{ title: "Pasaport" }]);
-    const created = await create(serviceId);
+    const created = await create();
     if (!created.ok) throw new Error("setup");
     const applicationId = created.data.applicationId;
     const firstToken = created.data.accessTokenId!;
@@ -711,9 +590,8 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
   });
 
   it("eşzamanlı yenileme ve iptal (aynı eski kimlik): yalnızca biri uygulanır, en fazla bir aktif bağlantı", async () => {
-    const { serviceId } = await newService([{ title: "Pasaport" }]);
     for (let round = 0; round < 5; round += 1) {
-      const created = await create(serviceId);
+      const created = await create();
       if (!created.ok) throw new Error("setup");
       const input = {
         applicationId: created.data.applicationId,
@@ -735,8 +613,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
   });
 
   it("yenileme sırasında yeni token yazılamazsa eski bağlantı aktif kalır", async () => {
-    const { serviceId } = await newService([{ title: "Pasaport" }]);
-    const created = await create(serviceId);
+    const created = await create();
     if (!created.ok) throw new Error("setup");
     const original = console.error;
     console.error = () => undefined;
@@ -760,8 +637,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
   });
 
   it("bozulmuş şifreli kopya veya yanlış anahtar: fail-closed, bağlantı dönmez", async () => {
-    const { serviceId } = await newService([{ title: "Pasaport" }]);
-    const created = await create(serviceId);
+    const created = await create();
     if (!created.ok) throw new Error("setup");
     const errors: unknown[] = [];
     const original = console.error;
@@ -788,8 +664,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
   });
 
   it("silme talepli başvuru: listede yok; görüntüleme/yenileme/düzenleme reddedilir", async () => {
-    const { serviceId } = await newService([{ title: "Pasaport" }]);
-    const created = await create(serviceId);
+    const created = await create();
     if (!created.ok) throw new Error("setup");
     await owner.query(
       "UPDATE applications SET deletion_requested_at = now(), deletion_requested_by_user_id = $2 WHERE id = $1",
@@ -823,7 +698,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
         await listApplications(db, {
           q: created.data.applicationNumber,
           status: "ALL",
-          serviceId: "",
+          serviceKey: "",
           page: 1,
           pageSize: 20,
         })

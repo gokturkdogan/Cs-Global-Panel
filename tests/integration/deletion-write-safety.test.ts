@@ -81,9 +81,6 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
     await owner.query("DELETE FROM applications WHERE created_by_user_id = ANY($1::text[])", [
       createdUsers,
     ]);
-    await owner.query("DELETE FROM services WHERE created_by_user_id = ANY($1::text[])", [
-      createdUsers,
-    ]);
     await owner.query("DELETE FROM users WHERE id = ANY($1::text[])", [createdUsers]);
     await runtime.end();
     await owner.end();

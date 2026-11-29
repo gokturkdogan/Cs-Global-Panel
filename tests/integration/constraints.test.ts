@@ -1,15 +1,11 @@
-import { randomUUID } from "node:crypto";
-
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
   cleanup,
-  connectOwner,
   connectRuntime,
   createApplication,
   createRequirement,
-  createService,
   createUser,
   expectPgError,
   insertFile,
@@ -22,13 +18,10 @@ import {
 const created = newCreated();
 let db: pg.Client;
 let userId: string;
-let serviceId: string;
-let templateId: string;
 
 beforeAll(async () => {
   db = await connectRuntime();
   userId = await createUser(db, created);
-  ({ serviceId, templateId } = await createService(db, created, userId));
 });
 afterAll(async () => {
   await db.end();
@@ -36,25 +29,22 @@ afterAll(async () => {
 });
 
 async function newApplicationWithRequirement() {
-  const applicationId = await createApplication(db, created, { serviceId, userId });
-  const requirementId = await createRequirement(db, applicationId, templateId);
+  const applicationId = await createApplication(db, created, { userId });
+  const requirementId = await createRequirement(db, applicationId);
   return { applicationId, requirementId };
 }
 
 describe("başvuru", () => {
   it("INV-01: başvuru numarası benzersizdir ve biçimi zorunludur", async () => {
     const number = `CS-2097-${Date.now().toString().slice(-6)}`;
-    await createApplication(db, created, { serviceId, userId, number });
-    await expectPgError(createApplication(db, created, { serviceId, userId, number }), "23505");
-    await expectPgError(
-      createApplication(db, created, { serviceId, userId, number: "2026-000001" }),
-      "23514",
-    );
+    await createApplication(db, created, { userId, number });
+    await expectPgError(createApplication(db, created, { userId, number }), "23505");
+    await expectPgError(createApplication(db, created, { userId, number: "2026-000001" }), "23514");
   });
 
   it("aynı telefon ve e-posta farklı başvurularda bulunabilir (BR-04)", async () => {
-    await createApplication(db, created, { serviceId, userId });
-    await expect(createApplication(db, created, { serviceId, userId })).resolves.toBeDefined();
+    await createApplication(db, created, { userId });
+    await expect(createApplication(db, created, { userId })).resolves.toBeDefined();
   });
 
   it.each([
@@ -72,15 +62,11 @@ describe("başvuru", () => {
     );
   });
 
-  it("INV-14: var olmayan hizmete veya kullanıcıya bağlanamaz", async () => {
-    await expectPgError(
-      createApplication(db, created, { serviceId: randomUUID(), userId }),
-      "23503",
-    );
-    await expectPgError(
-      createApplication(db, created, { serviceId, userId: "no-such-user" }),
-      "23503",
-    );
+  it("INV-14: hizmet anahtarı katalog biçiminde olmalı (OD-31); var olmayan kullanıcıya bağlanamaz", async () => {
+    for (const serviceKey of ["", "Vize/Amerika", "a//b", "a/", "-a", `${"a".repeat(201)}`]) {
+      await expectPgError(createApplication(db, created, { userId, serviceKey }), "23514");
+    }
+    await expectPgError(createApplication(db, created, { userId: "no-such-user" }), "23503");
   });
 
   it("INV-16: optimistic lock — eski versiyonla güncelleme 0 satır etkiler", async () => {
@@ -318,34 +304,3 @@ describe("inceleme ve yorum ilişkileri", () => {
 
 // Personel hesabı kısıtları (INV-11, INV-12, OD-24) gerçek hesaplara dokunmamak için geçici hesaplarla
 // tests/integration/auth.test.ts içinde doğrulanır.
-
-describe("snapshot bağımsızlığı (INV-10)", () => {
-  it("şablon değişikliği mevcut başvuru snapshot'ını değiştirmez; şablon silinirse snapshot kalır", async () => {
-    const owner = await connectOwner();
-    try {
-      const { templateId: template } = await createService(db, created, userId);
-      const applicationId = await createApplication(db, created, { serviceId, userId });
-      const requirementId = await createRequirement(db, applicationId, template);
-
-      await db.query(
-        "UPDATE service_document_requirements SET title = 'Değişen Başlık', is_active = false WHERE id = $1",
-        [template],
-      );
-      const snapshot = await db.query<{ title: string; source: string | null }>(
-        "SELECT title, source_requirement_id AS source FROM application_document_requirements WHERE id = $1",
-        [requirementId],
-      );
-      expect(snapshot.rows[0]).toEqual({ title: "Pasaport", source: template });
-
-      // Şablon satırının fiziksel silinmesi uygulamada yoktur; davranışı sahip rolle doğrulanır.
-      await owner.query("DELETE FROM service_document_requirements WHERE id = $1", [template]);
-      const after = await db.query<{ title: string; source: string | null }>(
-        "SELECT title, source_requirement_id AS source FROM application_document_requirements WHERE id = $1",
-        [requirementId],
-      );
-      expect(after.rows[0]).toEqual({ title: "Pasaport", source: null });
-    } finally {
-      await owner.end();
-    }
-  });
-});

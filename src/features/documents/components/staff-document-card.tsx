@@ -2,7 +2,7 @@ import { Download, FileText, History } from "lucide-react";
 
 import type { ApplicationStatus, DocumentStatus } from "@/config/statuses";
 import { DocumentStatusBadge } from "@/features/applications/components/document-status-badge";
-import { RequiredBadge } from "@/features/services/components/status-badges";
+import { RequiredBadge } from "@/features/documents/components/required-badge";
 import { formatDateTime } from "@/lib/format";
 import { messages } from "@/lib/messages";
 

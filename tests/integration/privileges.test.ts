@@ -19,8 +19,6 @@ const EXPECTED_PRIVILEGES: Record<string, Privilege[]> = {
   sessions: ["SELECT", "INSERT", "UPDATE", "DELETE"],
   accounts: ["SELECT"],
   verifications: ["SELECT"],
-  services: ["SELECT", "INSERT", "UPDATE"],
-  service_document_requirements: ["SELECT", "INSERT", "UPDATE"],
   application_number_counters: ["SELECT", "INSERT", "UPDATE"],
   applications: ["SELECT", "INSERT", "UPDATE", "DELETE"],
   application_document_requirements: ["SELECT", "INSERT", "UPDATE"],
@@ -169,14 +167,13 @@ describe("runtime rolü — en az yetki (D-054)", () => {
 
   it.each([
     ["tablo oluşturamaz", "CREATE TABLE public.intruder (id int)", "42501"],
-    ["tablo silemez", "DROP TABLE services", "42501"],
-    ["tablo değiştiremez", "ALTER TABLE services ADD COLUMN intruder int", "42501"],
+    ["tablo silemez", "DROP TABLE application_number_counters", "42501"],
+    ["tablo değiştiremez", "ALTER TABLE applications ADD COLUMN intruder int", "42501"],
     ["TRUNCATE yapamaz", "TRUNCATE rate_limit_buckets", "42501"],
     ["audit kaydını güncelleyemez", "UPDATE audit_logs SET action = 'TAMPERED'", "42501"],
     ["audit kaydını silemez", "DELETE FROM audit_logs", "42501"],
     ["audit trigger'ını kapatamaz", "ALTER TABLE audit_logs DISABLE TRIGGER ALL", "42501"],
     ["migration kayıtlarını okuyamaz", "SELECT * FROM drizzle.__drizzle_migrations", "42501"],
-    ["hizmet silemez (BR-22)", "DELETE FROM services WHERE false", "42501"],
     [
       "değiştirilemez inceleme kaydını güncelleyemez",
       "UPDATE document_reviews SET decision = 'APPROVED' WHERE false",

@@ -7,13 +7,13 @@ import {
   createApplication,
   createRequirement,
   createRuntimePool,
-  createService,
   createUser,
   expectPgError,
   insertFile,
   insertToken,
   newCreated,
   sleep,
+  TEST_SERVICE_KEY,
 } from "./helpers";
 
 /**
@@ -24,13 +24,11 @@ const created = newCreated();
 let a: pg.Client;
 let b: pg.Client;
 let userId: string;
-let serviceId: string;
 
 beforeAll(async () => {
   a = await connectRuntime();
   b = await connectRuntime();
   userId = await createUser(a, created);
-  ({ serviceId } = await createService(a, created, userId));
 });
 afterAll(async () => {
   await a.query("ROLLBACK").catch(() => undefined);
@@ -61,7 +59,7 @@ async function raceAfterCommit<T>(
 
 describe("eşzamanlı yazma", () => {
   it("aynı başvuru için iki eşzamanlı aktif token: yalnızca biri oluşur (INV-02)", async () => {
-    const applicationId = await createApplication(a, created, { serviceId, userId });
+    const applicationId = await createApplication(a, created, { userId });
     const { outcome } = await raceAfterCommit(
       () => insertToken(a, { applicationId, userId }),
       () => insertToken(b, { applicationId, userId }),
@@ -76,7 +74,7 @@ describe("eşzamanlı yazma", () => {
   });
 
   it("aynı evrak için iki eşzamanlı ACTIVE dosya: yalnızca biri oluşur (INV-04)", async () => {
-    const applicationId = await createApplication(a, created, { serviceId, userId });
+    const applicationId = await createApplication(a, created, { userId });
     const requirementId = await createRequirement(a, applicationId);
     const { outcome } = await raceAfterCommit(
       () =>
@@ -89,7 +87,7 @@ describe("eşzamanlı yazma", () => {
   });
 
   it("aynı evrak için iki eşzamanlı aynı versiyon numarası: yalnızca biri oluşur (INV-08)", async () => {
-    const applicationId = await createApplication(a, created, { serviceId, userId });
+    const applicationId = await createApplication(a, created, { userId });
     const requirementId = await createRequirement(a, applicationId);
     const { outcome } = await raceAfterCommit(
       () =>
@@ -114,7 +112,7 @@ describe("eşzamanlı yazma", () => {
   });
 
   it("optimistic lock: aynı versiyonla iki eşzamanlı güncellemeden ikincisi 0 satır etkiler (INV-16)", async () => {
-    const applicationId = await createApplication(a, created, { serviceId, userId });
+    const applicationId = await createApplication(a, created, { userId });
     const update = (client: pg.Client) =>
       client.query(
         "UPDATE applications SET version = version + 1, submitted_at = now() WHERE id = $1 AND version = 1",
@@ -134,7 +132,7 @@ describe("eşzamanlı yazma", () => {
   });
 
   it("SELECT … FOR UPDATE kilidi Pool üzerinden çalışır; lock_timeout ile beklemeden hata alınır", async () => {
-    const applicationId = await createApplication(a, created, { serviceId, userId });
+    const applicationId = await createApplication(a, created, { userId });
     await a.query("BEGIN");
     await a.query("SELECT id FROM applications WHERE id = $1 FOR UPDATE", [applicationId]);
     await b.query("BEGIN");
@@ -163,10 +161,10 @@ describe("başvuru numarası üretimi (D-008, BR-10/BR-11)", () => {
       const number = `CS-${YEAR}-${String(counter.rows[0]!.value).padStart(6, "0")}`;
       const inserted = await client.query<{ id: string }>(
         `INSERT INTO applications (application_number, customer_first_name, customer_last_name, customer_phone_e164,
-           customer_email, search_text, service_id, service_name_snapshot, created_by_user_id)
+           customer_email, search_text, service_key, service_name_snapshot, created_by_user_id)
          VALUES ($1, 'Test', 'Müşteri', '+905550000001', 'test+1@example.invalid', 'test musteri', $2, 'Test Hizmeti', $3)
          RETURNING id`,
-        [number, serviceId, userId],
+        [number, TEST_SERVICE_KEY, userId],
       );
       created.applications.push(inserted.rows[0]!.id);
       await client.query(rollback ? "ROLLBACK" : "COMMIT");

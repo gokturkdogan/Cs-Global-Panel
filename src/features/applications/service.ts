@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq, isNull, sql } from "drizzle-orm";
 
+import { findCatalogService } from "@/config/service-catalog";
 import { cancelOpenUploadSessions } from "@/features/documents/upload-sessions";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { messages } from "@/lib/messages";
@@ -22,22 +23,18 @@ import {
   applicationDocumentRequirements as snapshots,
   applications,
   applicationStatusHistory as history,
-  services,
 } from "@/server/db/schema";
 import type { AccessTokenEnv } from "@/server/env";
 
 import { formatPhoneForDisplay, type NormalizedPhone } from "./domain/phone";
 import { buildApplicationSearchText } from "./domain/search-text";
-import { templateFingerprint } from "./domain/template-fingerprint";
 import { buildWhatsAppMessage, buildWhatsAppUrl } from "./domain/whatsapp";
-import { readActiveTemplates } from "./queries";
 
 /**
  * Başvuru ve müşteri bağlantısı mutasyonları (PHASE 06, D-078…D-086). Her işlem tek transaction:
  * kilit → varlık/ilişki → guard (version, aktif token kimliği) → yazma → audit (aynı transaction).
  *
- * Kilit sırası (D-074 sözleşmesi): services (FOR SHARE) → şablonlar (okuma) → sayaç → başvuru
- * kayıtları; bağlantı işlemlerinde applications (FOR UPDATE) → application_access_tokens (FOR UPDATE).
+ * Kilit sırası (D-074 sözleşmesi): sayaç → başvuru kayıtları (hizmet kataloğu kod içindedir — OD-31); bağlantı işlemlerinde applications (FOR UPDATE) → application_access_tokens (FOR UPDATE).
  * Düz token yalnızca bellekte ve yetkili personel yanıtında bulunur; log/audit/hata mesajına yazılmaz.
  */
 
@@ -90,9 +87,8 @@ export type CreateApplicationData = {
   readonly lastName: string;
   readonly phone: NormalizedPhone;
   readonly email: string;
-  readonly serviceId: string;
+  readonly serviceKey: string;
   readonly idempotencyKey: string;
-  readonly templateFingerprint: string;
 };
 
 export type CreatedApplication = {
@@ -157,9 +153,9 @@ async function replay(
 }
 
 /**
- * BR-30, BR-10/11, D-079: tek transaction'da hizmet (FOR SHARE) → aktif şablonlar → parmak izi →
- * yıllık sayaç → başvuru → snapshot → statü geçmişi → token → audit. Herhangi bir adım başarısızsa
- * hiçbiri kalmaz (sayaç artışı dahil geri alınır).
+ * BR-30, BR-10/11, OD-31: hizmet ve evrak listesi kod içi katalogdan (`findCatalogService`; "yakında"
+ * veya bilinmeyen anahtar → reddedilir). Tek transaction'da yıllık sayaç → başvuru → evrak snapshot'ı →
+ * statü geçmişi → token → audit. Herhangi bir adım başarısızsa hiçbiri kalmaz (sayaç artışı dahil).
  */
 export async function createApplication(
   db: Runner & Reader,
@@ -173,33 +169,13 @@ export async function createApplication(
         const existing = await replay(tx, env, input.idempotencyKey);
         if (existing !== null) return ok(existing);
 
-        const [service] = await tx
-          .select({
-            id: services.id,
-            name: services.name,
-            version: services.version,
-            isActive: services.isActive,
-          })
-          .from(services)
-          .where(eq(services.id, input.serviceId))
-          .for("share");
-        if (service === undefined || !service.isActive) {
+        const service = findCatalogService(input.serviceKey);
+        if (service === null || service.documents.length === 0) {
           return fail({
             code: "VALIDATION",
             message: messages.applications.serviceUnavailable,
-            fieldErrors: { serviceId: messages.applications.serviceUnavailable },
+            fieldErrors: { serviceKey: messages.applications.serviceUnavailable },
           });
-        }
-        const requirementRows = await readActiveTemplates(tx, service.id);
-        if (requirementRows.length === 0) {
-          return fail({
-            code: "VALIDATION",
-            message: messages.applications.noActiveRequirements,
-            fieldErrors: { serviceId: messages.applications.noActiveRequirements },
-          });
-        }
-        if (templateFingerprint(service, requirementRows) !== input.templateFingerprint) {
-          return fail({ code: "STALE_PREVIEW", message: messages.applications.stalePreview });
         }
 
         // BR-10/11: yıl Europe/Istanbul; sayaç satırı eşzamanlı oluşturmaları sıraya koyar.
@@ -226,7 +202,7 @@ export async function createApplication(
               email: input.email,
               phoneSearchForms: input.phone.searchForms,
             }),
-            serviceId: service.id,
+            serviceKey: service.key,
             serviceNameSnapshot: service.name,
             status: "AWAITING_DOCUMENTS",
             createdByUserId: actor.userId,
@@ -237,14 +213,13 @@ export async function createApplication(
         const applicationId = created.id;
 
         await tx.insert(snapshots).values(
-          requirementRows.map((item) => ({
+          service.documents.map((item, index) => ({
             applicationId,
-            sourceRequirementId: item.id,
             title: item.title,
-            description: item.description,
-            instructions: item.instructions,
+            description: item.description ?? null,
+            instructions: item.instructions ?? null,
             isRequired: item.isRequired,
-            sortOrder: item.sortOrder,
+            sortOrder: index,
           })),
         );
         await tx.insert(history).values({
@@ -263,7 +238,7 @@ export async function createApplication(
           resourceType: "application",
           resourceId: applicationId,
           applicationId,
-          metadata: { serviceId: service.id },
+          metadata: { serviceKey: service.key },
         });
         await writeAuditLog(tx, {
           action: "ACCESS_LINK_CREATED",

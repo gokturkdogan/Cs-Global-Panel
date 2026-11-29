@@ -65,9 +65,6 @@ describe.runIf(isIsolatedTestDatabase())(`mutabakat ↔ silme — ${ISOLATION_SK
     await owner.query("DELETE FROM applications WHERE created_by_user_id = ANY($1::text[])", [
       createdUsers,
     ]);
-    await owner.query("DELETE FROM services WHERE created_by_user_id = ANY($1::text[])", [
-      createdUsers,
-    ]);
     await owner.query("DELETE FROM users WHERE id = ANY($1::text[])", [createdUsers]);
     await owner.query(
       "UPDATE storage_quota_state SET untracked_bytes = 0, reconciled_at = NULL WHERE id = 1",

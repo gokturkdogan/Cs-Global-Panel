@@ -10,14 +10,11 @@ import {
   applicationDocumentRequirements as snapshots,
   applications,
   applicationStatusHistory as history,
-  serviceDocumentRequirements as templates,
-  services,
   users,
 } from "@/server/db/schema";
 
 import { formatPhoneForDisplay } from "./domain/phone";
 import { asApplicationNumber, phoneDigitsQuery } from "./domain/search-text";
-import { templateFingerprint } from "./domain/template-fingerprint";
 import type { ApplicationListFilters } from "./schemas";
 
 /**
@@ -29,92 +26,12 @@ import type { ApplicationListFilters } from "./schemas";
 
 type Reader = Pick<Database, "select">;
 
-const turkishCollator = new Intl.Collator("tr-TR", { sensitivity: "base", numeric: true });
 const visible = isNull(applications.deletionRequestedAt);
 // Dış tablo açıkça nitelenir: Drizzle tek tablolu sorguda kolonları niteliksiz yazar ve alt sorguda
 // "id" iç tabloya bağlanırdı (PHASE 06'da E2E ile yakalanan hata; integration testi ile korunur).
 const activeTokenId = sql<
   string | null
 >`(SELECT t.id FROM application_access_tokens t WHERE t.application_id = "applications"."id" AND t.revoked_at IS NULL)`;
-
-// ---------------------------------------------------------------- Hizmet seçimi ve önizleme
-
-export type ServiceOption = {
-  readonly id: string;
-  readonly name: string;
-  readonly isActive: boolean;
-};
-
-/** Tüm hizmetler (filtre ve form için). Sınırsız ama yalnızca ad; katalog küçüktür (sessiz kesme yok). */
-export async function listServiceOptions(db: Reader): Promise<ServiceOption[]> {
-  const rows = await db
-    .select({ id: services.id, name: services.name, isActive: services.isActive })
-    .from(services);
-  return rows.sort((a, b) => turkishCollator.compare(a.name, b.name));
-}
-
-export type ServicePreview = {
-  readonly service: {
-    readonly id: string;
-    readonly name: string;
-    readonly description: string | null;
-  };
-  readonly requirements: readonly {
-    readonly id: string;
-    readonly title: string;
-    readonly description: string | null;
-    readonly instructions: string | null;
-    readonly isRequired: boolean;
-  }[];
-  readonly fingerprint: string;
-};
-
-/** Aktif hizmetin aktif evrakları (snapshot'a kopyalanacak sırayla) + parmak izi; değilse null. */
-export async function getServicePreview(
-  db: Reader,
-  serviceId: string,
-): Promise<ServicePreview | null> {
-  const [service] = await db
-    .select({
-      id: services.id,
-      name: services.name,
-      description: services.description,
-      version: services.version,
-    })
-    .from(services)
-    .where(and(eq(services.id, serviceId), eq(services.isActive, true)))
-    .limit(1);
-  if (service === undefined) return null;
-  const rows = await readActiveTemplates(db, serviceId);
-  return {
-    service: { id: service.id, name: service.name, description: service.description },
-    requirements: rows.map(({ id, title, description, instructions, isRequired }) => ({
-      id,
-      title,
-      description,
-      instructions,
-      isRequired,
-    })),
-    fingerprint: templateFingerprint(service, rows),
-  };
-}
-
-/** Snapshot sözleşmesi (D-074): aktif şablonlar belirleyici sırada. */
-export function readActiveTemplates(db: Reader, serviceId: string) {
-  return db
-    .select({
-      id: templates.id,
-      title: templates.title,
-      description: templates.description,
-      instructions: templates.instructions,
-      isRequired: templates.isRequired,
-      sortOrder: templates.sortOrder,
-      version: templates.version,
-    })
-    .from(templates)
-    .where(and(eq(templates.serviceId, serviceId), eq(templates.isActive, true)))
-    .orderBy(asc(templates.sortOrder), asc(templates.createdAt), asc(templates.id));
-}
 
 // ---------------------------------------------------------------- Liste
 
@@ -163,7 +80,7 @@ export async function listApplications(
 ): Promise<ApplicationList> {
   const conditions: (SQL | undefined)[] = [visible, searchCondition(query.q)];
   if (query.status !== "ALL") conditions.push(eq(applications.status, query.status));
-  if (query.serviceId !== "") conditions.push(eq(applications.serviceId, query.serviceId));
+  if (query.serviceKey !== "") conditions.push(eq(applications.serviceKey, query.serviceKey));
   const where = and(...conditions);
 
   const [counted] = await db

@@ -10,7 +10,6 @@ import { listAuditLogs } from "@/features/audit-logs/queries";
 import { parseAuditFilters } from "@/features/audit-logs/schemas";
 import { getCustomerPortalView } from "@/features/customer-portal/queries";
 import { queryDashboardOverview } from "@/features/dashboard/queries";
-import { listServices } from "@/features/services/queries";
 import * as schema from "@/server/db/schema";
 
 import { connectOwner, createRuntimePool, testId } from "../integration/helpers";
@@ -65,11 +64,6 @@ describe.runIf(isIsolatedTestDatabase())("PHASE 11 sorgu planları (sentetik, iz
         [userId, `t_${randomUUID().slice(0, 8)}`],
       );
     }
-    await owner.query(
-      `INSERT INTO services (name, created_by_user_id, updated_by_user_id)
-         SELECT 'Explain Hizmet ' || g, $1, $1 FROM generate_series(1, 8) g`,
-      [userId],
-    );
   });
   afterAll(async () => {
     mkdirSync("perf-results", { recursive: true });
@@ -85,14 +79,15 @@ describe.runIf(isIsolatedTestDatabase())("PHASE 11 sorgu planları (sentetik, iz
     const from = rows[0]!.n + 1;
     if (from > target) return;
     await owner.query(
-      `WITH s AS (SELECT id, name, row_number() OVER (ORDER BY name) AS rn FROM services WHERE name LIKE 'Explain Hizmet %')
-       INSERT INTO applications (application_number, customer_first_name, customer_last_name, customer_phone_e164,
-          customer_email, search_text, service_id, service_name_snapshot, created_by_user_id, status, created_at)
+      // OD-31: hizmet tablosu yok; 8 sentetik katalog anahtarına dağıtılır (filtre indeksi ölçümü için).
+      `INSERT INTO applications (application_number, customer_first_name, customer_last_name, customer_phone_e164,
+          customer_email, search_text, service_key, service_name_snapshot, created_by_user_id, status, created_at)
        SELECT 'CS-2095-' || lpad(g::text, 12, '0'), 'Ad' || g, 'Soyad', '+90533' || lpad(g::text, 7, '0'),
-          'x' || g || '@example.invalid', 'ad' || g || ' soyad 90533' || lpad(g::text, 7, '0'), s.id, s.name, $3,
+          'x' || g || '@example.invalid', 'ad' || g || ' soyad 90533' || lpad(g::text, 7, '0'),
+          'explain/hizmet-' || (1 + g % 8), 'Explain Hizmet ' || (1 + g % 8), $3,
           (ARRAY['AWAITING_DOCUMENTS','UNDER_REVIEW','REVISION_REQUIRED','DOCUMENTS_APPROVED','IN_PROCESS','COMPLETED','CANCELLED'])[1 + g % 7],
           now() - (g || ' minutes')::interval
-         FROM generate_series($1::int, $2::int) g JOIN s ON s.rn = 1 + g % 8`,
+         FROM generate_series($1::int, $2::int) g`,
       [from, target, userId],
     );
     await owner.query(
@@ -170,12 +165,12 @@ describe.runIf(isIsolatedTestDatabase())("PHASE 11 sorgu planları (sentetik, iz
     async ({ applications, audit }) => {
       await growApplications(applications);
       await growAudit(audit);
-      const sample = await owner.query<{ id: string; service_id: string }>(
-        "SELECT id, service_id FROM applications WHERE application_number LIKE 'CS-2095-%' ORDER BY application_number LIMIT 1 OFFSET 7",
+      const sample = await owner.query<{ id: string; service_key: string }>(
+        "SELECT id, service_key FROM applications WHERE application_number LIKE 'CS-2095-%' ORDER BY application_number LIMIT 1 OFFSET 7",
       );
       const appId = sample.rows[0]!.id;
       const portal = await seedApplication(owner, userId);
-      const base = { status: "ALL", serviceId: "", page: 1, pageSize: 20, q: "" } as const;
+      const base = { status: "ALL", serviceKey: "", page: 1, pageSize: 20, q: "" } as const;
       const audits = (raw: Record<string, string>) => parseAuditFilters(raw).filters;
       const reports = [
         await explain("dashboard", () => queryDashboardOverview(db)),
@@ -184,7 +179,7 @@ describe.runIf(isIsolatedTestDatabase())("PHASE 11 sorgu planları (sentetik, iz
           listApplications(db, { ...base, status: "UNDER_REVIEW" }),
         ),
         await explain("applications:service", () =>
-          listApplications(db, { ...base, serviceId: sample.rows[0]!.service_id }),
+          listApplications(db, { ...base, serviceKey: sample.rows[0]!.service_key }),
         ),
         await explain("applications:page-last", () =>
           listApplications(db, { ...base, page: 10_000 }),
@@ -196,7 +191,6 @@ describe.runIf(isIsolatedTestDatabase())("PHASE 11 sorgu planları (sentetik, iz
           listApplications(db, { ...base, q: "0533 000 0077" }),
         ),
         await explain("application:detail", () => getApplicationDetail(db, appId)),
-        await explain("services:list", () => listServices(db, { q: "", status: "all" })),
         await explain("audit:list", () => listAuditLogs(db, audits({}))),
         await explain("audit:action", () =>
           listAuditLogs(db, audits({ action: "INTERNAL_NOTE_ADDED" })),

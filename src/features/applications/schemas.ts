@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { SEARCH_QUERY_MAX_LENGTH } from "@/config/constants";
+import { SERVICE_KEY_MAX_LENGTH, SERVICE_KEY_PATTERN } from "@/config/service-catalog";
 import { APPLICATION_STATUSES } from "@/config/statuses";
 import { messages } from "@/lib/messages";
 
@@ -61,13 +62,28 @@ export const customerFieldsSchema = z
   })
   .strict();
 
+const serviceKeyInput = z
+  .string({ error: m.serviceRequired })
+  .min(1, { error: m.serviceRequired })
+  .max(SERVICE_KEY_MAX_LENGTH)
+  .regex(SERVICE_KEY_PATTERN, { error: m.serviceRequired });
+
+/**
+ * Liste filtresi: boş (tümü) veya geçerli biçimde bir hizmet anahtarı. Menü yalnızca katalog hizmetlerini
+ * sunar; katalogdan kaldırılmış bir hizmetin eski başvuruları da URL ile filtrelenebilir (parametreli sorgu).
+ */
+const serviceKeyFilter = z
+  .string()
+  .max(SERVICE_KEY_MAX_LENGTH)
+  .regex(SERVICE_KEY_PATTERN)
+  .or(z.literal(""));
+
 export const createApplicationSchema = customerFieldsSchema
   .extend({
     /** Formun tekrar gönderiminde (çift tıklama, ağ hatası) aynı başvuruyu döndürmek için. */
     idempotencyKey: id,
-    serviceId: z.uuid({ error: m.serviceRequired }),
-    /** Önizlenen şablonun parmak izi (sunucu doğrular; uyuşmazlıkta oluşturulmaz). */
-    templateFingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+    /** Kod içi katalog anahtarı (OD-31); katalogda seçilebilir olduğu sunucuda doğrulanır. */
+    serviceKey: serviceKeyInput,
   })
   .strict();
 
@@ -82,15 +98,13 @@ export const accessLinkMutationSchema = z
   .object({ applicationId: id, expectedActiveTokenId: id.nullable() })
   .strict();
 
-export const servicePreviewSchema = z.object({ serviceId: id }).strict();
-
 export const APPLICATION_PAGE_SIZES = [10, 20, 50] as const;
 export const APPLICATION_STATUS_FILTERS = ["ALL", ...APPLICATION_STATUSES] as const;
 
 /** URL'de tutulan, kişisel veri içermeyen filtreler. Geçersiz değerler varsayılana döner. */
 export const applicationListFiltersSchema = z.object({
   status: z.enum(APPLICATION_STATUS_FILTERS).catch("ALL"),
-  serviceId: z.uuid().or(z.literal("")).catch(""),
+  serviceKey: serviceKeyFilter.catch(""),
   page: z.coerce.number().int().min(1).max(100_000).catch(1),
   pageSize: z.coerce
     .number()
@@ -109,7 +123,7 @@ export const applicationSearchSchema = z
       .transform((value) => value.trim())
       .pipe(z.string().max(SEARCH_QUERY_MAX_LENGTH)),
     status: z.enum(APPLICATION_STATUS_FILTERS),
-    serviceId: z.uuid().or(z.literal("")),
+    serviceKey: serviceKeyFilter,
     page: z.number().int().min(1).max(100_000),
     pageSize: z.union([z.literal(10), z.literal(20), z.literal(50)]),
   })

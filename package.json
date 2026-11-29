@@ -32,7 +32,6 @@
     "db:verify": "node scripts/db/verify.ts",
     "db:init": "node scripts/db/init.ts",
     "db:migrate": "node scripts/db/migrate.ts",
-    "db:seed": "node scripts/db/seed.ts",
     "db:studio": "node scripts/db/studio.ts",
     "auth:bootstrap": "node scripts/auth/bootstrap.ts",
     "auth:reset-password": "node scripts/auth/reset-password.ts",

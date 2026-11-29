@@ -25,7 +25,6 @@ import {
 import { applicationAccessTokens, applications } from "./applications";
 import { users } from "./auth";
 import { auditTimestamps, inList, timestamptz } from "./helpers";
-import { serviceDocumentRequirements } from "./services";
 
 /**
  * Başvuruya özel evrak listesi: oluşturma anındaki şablonun kopyası (snapshot) + evrak statüsü.
@@ -37,7 +36,6 @@ export const applicationDocumentRequirements = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     applicationId: uuid("application_id").notNull(),
-    sourceRequirementId: uuid("source_requirement_id"),
     title: text("title").notNull(),
     description: text("description"),
     instructions: text("instructions"),
@@ -54,12 +52,6 @@ export const applicationDocumentRequirements = pgTable(
       columns: [t.applicationId],
       foreignColumns: [applications.id],
     }).onDelete("cascade"),
-    // Kaynak şablon silinirse snapshot korunur, yalnızca referans NULL olur (INV-10).
-    foreignKey({
-      name: "app_doc_reqs_source_requirement_fk",
-      columns: [t.sourceRequirementId],
-      foreignColumns: [serviceDocumentRequirements.id],
-    }).onDelete("set null"),
     index("app_doc_reqs_application_sort_idx").on(t.applicationId, t.sortOrder),
     // Bileşik FK hedefi: dosya/inceleme/yorumların aynı başvuruya ait olmasını garanti eder (INV-09/10).
     unique("app_doc_reqs_id_application_unique").on(t.id, t.applicationId),

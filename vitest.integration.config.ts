@@ -8,7 +8,7 @@ import { defineConfig } from "vitest/config";
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 const isolated = process.env.ISOLATED_TEST_DB === "1";
-const NEON_SAFE_FILES = ["auth", "dashboard", "privileges", "services"];
+const NEON_SAFE_FILES = ["auth", "dashboard", "privileges"];
 
 export default defineConfig({
   resolve: {

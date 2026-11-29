@@ -68,11 +68,10 @@ const shortId = (): string => randomUUID().slice(0, 8);
 /** Test sırasında oluşturulan kayıtlar; `cleanup` bunları FK sırasına göre siler. */
 export type Created = {
   users: string[];
-  services: string[];
   applications: string[];
   years: number[];
 };
-export const newCreated = (): Created => ({ users: [], services: [], applications: [], years: [] });
+export const newCreated = (): Created => ({ users: [], applications: [], years: [] });
 
 export async function cleanup(created: Created): Promise<void> {
   const owner = await connectOwner();
@@ -80,11 +79,6 @@ export async function cleanup(created: Created): Promise<void> {
     await owner.query("DELETE FROM applications WHERE id = ANY($1::uuid[])", [
       created.applications,
     ]);
-    await owner.query(
-      "DELETE FROM service_document_requirements WHERE service_id = ANY($1::uuid[])",
-      [created.services],
-    );
-    await owner.query("DELETE FROM services WHERE id = ANY($1::uuid[])", [created.services]);
     // Yalnızca bu testlerin oluşturduğu geçici hesaplar silinir; gerçek hesaplara dokunulmaz.
     const testUsers = created.users.filter((id) => id.startsWith(TEST_ID_PREFIX));
     await owner.query("DELETE FROM users WHERE id = ANY($1::text[])", [testUsers]);
@@ -124,41 +118,25 @@ export async function createUser(client: pg.ClientBase, created: Created): Promi
   return id;
 }
 
-export async function createService(
-  client: pg.ClientBase,
-  created: Created,
-  userId: string,
-): Promise<{ serviceId: string; templateId: string }> {
-  const service = await client.query<{ id: string }>(
-    "INSERT INTO services (name, created_by_user_id) VALUES ($1, $2) RETURNING id",
-    [`Test Hizmeti ${shortId()}`, userId],
-  );
-  const serviceId = service.rows[0]!.id;
-  created.services.push(serviceId);
-  const template = await client.query<{ id: string }>(
-    `INSERT INTO service_document_requirements (service_id, title, instructions, created_by_user_id)
-     VALUES ($1, 'Pasaport', 'İlk sayfa', $2) RETURNING id`,
-    [serviceId, userId],
-  );
-  return { serviceId, templateId: template.rows[0]!.id };
-}
+/** Testlerde kullanılan katalog hizmeti (OD-31: hizmetler kod içindedir). */
+export const TEST_SERVICE_KEY = "vize-danismanlik/amerika-vizesi/emekli";
 
 let numberCounter = 0;
 
 export async function createApplication(
   client: pg.ClientBase,
   created: Created,
-  input: { serviceId: string; userId: string; number?: string },
+  input: { userId: string; number?: string; serviceKey?: string },
 ): Promise<string> {
   numberCounter += 1;
   const number =
     input.number ?? `CS-2098-${String(Date.now() % 1_000_000).padStart(6, "0")}${numberCounter}`;
   const result = await client.query<{ id: string }>(
     `INSERT INTO applications (application_number, customer_first_name, customer_last_name,
-       customer_phone_e164, customer_email, search_text, service_id, service_name_snapshot, created_by_user_id)
+       customer_phone_e164, customer_email, search_text, service_key, service_name_snapshot, created_by_user_id)
      VALUES ($1, 'Test', 'Müşteri', '+905550000001', 'test+1@example.invalid', 'test musteri', $2, 'Test Hizmeti', $3)
      RETURNING id`,
-    [number, input.serviceId, input.userId],
+    [number, input.serviceKey ?? TEST_SERVICE_KEY, input.userId],
   );
   const id = result.rows[0]!.id;
   created.applications.push(id);
@@ -168,13 +146,12 @@ export async function createApplication(
 export async function createRequirement(
   client: pg.ClientBase,
   applicationId: string,
-  sourceRequirementId: string | null = null,
 ): Promise<string> {
   const result = await client.query<{ id: string }>(
     `INSERT INTO application_document_requirements
-       (application_id, source_requirement_id, title, instructions, is_required, sort_order)
-     VALUES ($1, $2, 'Pasaport', 'İlk sayfa', true, 10) RETURNING id`,
-    [applicationId, sourceRequirementId],
+       (application_id, title, instructions, is_required, sort_order)
+     VALUES ($1, 'Pasaport', 'İlk sayfa', true, 10) RETURNING id`,
+    [applicationId],
   );
   return result.rows[0]!.id;
 }

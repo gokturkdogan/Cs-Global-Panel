@@ -98,7 +98,6 @@ export default defineConfig([
                 "@/features/*/actions",
                 "@/features/*/service",
                 "@/features/applications/queries",
-                "@/features/services/queries",
                 "@/features/dashboard/*",
                 // PHASE 10: iç notlar, işlem geçmişi ve kalıcı silme yalnızca personel modülleridir.
                 "@/features/internal-notes",
@@ -149,7 +148,6 @@ export default defineConfig([
                 "@/server/auth/*",
                 "@/server/access-tokens/*",
                 "@/features/applications/*",
-                "@/features/services/*",
                 "@/features/dashboard/*",
                 "@/features/documents/queries",
                 "@/features/internal-notes",
