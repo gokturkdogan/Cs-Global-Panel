@@ -2,6 +2,17 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [PHASE 12.2 — Acceptance & Neon Migration] — 2026-11-29 (Product Owner onayı bekliyor)
+- Product Owner kabulü: D-157 (raporlanan ayrıntılarla) ve D-158 ACCEPTED; D-153 SUPERSEDED; D-152/D-154/D-155/D-156 koşullu kabul ve OD-30 geçerli. Kabul edilen sınırlar: 32 MiB bütçe, 30 dk oturum, ≤ 3 parça, ≤ 4 000 000 bayt parça gövdesi, ≤ 10 485 760 bayt PDF. PB-03 açık.
+- Migration 0012 development `neondb`'ye uygulandı (`pnpm db:migrate`; 13 migration, 23 tablo). Ön/son parmak izi, katalog ve runtime yasak işlem denetimi (27/27), Neon integration 68/17/0 ve E2E 287/0/421. Mevcut veri, şema ve yetkiler değişmedi. Kod değişikliği yok; deployment, B2 mutasyonu, commit/push yok.
+
+## [PHASE 12.2 — Final Security Completion] — 2026-11-29
+- Product Owner kararları: OD-30 kabul; D-152, D-154, D-155, D-156 güvenlik garantileri korunmak koşuluyla kabul; E2E staging semaforu ve 120 sn test timeout'u onaylandı (production timeout değişmedi); D-153 için şifreli staging alternatifi seçildi.
+- D-157 şifreli geçici staging: tarayıcıda dosya başına geçici AES-256-GCM anahtarı (Web Crypto), parça başına rastgele 96 bit nonce, AAD = oturum/indeks/parça sayısı/boyutlar; gövde `nonce ‖ şifreli metin ‖ etiket` ≤ 4 000 000 bayt (düz metin dilim 3 999 972); anahtar yalnızca tamamlama `{key}` gövdesinde; sunucuda doğrulanmış şifre çözme atomik talep TX'inde (node:crypto), başarısızlıkta ayrıntısız `TRANSFER_MISMATCH` + parçalar silinir. Yeni bağımlılık yok. Global bütçe şifreli baytı (+28/parça) sayar.
+- D-158: kirası geçmiş FINALIZING oturum artık aynı aktörün yeni başlatmasında dosya kaydına göre yakınsar (kalıcı engel giderildi); süresi dolmuş oturumların kapasiteyi kalıcı doldurmadığı testle doğrulandı.
+- Migration 0012 (hiçbir kalıcı ortamda uygulanmamış) şifreli şema için yeniden üretildi: `upload_session_chunks.nonce` + benzersiz indeks, etiket dahil içerik CHECK'i, 3 999 972'lik düzen (CHECK + trigger). Uygulanmış migration değişmedi; Neon'a uygulanmadı.
+- Testler: yeni unit `staging-cipher.test.ts`; integration S grubu (DB + WAL baytlarında düz metin yok, anahtar DB/WAL/log'da yok, kurcalama/bağlam/sıra/anahtar kaybı) ve F ekleri; E2E şifreli gövde/anahtar biçimi/tarayıcı depolaması denetimleri.
+
 ## [PHASE 12.2 — Serverless Upload Compatibility] — 2026-11-29 (Product Owner onayı bekliyor)
 
 ### Added

@@ -17,7 +17,9 @@ import {
   MAX_PDF_SIZE_BYTES,
   MAX_SINGLE_UPLOAD_BYTES,
   MAX_UPLOAD_CHUNKS,
-  UPLOAD_CHUNK_BYTES,
+  UPLOAD_CHUNK_NONCE_BYTES,
+  UPLOAD_CHUNK_PLAINTEXT_BYTES,
+  UPLOAD_CHUNK_TAG_BYTES,
 } from "../../../config/constants";
 import {
   ACTOR_TYPES,
@@ -119,7 +121,7 @@ export const uploadSessions = pgTable(
     ),
     check(
       "upload_sessions_chunk_count_check",
-      sql`${t.chunkCount} = (${t.declaredSizeBytes} + ${sql.raw(String(UPLOAD_CHUNK_BYTES - 1))}) / ${sql.raw(String(UPLOAD_CHUNK_BYTES))} AND ${t.chunkCount} BETWEEN 2 AND ${sql.raw(String(MAX_UPLOAD_CHUNKS))}`,
+      sql`${t.chunkCount} = (${t.declaredSizeBytes} + ${sql.raw(String(UPLOAD_CHUNK_PLAINTEXT_BYTES - 1))}) / ${sql.raw(String(UPLOAD_CHUNK_PLAINTEXT_BYTES))} AND ${t.chunkCount} BETWEEN 2 AND ${sql.raw(String(MAX_UPLOAD_CHUNKS))}`,
     ),
     check("upload_sessions_sha256_check", sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
     check("upload_sessions_version_check", sql`${t.expectedVersion} >= 1`),
@@ -144,11 +146,15 @@ export const uploadSessions = pgTable(
 );
 
 /**
- * Geçici parça içeriği (PHASE 12.2) — metadata'dan ayrı tablo. Yalnızca OPEN oturuma eklenebilir
- * (trigger); parça indeksi/boyutu oturumun beyan ettiği boyuttan sunucuda hesaplanan değere eşit olmalıdır.
- * Güncelleme yetkisi yoktur (yalnızca ekleme/okuma/silme); tamamlama talebinde, iptalde, süre dolunca ve
- * başvuru silme talebinde silinir. Görüntüleme/indirme yolları bu tabloyu HİÇ okumaz.
- * `content` sıkıştırılmadan TOAST'ta tutulur (`STORAGE EXTERNAL`; PDF zaten sıkıştırılmış).
+ * Geçici parça içeriği (PHASE 12.2) — metadata'dan ayrı tablo. İçerik ŞİFRELİDİR (D-153): tarayıcıda
+ * oturuma özgü geçici AES-256-GCM anahtarıyla şifrelenir; anahtar veritabanına hiç yazılmaz (yalnızca
+ * tamamlama isteğinde gelir). `content` = şifreli metin ‖ 128 bit etiket, `nonce` = parçaya özgü 96 bit
+ * rastgele değer (oturum içinde benzersiz), `size_bytes` = düz metin parça uzunluğu (düzen), `sha256` =
+ * aktarılan şifreli gövdenin özeti (aktarım bütünlüğü + idempotency; düz metin özeti DEĞİL).
+ * Yalnızca OPEN oturuma eklenebilir (trigger); indeks/boyut oturumun beyan ettiği boyuttan sunucuda
+ * hesaplanan değere eşit olmalıdır. Güncelleme yetkisi yoktur (yalnızca ekleme/okuma/silme); tamamlama
+ * talebinde, iptalde, süre dolunca ve başvuru silme talebinde silinir. Görüntüleme/indirme yolları bu tabloyu
+ * HİÇ okumaz. `content` sıkıştırılmadan TOAST'ta tutulur (`STORAGE EXTERNAL`; şifreli metin sıkışmaz).
  */
 export const uploadSessionChunks = pgTable(
   "upload_session_chunks",
@@ -159,18 +165,25 @@ export const uploadSessionChunks = pgTable(
     chunkIndex: smallint("chunk_index").notNull(),
     sizeBytes: integer("size_bytes").notNull(),
     sha256: text("sha256").notNull(),
+    nonce: bytea("nonce").notNull(),
     content: bytea("content").notNull(),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
   },
   (t) => [
     primaryKey({ name: "upload_session_chunks_pk", columns: [t.sessionId, t.chunkIndex] }),
+    // Aynı anahtarla nonce tekrarı AES-GCM'de felakettir → oturum içinde benzersiz (savunma derinliği).
+    uniqueIndex("upload_session_chunks_nonce_unique").on(t.sessionId, t.nonce),
     check(
       "upload_session_chunks_index_check",
       sql`${t.chunkIndex} BETWEEN 0 AND ${sql.raw(String(MAX_UPLOAD_CHUNKS - 1))}`,
     ),
     check(
       "upload_session_chunks_size_check",
-      sql`${t.sizeBytes} BETWEEN 1 AND ${sql.raw(String(UPLOAD_CHUNK_BYTES))} AND octet_length(${t.content}) = ${t.sizeBytes}`,
+      sql`${t.sizeBytes} BETWEEN 1 AND ${sql.raw(String(UPLOAD_CHUNK_PLAINTEXT_BYTES))} AND octet_length(${t.content}) = ${t.sizeBytes} + ${sql.raw(String(UPLOAD_CHUNK_TAG_BYTES))}`,
+    ),
+    check(
+      "upload_session_chunks_nonce_check",
+      sql`octet_length(${t.nonce}) = ${sql.raw(String(UPLOAD_CHUNK_NONCE_BYTES))}`,
     ),
     check("upload_session_chunks_sha256_check", sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
   ],

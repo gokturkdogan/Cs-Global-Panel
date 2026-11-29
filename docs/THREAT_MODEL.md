@@ -88,8 +88,9 @@
 
 | TM-60 (PHASE 12.2) | Oturum kimliği tahmini/çalınması ile başkasının yüklemesine parça ekleme | UUIDv4 + aktör/başvuru/evrak bağı + her istekte kimlik; başka aktör → 404; tamamlamada tam SHA-256 | Düşük |
 | TM-61 (PHASE 12.2) | Açık oturumlarla DB/staging tüketimi (DoS) | Global 32 MiB, aktör+başvuru başına 1 oturum, 30 dk ömür, rate limit, slot sınırı; edge koruması PB-01 | Orta (edge koruması açık) |
-| TM-62 (PHASE 12.2) | Parça değiştirme / yeniden oynatma / sıra karıştırma | Parça özeti, sabit düzen (trigger), farklı içerik ret, birleşik dosya SHA-256, tek PUT, atomik talep | Düşük |
-| TM-63 (PHASE 12.2) | Silinen staging içeriğinin DB geçmişinden geri getirilmesi | Neon geçmiş penceresi (Free 6 saat) — uygulama kontrolünde değil; erişim yalnızca Neon hesabı sahibi | Orta (D-153 kalan risk) |
+| TM-62 (PHASE 12.2) | Parça değiştirme / yeniden oynatma / sıra karıştırma | AES-GCM etiketi + AAD (oturum/indeks/boyut) — başka oturum/indeksten taşınan veya değiştirilen parça çözülmez (D-157); parça özeti, sabit düzen (trigger), farklı gövde/nonce tekrarı ret, birleşik dosya SHA-256, tek PUT, atomik talep | Düşük |
+| TM-63 (PHASE 12.2) | Silinen staging içeriğinin DB geçmişinden (WAL/PITR/geçmiş penceresi/ölü tuple) geri getirilmesi | D-157: Neon'a yalnızca şifreli metin yazılır, anahtar hiçbir zaman DB'ye/B2'ye/log'a girmez → geri getirilen kopya anahtarsız okunamaz. Metadata (boyut, dosya adı, dosya SHA-256) geçmişte kalır | Düşük (metadata kalan risk; PB-03) |
+| TM-65 (PHASE 12.2) | Geçici şifre anahtarının sızması (log, URL, tarayıcı depolaması, hata mesajı) | Anahtar yalnızca tamamlama JSON gövdesinde; Zod strict; log/yanıt yazılmaz (testli: DB, WAL, console, yanıt); tarayıcıda yalnızca bellek (localStorage/sessionStorage/cookie E2E'de denetlenir); bellekte fiziksel silme garanti edilmez | Düşük |
 | TM-64 (PHASE 12.2) | Eşzamanlı/kaybolan tamamlama ile çift versiyon veya bayat değiştirme | Atomik OPEN→FINALIZING, rezervasyon çiti, `expectedVersion`, dosya kaydına göre sonuç | Düşük |
 
 ## 4. Birleşik Risk Değerlendirmesi

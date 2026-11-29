@@ -31,6 +31,7 @@ import {
   uuidSchema,
 } from "./http";
 import type { FileActor } from "./service";
+import { decodeChunkKey } from "./staging-cipher";
 import {
   cancelUploadSession,
   finalizeUploadSession,
@@ -59,6 +60,10 @@ const initSchema = z
   .strict();
 
 const INIT_BODY_MAX_BYTES = 4096;
+
+/** Tamamlama gövdesi: yalnızca oturumun geçici şifre anahtarı (base64url, 256 bit; D-153). */
+const finalizeSchema = z.object({ key: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
+const FINALIZE_BODY_MAX_BYTES = 256;
 
 type Ids = { readonly requirementId: string; readonly sessionId: string };
 
@@ -140,7 +145,10 @@ export async function handleUploadInit(
   }
 }
 
-/** PUT …/uploads/{session}/chunks/{index} — ham ikili parça (`X-Chunk-Sha256`). */
+/**
+ * PUT …/uploads/{session}/chunks/{index} — şifreli ham ikili parça: nonce ‖ AES-256-GCM şifreli metin ‖ etiket
+ * (≤ 4 000 000 bayt, ek yük dahil). `X-Chunk-Sha256` = gövdenin (şifreli) özeti.
+ */
 export async function handleUploadChunk(
   request: NextRequest,
   actor: FileActor,
@@ -181,7 +189,7 @@ export async function handleUploadChunk(
       // Aktarımda bozulma: parça kaydedilmez; istemci aynı parçayı yeniden gönderebilir.
       return errorJson(400, "CHECKSUM_MISMATCH", messages.files.transferMismatch);
     }
-    const stored = await storeUploadChunk(db, actor, ref, { bytes: body.bytes, sha256: digest });
+    const stored = await storeUploadChunk(db, actor, ref, { body: body.bytes, sha256: digest });
     if (!stored.ok) return sessionFailureResponse(stored);
     return json(200, {
       ok: true,
@@ -196,7 +204,12 @@ export async function handleUploadChunk(
   }
 }
 
-/** POST …/uploads/{session}/finalize — birleştirme + tam doğrulama + tek PUT + aktivasyon. */
+/**
+ * POST …/uploads/{session}/finalize — JSON `{ key }` (oturumun geçici anahtarı; yalnızca bu istekte, HTTPS
+ * üzerinden gelir; log/DB/yanıt/hata mesajına yazılmaz) → doğrulanmış şifre çözme + birleştirme + tam
+ * doğrulama + tek PUT + aktivasyon. Anahtar tamponu işlem sonunda sıfırlanır (en iyi çaba; V8'de fiziksel
+ * bellek temizliği garanti edilmez — kopyalar/JSON metni çöp toplayıcıya kalır).
+ */
 export async function handleUploadFinalize(
   request: NextRequest,
   actor: FileActor,
@@ -206,6 +219,9 @@ export async function handleUploadFinalize(
   if (!isSameOriginRequest(request)) return forbidden();
   const ids = parseIds(requirementIdRaw, sessionIdRaw);
   if (ids === null) return notFound();
+  const body = finalizeSchema.safeParse(await readSmallJson(request, FINALIZE_BODY_MAX_BYTES));
+  const key = body.success ? decodeChunkKey(body.data.key) : null;
+  if (key === null) return errorJson(400, "VALIDATION", messages.common.validation);
   let release: (() => void) | null = null;
   try {
     if (!(await withinControlRateLimit(actor))) {
@@ -219,6 +235,7 @@ export async function handleUploadFinalize(
       { db: getDb(), storage, quota, validatePdf: (bytes) => validatePdfIsolated(bytes) },
       actor,
       ids,
+      key,
     );
     if (!result.ok) return sessionFailureResponse(result);
     return json(200, {
@@ -231,6 +248,7 @@ export async function handleUploadFinalize(
   } catch (error) {
     return internalError(error, "Yükleme tamamlama");
   } finally {
+    key.fill(0);
     release?.();
   }
 }

@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+import { encodeChunkKey, newChunkKey, sealChunk } from "../support/chunk-cipher";
+
 import type { Locator, Page } from "@playwright/test";
 
 import { validPdfOfSize } from "../support/pdf-fixtures";
@@ -27,12 +29,22 @@ async function choose(card: Locator, file: ReturnType<typeof pdf>) {
   }).toPass({ timeout: 30_000 });
 }
 
-type UploadRecord = { readonly method: string; readonly kind: string; readonly bytes: number };
+type UploadRecord = {
+  readonly method: string;
+  readonly kind: string;
+  readonly bytes: number;
+  /** Parça gövdesi `%PDF-` ile başlıyor mu (düz metin göstergesi; şifreli gövdede `false`). */
+  pdfMagic?: boolean;
+  /** Tamamlama gövdesi yalnızca `{ key }` biçiminde mi (anahtarın kendisi kaydedilmez). */
+  keyOnlyBody?: boolean;
+};
 
 /**
  * Yükleme isteklerini SAYFA İÇİNDE kaydeder (XHR düzeyi): yöntem, yol türü, tarayıcının gönderdiği gövde
  * uzunluğu ve aynı anda uçuştaki en fazla yükleme isteği. Playwright ağ olayları Blob gövde boyutunu
  * vermez ve gecikmeli geldiği için eşzamanlılık ölçümünde kullanılmaz. Uygulamaya test kodu eklenmez.
+ * D-153: parça gövdesinin düz metin PDF imzası taşıyıp taşımadığı ve tamamlama gövdesinin biçimi de
+ * kaydedilir (anahtar değeri kaydedilmez).
  */
 async function recordUploads(page: Page) {
   await page.addInitScript(() => {
@@ -81,7 +93,20 @@ async function recordUploads(page: Page) {
             : typeof body === "string"
               ? new TextEncoder().encode(body).length
               : 0;
-        state.records.push({ method: info.method, kind, bytes });
+        const entry: UploadRecord = { method: info.method, kind, bytes };
+        if (kind === "chunk" && body instanceof Blob) {
+          void body
+            .slice(0, 5)
+            .arrayBuffer()
+            .then((head) => {
+              entry.pdfMagic = String.fromCharCode(...new Uint8Array(head)) === "%PDF-";
+            });
+        }
+        if (kind === "finalize") {
+          entry.keyOnlyBody =
+            typeof body === "string" && /^\{"key":"[A-Za-z0-9_-]{43}"\}$/.test(body);
+        }
+        state.records.push(entry);
         state.inflight += 1;
         state.maxInflight = Math.max(state.maxInflight, state.inflight);
       }
@@ -130,11 +155,15 @@ test.describe("parçalı yükleme (izole veritabanı)", () => {
         .catch(() => undefined);
     }, 20);
     const file = validPdfOfSize(10 * 1024 * 1024);
+    const cookiesBefore = (await page.context().cookies()).map((cookie) => cookie.name).sort();
     await choose(card, pdf("buyuk-pasaport.pdf", file));
     await expect(card.getByTestId("portal-active-file")).toContainText("buyuk-pasaport.pdf", {
       timeout: 60_000,
     });
     clearInterval(observer);
+    expect((await page.context().cookies()).map((cookie) => cookie.name).sort()).toEqual(
+      cookiesBefore,
+    );
     expect(texts.join("|")).toMatch(/Yükleniyor — %\d+/);
     const record = await readUploads();
     expect(record.records.map((entry) => entry.kind)).toEqual([
@@ -147,8 +176,17 @@ test.describe("parçalı yükleme (izole veritabanı)", () => {
     // Tarayıcının gerçekten gönderdiği gövdeler (tüm projelerde ölçülür).
     expect(
       record.records.filter((entry) => entry.kind === "chunk").map((entry) => entry.bytes),
-    ).toEqual([4_000_000, 4_000_000, 2_485_760]);
+    ).toEqual([4_000_000, 4_000_000, 2_485_844]);
     for (const entry of record.records) expect(entry.bytes).toBeLessThanOrEqual(MAX_BODY);
+    // D-153: tarayıcı yalnızca şifreli parça gönderir; anahtar yalnızca tamamlama gövdesinde gider ve
+    // tarayıcı depolamasına/cookie'ye yazılmaz.
+    expect(
+      record.records.filter((entry) => entry.kind === "chunk").map((entry) => entry.pdfMagic),
+    ).toEqual([false, false, false]);
+    expect(
+      record.records.filter((entry) => entry.kind === "finalize").map((entry) => entry.keyOnlyBody),
+    ).toEqual([true]);
+    expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
     expect(record.maxInflight).toBe(1);
     const row = await runtimeDb.query<{ size_bytes: number; sha256: string }>(
       "SELECT size_bytes, sha256 FROM application_document_files WHERE application_id = $1 AND status = 'ACTIVE'",
@@ -332,7 +370,9 @@ test.describe("parçalı yükleme (izole veritabanı)", () => {
     const opened = await init(initBody);
     expect(opened.status()).toBe(201);
     const { sessionId } = (await opened.json()) as { sessionId: string };
-    const chunk0 = file.subarray(0, 4_000_000);
+    const key = newChunkKey();
+    const chunk0 = sealChunk(key, file, sessionId, 0);
+    expect(chunk0.length).toBe(4_000_000);
     const put = (
       index: number,
       data: Buffer,
@@ -359,11 +399,19 @@ test.describe("parçalı yükleme (izole veritabanı)", () => {
     expect((await put(0, chunk0)).status()).toBe(200);
     const again = await put(0, chunk0);
     expect(((await again.json()) as { duplicate?: boolean }).duplicate).toBe(true);
-    // Eksik parçayla tamamlama reddedilir; durum sorgusu alınan parçaları döndürür.
-    const early = await page.request.post(`${base}/uploads/${sessionId}/finalize`, {
-      headers: { origin },
-    });
+    // Tamamlama yalnızca `{ key }` gövdesiyle (anahtarsız/biçimsiz → 400); eksik parçayla reddedilir.
+    const finalize = (data: unknown) =>
+      page.request.post(`${base}/uploads/${sessionId}/finalize`, { data, headers: { origin } });
+    expect(
+      (
+        await page.request.post(`${base}/uploads/${sessionId}/finalize`, { headers: { origin } })
+      ).status(),
+    ).toBe(400);
+    expect((await finalize({ key: "kisa" })).status()).toBe(400);
+    expect((await finalize({ key: encodeChunkKey(key), extra: 1 })).status()).toBe(400);
+    const early = await finalize({ key: encodeChunkKey(key) });
     expect(early.status()).toBe(409);
+    expect(await early.text()).not.toContain(encodeChunkKey(key));
     const status = await page.request.post(`${base}/uploads/${sessionId}`, { headers: { origin } });
     expect(await status.json()).toMatchObject({ ok: true, state: "OPEN", receivedChunks: [0] });
     expect(
@@ -377,7 +425,7 @@ test.describe("parçalı yükleme (izole veritabanı)", () => {
     expect(
       (await page.request.delete(`${base}/uploads/${sessionId}`, { headers: { origin } })).status(),
     ).toBe(200);
-    expect((await put(1, file.subarray(4_000_000))).status()).toBe(409);
+    expect((await put(1, sealChunk(key, file, sessionId, 1))).status()).toBe(409);
     const staged = await runtimeDb.query(
       "SELECT 1 FROM upload_session_chunks WHERE session_id = $1",
       [sessionId],

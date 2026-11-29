@@ -3,11 +3,13 @@ CREATE TABLE "upload_session_chunks" (
 	"chunk_index" smallint NOT NULL,
 	"size_bytes" integer NOT NULL,
 	"sha256" text NOT NULL,
+	"nonce" "bytea" NOT NULL,
 	"content" "bytea" NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "upload_session_chunks_pk" PRIMARY KEY("session_id","chunk_index"),
 	CONSTRAINT "upload_session_chunks_index_check" CHECK ("upload_session_chunks"."chunk_index" BETWEEN 0 AND 2),
-	CONSTRAINT "upload_session_chunks_size_check" CHECK ("upload_session_chunks"."size_bytes" BETWEEN 1 AND 4000000 AND octet_length("upload_session_chunks"."content") = "upload_session_chunks"."size_bytes"),
+	CONSTRAINT "upload_session_chunks_size_check" CHECK ("upload_session_chunks"."size_bytes" BETWEEN 1 AND 3999972 AND octet_length("upload_session_chunks"."content") = "upload_session_chunks"."size_bytes" + 16),
+	CONSTRAINT "upload_session_chunks_nonce_check" CHECK (octet_length("upload_session_chunks"."nonce") = 12),
 	CONSTRAINT "upload_session_chunks_sha256_check" CHECK ("upload_session_chunks"."sha256" ~ '^[0-9a-f]{64}$')
 );
 --> statement-breakpoint
@@ -36,7 +38,7 @@ CREATE TABLE "upload_sessions" (
 	CONSTRAINT "upload_sessions_pdf_reason_check" CHECK ("upload_sessions"."result_pdf_reason" IN ('NOT_PDF', 'ACTIVE_CONTENT', 'EMBEDDED_FILE', 'ENCRYPTED', 'MALFORMED', 'TOO_LARGE', 'RESOURCE_LIMIT')),
 	CONSTRAINT "upload_sessions_actor_check" CHECK (("upload_sessions"."actor_type" = 'USER' AND "upload_sessions"."actor_user_id" IS NOT NULL AND "upload_sessions"."actor_access_token_id" IS NULL) OR ("upload_sessions"."actor_type" = 'CUSTOMER' AND "upload_sessions"."actor_access_token_id" IS NOT NULL AND "upload_sessions"."actor_user_id" IS NULL)),
 	CONSTRAINT "upload_sessions_size_check" CHECK ("upload_sessions"."declared_size_bytes" > 4000000 AND "upload_sessions"."declared_size_bytes" <= 10485760),
-	CONSTRAINT "upload_sessions_chunk_count_check" CHECK ("upload_sessions"."chunk_count" = ("upload_sessions"."declared_size_bytes" + 3999999) / 4000000 AND "upload_sessions"."chunk_count" BETWEEN 2 AND 3),
+	CONSTRAINT "upload_sessions_chunk_count_check" CHECK ("upload_sessions"."chunk_count" = ("upload_sessions"."declared_size_bytes" + 3999971) / 3999972 AND "upload_sessions"."chunk_count" BETWEEN 2 AND 3),
 	CONSTRAINT "upload_sessions_sha256_check" CHECK ("upload_sessions"."sha256" ~ '^[0-9a-f]{64}$'),
 	CONSTRAINT "upload_sessions_version_check" CHECK ("upload_sessions"."expected_version" >= 1),
 	CONSTRAINT "upload_sessions_filename_check" CHECK ((("upload_sessions"."state" IN ('OPEN', 'FINALIZING')) = ("upload_sessions"."filename" IS NOT NULL)) AND ("upload_sessions"."filename" IS NULL OR char_length("upload_sessions"."filename") BETWEEN 1 AND 200)),
@@ -51,11 +53,13 @@ ALTER TABLE "upload_sessions" ADD CONSTRAINT "upload_sessions_actor_user_id_user
 ALTER TABLE "upload_sessions" ADD CONSTRAINT "upload_sessions_application_fk" FOREIGN KEY ("application_id") REFERENCES "public"."applications"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "upload_sessions" ADD CONSTRAINT "upload_sessions_requirement_fk" FOREIGN KEY ("requirement_id","application_id") REFERENCES "public"."application_document_requirements"("id","application_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "upload_sessions" ADD CONSTRAINT "upload_sessions_access_token_fk" FOREIGN KEY ("actor_access_token_id","application_id") REFERENCES "public"."application_access_tokens"("id","application_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "upload_session_chunks_nonce_unique" ON "upload_session_chunks" USING btree ("session_id","nonce");--> statement-breakpoint
 CREATE UNIQUE INDEX "upload_sessions_one_active_per_actor" ON "upload_sessions" USING btree ("application_id",coalesce("actor_user_id", "actor_access_token_id"::text)) WHERE "upload_sessions"."state" IN ('OPEN', 'FINALIZING');--> statement-breakpoint
 CREATE INDEX "upload_sessions_state_expires_idx" ON "upload_sessions" USING btree ("state","expires_at");--> statement-breakpoint
 CREATE INDEX "upload_sessions_application_idx" ON "upload_sessions" USING btree ("application_id");--> statement-breakpoint
--- PHASE 12.2 (D-152…D-156): serverless gövde sınırı için geçici parça staging'i. PDF parçaları zaten
--- sıkıştırılmıştır → sıkıştırma denemesi yapılmadan TOAST'ta tutulur (CPU israfı yok).
+-- PHASE 12.2 (D-152…D-156): serverless gövde sınırı için geçici parça staging'i. İçerik istemcide oturuma
+-- özgü geçici anahtarla AES-256-GCM ile ŞİFRELENİR (D-153); anahtar veritabanına hiç yazılmaz. Şifreli metin
+-- sıkışmaz → sıkıştırma denemesi yapılmadan TOAST'ta tutulur (CPU israfı yok).
 ALTER TABLE "upload_session_chunks" ALTER COLUMN "content" SET STORAGE EXTERNAL;--> statement-breakpoint
 -- Oturum durum makinesi + kimlik değişmezliği (tüm roller): OPEN → FINALIZING|FAILED|CANCELLED|EXPIRED,
 -- FINALIZING → COMPLETED|FAILED. Sonlanmış oturum değiştirilemez; ayrılan dosya kimliği değiştirilemez.
@@ -83,8 +87,9 @@ END;
 $$;--> statement-breakpoint
 CREATE TRIGGER upload_sessions_guard_update BEFORE UPDATE ON upload_sessions
   FOR EACH ROW EXECUTE FUNCTION upload_sessions_guard_update();--> statement-breakpoint
--- Parça yalnızca süresi dolmamış OPEN oturuma eklenebilir; indeks < parça sayısı ve boyut sunucunun
--- beyan edilen boyuttan hesapladığı değere eşit (son parça kalan bayt). Oturum satırı paylaşımlı kilitlenir
+-- Parça yalnızca süresi dolmamış OPEN oturuma eklenebilir; indeks < parça sayısı ve düz metin boyutu sunucunun
+-- beyan edilen boyuttan hesapladığı değere eşit (3 999 972 baytlık dilimler, son parça kalan bayt; şifreli
+-- içerik = boyut + 16 baytlık etiket — tablo CHECK'i). Oturum satırı paylaşımlı kilitlenir
 -- → eşzamanlı tamamlama/iptal/süre dolumu ile sıralanır.
 CREATE FUNCTION upload_session_chunks_guard_insert() RETURNS trigger
   LANGUAGE plpgsql AS $$
@@ -97,7 +102,7 @@ BEGIN
     RAISE EXCEPTION 'upload session is not open' USING ERRCODE = '55000';
   END IF;
   IF NEW.chunk_index >= s.chunk_count
-     OR NEW.size_bytes <> LEAST(4000000, s.declared_size_bytes - NEW.chunk_index * 4000000) THEN
+     OR NEW.size_bytes <> LEAST(3999972, s.declared_size_bytes - NEW.chunk_index * 3999972) THEN
     RAISE EXCEPTION 'upload chunk does not match session layout' USING ERRCODE = '55000';
   END IF;
   RETURN NEW;
@@ -106,7 +111,7 @@ $$;--> statement-breakpoint
 CREATE TRIGGER upload_session_chunks_guard_insert BEFORE INSERT ON upload_session_chunks
   FOR EACH ROW EXECUTE FUNCTION upload_session_chunks_guard_insert();--> statement-breakpoint
 -- En az yetki: parça içeriği güncellenemez (yalnızca ekle/oku/sil); oturum metadata'sı sonlanınca silinebilir.
--- Geri alma (yalnızca ayrı onayla; DATABASE_SCHEMA §4.20): iki tablo ve iki trigger fonksiyonu kaldırılır —
+-- Geri alma (yalnızca ayrı onayla; DATABASE_SCHEMA §9.16): iki tablo ve iki trigger fonksiyonu kaldırılır —
 -- staging geçicidir, kalıcı veri kaybı olmaz (açık oturumlar iptal sayılır).
 GRANT SELECT, INSERT, UPDATE, DELETE ON upload_sessions TO cs_app_runtime;--> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON upload_session_chunks TO cs_app_runtime;

@@ -1,5 +1,5 @@
 {
-  "id": "49ec96cd-00a9-4022-aed0-9caa294398c2",
+  "id": "d4264de9-f4f8-4987-9cf0-87f20d8bf987",
   "prevId": "b15bb521-8260-49f1-94fe-c5e71f79796f",
   "version": "7",
   "dialect": "postgresql",
@@ -3232,6 +3232,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "nonce": {
+          "name": "nonce",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
         "content": {
           "name": "content",
           "type": "bytea",
@@ -3246,7 +3252,29 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "upload_session_chunks_nonce_unique": {
+          "name": "upload_session_chunks_nonce_unique",
+          "columns": [
+            {
+              "expression": "session_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "nonce",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "upload_session_chunks_session_id_upload_sessions_id_fk": {
           "name": "upload_session_chunks_session_id_upload_sessions_id_fk",
@@ -3273,7 +3301,11 @@
         },
         "upload_session_chunks_size_check": {
           "name": "upload_session_chunks_size_check",
-          "value": "\"upload_session_chunks\".\"size_bytes\" BETWEEN 1 AND 4000000 AND octet_length(\"upload_session_chunks\".\"content\") = \"upload_session_chunks\".\"size_bytes\""
+          "value": "\"upload_session_chunks\".\"size_bytes\" BETWEEN 1 AND 3999972 AND octet_length(\"upload_session_chunks\".\"content\") = \"upload_session_chunks\".\"size_bytes\" + 16"
+        },
+        "upload_session_chunks_nonce_check": {
+          "name": "upload_session_chunks_nonce_check",
+          "value": "octet_length(\"upload_session_chunks\".\"nonce\") = 12"
         },
         "upload_session_chunks_sha256_check": {
           "name": "upload_session_chunks_sha256_check",
@@ -3527,7 +3559,7 @@
         },
         "upload_sessions_chunk_count_check": {
           "name": "upload_sessions_chunk_count_check",
-          "value": "\"upload_sessions\".\"chunk_count\" = (\"upload_sessions\".\"declared_size_bytes\" + 3999999) / 4000000 AND \"upload_sessions\".\"chunk_count\" BETWEEN 2 AND 3"
+          "value": "\"upload_sessions\".\"chunk_count\" = (\"upload_sessions\".\"declared_size_bytes\" + 3999971) / 3999972 AND \"upload_sessions\".\"chunk_count\" BETWEEN 2 AND 3"
         },
         "upload_sessions_sha256_check": {
           "name": "upload_sessions_sha256_check",

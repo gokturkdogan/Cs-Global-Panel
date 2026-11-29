@@ -1,15 +1,15 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomFillSync, randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { drizzle } from "drizzle-orm/node-postgres";
 import type pg from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requestApplicationDeletion } from "@/features/deletion/service";
 import { revokeAccessLink } from "@/features/applications/service";
-import { chunkLayout } from "@/features/documents/domain/chunk-layout";
+import { chunkLayout, sealedChunkSize } from "@/features/documents/domain/chunk-layout";
 import { uploadDocumentFile, type FileActor, type UploadDeps } from "@/features/documents/service";
 import {
   cancelUploadSession,
@@ -28,6 +28,7 @@ import { readStorageUsage } from "@/server/storage/quota";
 import type { StorageAdapter } from "@/server/storage/types";
 
 import { cleanupUploadStaging } from "../../scripts/ops/upload-staging-cleanup";
+import { encodeChunkKey, newChunkKey, sealChunk } from "../support/chunk-cipher";
 import { instrumentStorage } from "../support/instrumented-storage";
 import { fixtures, validPdfOfSize } from "../support/pdf-fixtures";
 import { isIsolatedTestDatabase, ISOLATION_SKIP_REASON } from "../support/isolation";
@@ -38,7 +39,8 @@ import { connectOwner, createRuntimePool, testId } from "./helpers";
  * PHASE 12.2 — parçalı yükleme (serverless gövde sınırı). Commit eden testler → YALNIZCA izole veritabanı
  * + geçici yerel private depolama (ölçümlü sahte sağlayıcı; gerçek B2 yok). Sentetik PDF'ler.
  * Gruplar: A boyut sınırları · B çoklu dosya · C parça bütünlüğü · D yetki · E tamamlama · F temizlik/kota/
- * silme · G mevcut tek istekli yol regresyonu · M ölçümler.
+ * silme · G mevcut tek istekli yol regresyonu · S şifreli staging (D-153) · M ölçümler. Parçalar istemcinin
+ * yaptığı gibi oturum başına geçici anahtarla şifrelenir (`tests/support/chunk-cipher.ts`).
  */
 describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKIP_REASON}`, () => {
   const pool = createRuntimePool(12);
@@ -129,37 +131,56 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       [requirementId],
     ))!.version;
 
+  /** Oturum başına geçici anahtar (istemci belleği taklidi) ve parça başına bir kez üretilen şifreli gövde. */
+  const keys = new Map<string, Buffer>();
+  const sealedBodies = new Map<string, Buffer>();
+  type Ref = { requirementId: string; sessionId: string };
+  const keyOf = (ref: Ref) => keys.get(ref.sessionId) ?? Buffer.alloc(32);
+  const finalize = (d: UploadDeps, actor: FileActor, ref: Ref, key: Buffer = keyOf(ref)) =>
+    finalizeUploadSession(d, actor, ref, Buffer.from(key));
+
   async function init(
     actor: FileActor,
     requirementId: string,
     bytes: Uint8Array,
     overrides: Partial<{ sha256: string; sizeBytes: number; quota: typeof bigQuota }> = {},
   ) {
-    return initUploadSession({ db, quota: overrides.quota ?? bigQuota }, actor, {
+    const result = await initUploadSession({ db, quota: overrides.quota ?? bigQuota }, actor, {
       requirementId,
       expectedVersion: await version(requirementId),
       sizeBytes: overrides.sizeBytes ?? bytes.byteLength,
       sha256: overrides.sha256 ?? sha(bytes),
       filename: "buyuk-belge.pdf",
     });
+    if (result.ok) keys.set(result.sessionId, newChunkKey());
+    return result;
+  }
+
+  /** İstemci gibi: parça bir kez şifrelenir, yeniden denemede AYNI gövde gönderilir. */
+  function sealedBody(ref: Ref, file: Uint8Array, index: number) {
+    const id = `${ref.sessionId}:${index}`;
+    const existing = sealedBodies.get(id);
+    if (existing) return existing;
+    const body = sealChunk(keyOf(ref), file, ref.sessionId, index);
+    sealedBodies.set(id, body);
+    return body;
   }
 
   /** Route'un yaptığını taklit eder: gövde okunmadan ön kontrol → gerçek bayt özeti → kayıt. */
   async function putChunk(
     actor: FileActor,
-    ref: { requirementId: string; sessionId: string },
+    ref: Ref,
     file: Uint8Array,
     index: number,
     override?: Uint8Array,
   ) {
-    const slice = chunkLayout(file.byteLength)![index];
-    const bytes = override ?? file.subarray(slice!.offset, slice!.offset + slice!.size);
-    const digest = sha(bytes);
+    const body = override ?? sealedBody(ref, file, index);
+    const digest = sha(body);
     const chunkRef = { ...ref, chunkIndex: index };
     const inspection = await inspectUploadChunk(db, actor, chunkRef, digest);
     if (!inspection.ok || inspection.kind === "duplicate") return inspection;
-    if (inspection.sizeBytes !== bytes.byteLength) return { ok: false as const, code: "LENGTH" };
-    return storeUploadChunk(db, actor, chunkRef, { bytes, sha256: digest });
+    if (inspection.sizeBytes !== body.byteLength) return { ok: false as const, code: "LENGTH" };
+    return storeUploadChunk(db, actor, chunkRef, { body, sha256: digest });
   }
 
   async function uploadChunked(
@@ -175,7 +196,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       const stored = await putChunk(actor, ref, file, index);
       expect(stored.ok, `parça ${index}`).toBe(true);
     }
-    return { started, ref, finalized: await finalizeUploadSession(deps(extra), actor, ref) };
+    return { started, ref, finalized: await finalize(deps(extra), actor, ref) };
   }
 
   const sessionRow = (id: string) =>
@@ -241,7 +262,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
           app.requirementIds[0]!,
           file,
         );
-        expect(started.ok && started.chunkCount).toBe(Math.ceil(size / 4_000_000));
+        expect(started.ok && started.chunkCount).toBe(Math.ceil(size / 3_999_972));
         expect(finalized?.ok).toBe(true);
         if (!finalized?.ok || !started.ok) return;
         expect(puts()).toBe(1);
@@ -250,7 +271,9 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
           [finalized.fileId],
         ))!;
         expect(row).toMatchObject({ size_bytes: size, sha256: sha(file), status: "ACTIVE" });
-        expect(sha(await storedBytes(finalized.fileId))).toBe(sha(file));
+        const stored = await storedBytes(finalized.fileId);
+        expect(sha(stored)).toBe(sha(file));
+        expect(Buffer.from(stored).equals(file)).toBe(true);
         expect(await sessionRow(started.sessionId)).toMatchObject({
           state: "COMPLETED",
           filename: null,
@@ -362,17 +385,26 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       const ref = { requirementId: app.requirementIds[0]!, sessionId: started.sessionId };
       expect(await putChunk(staff(), ref, file, 1)).toMatchObject({ ok: true });
       expect(await putChunk(staff(), ref, file, 1)).toMatchObject({ ok: true, kind: "duplicate" });
-      const tampered = Buffer.from(file.subarray(4_000_000, 8_000_000));
-      tampered[10] = tampered[10]! ^ 0xff;
-      expect(await putChunk(staff(), ref, file, 1, tampered)).toMatchObject({
+      // Aynı parça yeniden şifrelenirse (yeni nonce) gövde farklıdır → çakışma; bayt eklenmez.
+      const reEncrypted = sealChunk(keyOf(ref), file, ref.sessionId, 1);
+      expect(await putChunk(staff(), ref, file, 1, reEncrypted)).toMatchObject({
         ok: false,
         code: "CHUNK_CONFLICT",
       });
-      const bytes = await one<{ n: string; total: string }>(
-        "SELECT count(*)::text AS n, coalesce(sum(octet_length(content)), 0)::text AS total FROM upload_session_chunks WHERE session_id = $1",
+      const bytes = await one<{ n: string; total: string; nonce: string }>(
+        "SELECT count(*)::text AS n, coalesce(sum(octet_length(content)), 0)::text AS total, coalesce(sum(octet_length(nonce)), 0)::text AS nonce FROM upload_session_chunks WHERE session_id = $1",
         [started.sessionId],
       );
-      expect(bytes).toEqual({ n: "1", total: "4000000" });
+      // Düz metin 3 999 972 + 16 etiket; nonce ayrı kolonda (12).
+      expect(bytes).toEqual({ n: "1", total: "3999988", nonce: "12" });
+      // Başka indeksin nonce'u yeniden kullanılırsa (geçerli uzunlukta gövde) reddedilir.
+      const reusedNonce = sealChunk(keyOf(ref), file, ref.sessionId, 0, {
+        nonce: sealedBody(ref, file, 1).subarray(0, 12),
+      });
+      expect(await putChunk(staff(), ref, file, 0, reusedNonce)).toMatchObject({
+        ok: false,
+        code: "CHUNK_CONFLICT",
+      });
       expect(
         await inspectUploadChunk(db, staff(), { ...ref, chunkIndex: 3 }, sha(file)),
       ).toMatchObject({ ok: false, code: "VALIDATION" });
@@ -382,7 +414,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
           db,
           staff(),
           { ...ref, chunkIndex: 2 },
-          { bytes: file.subarray(0, 10), sha256: sha(file.subarray(0, 10)) },
+          { body: file.subarray(0, 10), sha256: sha(file.subarray(0, 10)) },
         ),
       ).toMatchObject({ ok: false, code: "VALIDATION" });
     });
@@ -395,45 +427,46 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       const ref = { requirementId: app.requirementIds[0]!, sessionId: started.sessionId };
       await putChunk(staff(), ref, file, 2);
       await putChunk(staff(), ref, file, 0);
-      expect(await finalizeUploadSession(deps(), staff(), ref)).toMatchObject({
+      expect(await finalize(deps(), staff(), ref)).toMatchObject({
         ok: false,
         code: "INCOMPLETE",
         receivedChunks: [0, 2],
       });
       expect((await sessionRow(started.sessionId))?.state).toBe("OPEN");
       await putChunk(staff(), ref, file, 1);
-      const done = await finalizeUploadSession(deps(), staff(), ref);
+      const done = await finalize(deps(), staff(), ref);
       expect(done.ok).toBe(true);
       if (done.ok) expect(sha(await storedBytes(done.fileId))).toBe(sha(file));
       expect(puts()).toBe(1);
     });
 
-    it("ilk parça PDF değilse oturum hemen başarısız; istemci özeti tutmazsa PUT yapılmaz", async () => {
+    it("PDF olmayan içerik (şifreli staging'de imza tamamlamada görülür) ve tutmayan istemci özeti: PUT yapılmaz", async () => {
       const app = await seed(2);
       const file = validPdfOfSize(5_000_000);
       const fake = Buffer.from(file);
       fake.write("JUNK!", 0, "latin1");
       const bad = await init(staff(), app.requirementIds[0]!, fake);
       if (!bad.ok) throw new Error("başlatılamadı");
-      expect(
-        await putChunk(
-          staff(),
-          { requirementId: app.requirementIds[0]!, sessionId: bad.sessionId },
-          fake,
-          0,
-        ),
-      ).toMatchObject({ ok: false, code: "INVALID_PDF", pdfReason: "NOT_PDF" });
+      const badRef = { requirementId: app.requirementIds[0]!, sessionId: bad.sessionId };
+      expect(await putChunk(staff(), badRef, fake, 0)).toMatchObject({ ok: true });
+      expect(await putChunk(staff(), badRef, fake, 1)).toMatchObject({ ok: true });
+      expect(await finalize(deps(), staff(), badRef)).toMatchObject({
+        ok: false,
+        code: "INVALID_PDF",
+        pdfReason: "NOT_PDF",
+      });
       expect(await sessionRow(bad.sessionId)).toMatchObject({
         state: "FAILED",
         result_code: "INVALID_PDF",
       });
+      expect(await chunkCount(bad.sessionId)).toBe(0);
 
       const lying = await init(staff(), app.requirementIds[1]!, file, { sha256: "0".repeat(64) });
       if (!lying.ok) throw new Error("başlatılamadı");
       const ref = { requirementId: app.requirementIds[1]!, sessionId: lying.sessionId };
       await putChunk(staff(), ref, file, 0);
       await putChunk(staff(), ref, file, 1);
-      expect(await finalizeUploadSession(deps(), staff(), ref)).toMatchObject({
+      expect(await finalize(deps(), staff(), ref)).toMatchObject({
         ok: false,
         code: "TRANSFER_MISMATCH",
       });
@@ -467,8 +500,8 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       try {
         await expect(
           runtime.query(
-            "INSERT INTO upload_session_chunks (session_id, chunk_index, size_bytes, sha256, content) VALUES ($1, 1, 10, repeat('a', 64), $2)",
-            [started.sessionId, Buffer.alloc(10)],
+            "INSERT INTO upload_session_chunks (session_id, chunk_index, size_bytes, sha256, nonce, content) VALUES ($1, 1, 10, repeat('a', 64), $2, $3)",
+            [started.sessionId, Buffer.alloc(12), Buffer.alloc(26)],
           ),
         ).rejects.toMatchObject({ code: "55000" });
         await putChunk(
@@ -486,8 +519,8 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
         });
         await expect(
           runtime.query(
-            "INSERT INTO upload_session_chunks (session_id, chunk_index, size_bytes, sha256, content) VALUES ($1, 1, 1000000, repeat('a', 64), $2)",
-            [started.sessionId, Buffer.alloc(1_000_000)],
+            "INSERT INTO upload_session_chunks (session_id, chunk_index, size_bytes, sha256, nonce, content) VALUES ($1, 1, 1000028, repeat('a', 64), $2, $3)",
+            [started.sessionId, Buffer.alloc(12), Buffer.alloc(1_000_044)],
           ),
         ).rejects.toMatchObject({ code: "55000" });
         await expect(
@@ -515,7 +548,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       const intruders: FileActor[] = [staff(employee), other.customer, app.customer];
       for (const actor of intruders) {
         expect(await putChunk(actor, ref, file, 0)).toMatchObject({ ok: false, code: "NOT_FOUND" });
-        expect(await finalizeUploadSession(deps(), actor, ref)).toMatchObject({
+        expect(await finalize(deps(), actor, ref)).toMatchObject({
           ok: false,
           code: "NOT_FOUND",
         });
@@ -556,7 +589,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
         ok: false,
         code: "ACCESS_ENDED",
       });
-      expect(await finalizeUploadSession(deps(), app.customer, ref)).toMatchObject({
+      expect(await finalize(deps(), app.customer, ref)).toMatchObject({
         ok: false,
         code: "ACCESS_ENDED",
       });
@@ -600,8 +633,8 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       const ref = { requirementId: app.requirementIds[0]!, sessionId: started.sessionId };
       for (let index = 0; index < 3; index += 1) await putChunk(app.customer, ref, file, index);
       const results = await Promise.all([
-        finalizeUploadSession(deps(), app.customer, ref),
-        finalizeUploadSession(deps(), app.customer, ref),
+        finalize(deps(), app.customer, ref),
+        finalize(deps(), app.customer, ref),
       ]);
       const oks = results.filter((result) => result.ok);
       expect(oks.length).toBeGreaterThanOrEqual(1);
@@ -624,7 +657,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       if (!finalized?.ok || !ref) throw new Error("tamamlanamadı");
       const status = await uploadSessionStatus(db, app.customer, ref);
       expect(status).toMatchObject({ ok: true, state: "COMPLETED", fileId: finalized.fileId });
-      const again = await finalizeUploadSession(deps(), app.customer, ref);
+      const again = await finalize(deps(), app.customer, ref);
       expect(again).toMatchObject({ ok: true, fileId: finalized.fileId, versionNumber: 1 });
       expect(puts()).toBe(1);
       expect(await uploadAudits(app.applicationId)).toBe(1);
@@ -646,7 +679,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       });
       expect(replaced.ok).toBe(true);
       metered.reset();
-      expect(await finalizeUploadSession(deps(), staff(), ref)).toMatchObject({
+      expect(await finalize(deps(), staff(), ref)).toMatchObject({
         ok: false,
         code: "CONFLICT",
       });
@@ -701,7 +734,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       await putChunk(staff(), ref, file, 0);
       await putChunk(staff(), ref, file, 1);
       const pause = gate();
-      const pending = finalizeUploadSession(
+      const pending = finalize(
         deps({
           validatePdf: async (bytes) => {
             await pause.wait();
@@ -740,7 +773,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       await putChunk(staff(), ref, file, 0);
       await putChunk(staff(), ref, file, 1);
       const pause = gate();
-      const pending = finalizeUploadSession(
+      const pending = finalize(
         deps({
           validatePdf: async (bytes) => {
             await pause.wait();
@@ -764,15 +797,29 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
   // ------------------------------------------------------------------ F. Temizlik, kota, silme
 
   describe("F — temizlik, bütçe, kota ve silme", () => {
-    it("global 32 MiB staging bütçesi: 8 × 4 MiB sığar, 9. oturum CAPACITY; iptal sonrası açılır", async () => {
+    it("global 32 MiB staging bütçesi şifreleme ek yükünü (parça başına 28 bayt) sayar; dolunca CAPACITY, iptal sonrası açılır", async () => {
       const file = validPdfOfSize(4 * 1024 * 1024);
       const apps = [];
       for (let index = 0; index < 9; index += 1) apps.push(await seed(1));
       const results = [];
-      for (const app of apps.slice(0, 8)) {
+      for (const app of apps.slice(0, 7)) {
         results.push(await init(staff(), app.requirementIds[0]!, file));
       }
       expect(results.every((result) => result.ok)).toBe(true);
+      // 7 × (4 194 304 + 2 × 28) = 29 360 520; kalan 4 193 912 = 4 193 856 bayt + 2 parçanın 56 baytı.
+      // Ek yük sayılmasaydı 4 193 857 de sığardı.
+      expect(
+        await init(staff(), apps[7]!.requirementIds[0]!, file, { sizeBytes: 4_193_857 }),
+      ).toMatchObject({ ok: false, code: "CAPACITY" });
+      const exact = await init(staff(), apps[7]!.requirementIds[0]!, file, {
+        sizeBytes: 4_193_856,
+      });
+      expect(exact.ok).toBe(true);
+      expect(
+        (await one<{ total: string }>(
+          "SELECT sum(declared_size_bytes + chunk_count * 28)::text AS total FROM upload_sessions WHERE state = 'OPEN'",
+        ))!.total,
+      ).toBe(String(32 * 1024 * 1024));
       expect(await init(staff(), apps[8]!.requirementIds[0]!, file)).toMatchObject({
         ok: false,
         code: "CAPACITY",
@@ -784,6 +831,74 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
         sessionId: first.sessionId,
       });
       expect((await init(staff(), apps[8]!.requirementIds[0]!, file)).ok).toBe(true);
+    });
+
+    it("süresi dolmuş oturumlar kapasiteyi doldurmuşsa yeni başlatma engellenmez: dolmuşlar sonlanır, parçaları silinir", async () => {
+      const file = validPdfOfSize(10_485_760);
+      const apps = [];
+      for (let index = 0; index < 4; index += 1) apps.push(await seed(1));
+      const opened = [];
+      for (const app of apps.slice(0, 3)) {
+        const started = await init(staff(), app.requirementIds[0]!, file);
+        if (!started.ok) throw new Error(started.code);
+        const ref = { requirementId: app.requirementIds[0]!, sessionId: started.sessionId };
+        expect(await putChunk(staff(), ref, file, 0)).toMatchObject({ ok: true });
+        opened.push(started.sessionId);
+      }
+      expect(await init(staff(), apps[3]!.requirementIds[0]!, file)).toMatchObject({
+        ok: false,
+        code: "CAPACITY",
+      });
+      // Üç oturumun süresi dolmuş gibi (durum makinesi trigger'ı bu tek test güncellemesi için kapalı).
+      await owner.query("BEGIN");
+      await owner.query("ALTER TABLE upload_sessions DISABLE TRIGGER upload_sessions_guard_update");
+      await owner.query(
+        "UPDATE upload_sessions SET created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' WHERE id = ANY($1::uuid[])",
+        [opened],
+      );
+      await owner.query("ALTER TABLE upload_sessions ENABLE TRIGGER upload_sessions_guard_update");
+      await owner.query("COMMIT");
+      const fresh = await init(staff(), apps[3]!.requirementIds[0]!, file);
+      expect(fresh.ok).toBe(true);
+      for (const id of opened) {
+        expect(await sessionRow(id)).toMatchObject({ state: "EXPIRED", result_code: "EXPIRED" });
+        expect(await chunkCount(id)).toBe(0);
+      }
+      expect(puts()).toBe(0);
+    });
+
+    it("kirası geçmiş FINALIZING (dosya kaydı yok) aynı aktörün yeni yüklemesini kalıcı olarak engellemez", async () => {
+      const app = await seed(2);
+      const file = validPdfOfSize(5_000_000);
+      const started = await init(staff(), app.requirementIds[0]!, file);
+      if (!started.ok) throw new Error(started.code);
+      const ref = { requirementId: app.requirementIds[0]!, sessionId: started.sessionId };
+      await putChunk(staff(), ref, file, 0);
+      await putChunk(staff(), ref, file, 1);
+      // Süreç talepten sonra, rezervasyondan önce durdu (doğrulayıcı çöktü) → FINALIZING, dosya kaydı yok.
+      await expect(
+        finalize(
+          deps({
+            validatePdf: () => Promise.reject(new Error("süreç durdu")),
+          }),
+          staff(),
+          ref,
+        ),
+      ).rejects.toThrow();
+      expect((await sessionRow(started.sessionId))?.state).toBe("FINALIZING");
+      // Kira dolmadan: aynı aktör yeni oturum açamaz (tamamlanmakta olan korunur).
+      expect(await init(staff(), app.requirementIds[1]!, file)).toMatchObject({
+        ok: false,
+        code: "UPLOAD_IN_PROGRESS",
+      });
+      await backdateClaim(started.sessionId);
+      const next = await init(staff(), app.requirementIds[1]!, file);
+      expect(next.ok).toBe(true);
+      expect(await sessionRow(started.sessionId)).toMatchObject({
+        state: "FAILED",
+        result_code: "FINALIZE_ABANDONED",
+      });
+      expect(puts()).toBe(0);
     });
 
     it("süresi dolan oturum: parça/tamamlama EXPIRED, parçalar silinir; staging B2 kotasına sayılmaz", async () => {
@@ -812,7 +927,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       expect(await putChunk(staff(), ref, file, 1)).toMatchObject({ ok: false, code: "EXPIRED" });
       expect(await sessionRow(sessionId)).toMatchObject({ state: "EXPIRED", filename: null });
       expect(await chunkCount(sessionId)).toBe(0);
-      expect(await finalizeUploadSession(deps(), staff(), ref)).toMatchObject({
+      expect(await finalize(deps(), staff(), ref)).toMatchObject({
         ok: false,
         code: "EXPIRED",
       });
@@ -910,11 +1025,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       await putChunk(staff(), ref, file, 0);
       await putChunk(staff(), ref, file, 1);
       const pause = gate();
-      const pending = finalizeUploadSession(
-        deps({ beforeStorageWrite: () => pause.wait() }),
-        staff(),
-        ref,
-      );
+      const pending = finalize(deps({ beforeStorageWrite: () => pause.wait() }), staff(), ref);
       await pause.arrived;
       await owner.query(
         "UPDATE application_document_files SET upload_expires_at = now() - interval '1 minute' WHERE application_id = $1",
@@ -990,7 +1101,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
         ok: false,
         code: "NOT_FOUND",
       });
-      expect(await finalizeUploadSession(deps(), app.customer, ref)).toMatchObject({ ok: false });
+      expect(await finalize(deps(), app.customer, ref)).toMatchObject({ ok: false });
       expect(puts()).toBe(0);
     });
 
@@ -1003,7 +1114,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       await putChunk(staff(), ref, file, 0);
       await putChunk(staff(), ref, file, 1);
       const pause = gate();
-      const pending = finalizeUploadSession(
+      const pending = finalize(
         deps({
           validatePdf: async (bytes) => {
             await pause.wait();
@@ -1065,6 +1176,282 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
     });
   });
 
+  // ------------------------------------------------------------------ S. Şifreli staging (D-153)
+
+  describe("S — şifreli staging (D-153)", () => {
+    /** Dolgu akışı rastgele baytlarla doldurulmuş geçerli PDF (düz metin örnekleri tesadüfen eşleşmez). */
+    function randomContentPdf(size: number) {
+      const pdf = validPdfOfSize(size);
+      const text = pdf.toString("latin1");
+      const matches = [...text.matchAll(/<< \/Length (\d+) >>\nstream\n/g)];
+      const last = matches.at(-1)!;
+      const start = last.index + last[0].length;
+      randomFillSync(pdf.subarray(start, start + Number(last[1])));
+      return pdf;
+    }
+    const samples = (bytes: Uint8Array, count: number, width = 48) =>
+      Array.from({ length: count }, (_, i) => {
+        const offset = Math.floor(((i + 0.5) * (bytes.byteLength - width)) / count);
+        return Buffer.from(bytes.subarray(offset, offset + width));
+      });
+    const found = (haystack: Buffer, needles: readonly Buffer[]) =>
+      needles.filter((needle) => haystack.indexOf(needle) !== -1).length;
+
+    /** İzole PG'de (sahip = süper kullanıcı) iki LSN arasındaki WAL segmentlerinin ham baytları. */
+    async function walBetween(from: string, to: string): Promise<Buffer> {
+      const names = await owner.query<{ a: string; b: string }>(
+        "SELECT pg_walfile_name($1::pg_lsn) AS a, pg_walfile_name($2::pg_lsn) AS b",
+        [from, to],
+      );
+      const { a, b } = names.rows[0]!;
+      const timeline = a.slice(0, 8);
+      const segment = (name: string) =>
+        BigInt(`0x${name.slice(8, 16)}`) * 256n + BigInt(`0x${name.slice(16)}`);
+      const parts: Buffer[] = [];
+      for (let n = segment(a); n <= segment(b); n += 1n) {
+        const name = `${timeline}${(n / 256n).toString(16).toUpperCase().padStart(8, "0")}${(n % 256n).toString(16).toUpperCase().padStart(8, "0")}`;
+        const file = await owner.query<{ data: Buffer }>(
+          "SELECT pg_read_binary_file('pg_wal/' || $1) AS data",
+          [name],
+        );
+        parts.push(file.rows[0]!.data);
+      }
+      return Buffer.concat(parts);
+    }
+
+    it("DB ve WAL'da düz metin PDF yok, yalnızca şifreli metin; anahtar DB/WAL/log'a yazılmaz; 10 MiB birebir", async () => {
+      const app = await seed(1);
+      const file = randomContentPdf(10_485_760);
+      const logged: string[] = [];
+      const spies = (["log", "info", "warn", "error", "debug"] as const).map((method) =>
+        vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+          logged.push(
+            args.map((arg) => (typeof arg === "string" ? arg : JSON.stringify(arg))).join(" "),
+          );
+        }),
+      );
+      try {
+        const lsnBefore = (await one<{ lsn: string }>("SELECT pg_current_wal_lsn()::text AS lsn"))!
+          .lsn;
+        const started = await init(app.customer, app.requirementIds[0]!, file);
+        if (!started.ok) throw new Error(started.code);
+        const ref = { requirementId: app.requirementIds[0]!, sessionId: started.sessionId };
+        for (let index = 0; index < started.chunkCount; index += 1) {
+          expect(await putChunk(app.customer, ref, file, index)).toMatchObject({ ok: true });
+        }
+        const key = keyOf(ref);
+        const stored = await owner.query<{ nonce: Buffer; content: Buffer }>(
+          "SELECT nonce, content FROM upload_session_chunks WHERE session_id = $1 ORDER BY chunk_index",
+          [started.sessionId],
+        );
+        expect(stored.rows).toHaveLength(3);
+        const staged = Buffer.concat(stored.rows.map((row) => row.content));
+        const plainSamples = samples(file, 64);
+        expect(found(staged, plainSamples)).toBe(0);
+        expect(staged.indexOf(Buffer.from("%PDF-"))).toBe(-1);
+        expect(new Set(stored.rows.map((row) => row.nonce.toString("hex"))).size).toBe(3);
+        // Anahtar hiçbir biçimde staging tablolarında yok.
+        const keyForms = [key.toString("hex"), encodeChunkKey(key), key.toString("base64")];
+        const rowsText = JSON.stringify(
+          (
+            await owner.query(
+              "SELECT to_jsonb(s) AS s, (SELECT jsonb_agg(jsonb_build_object('sha256', c.sha256, 'size', c.size_bytes)) FROM upload_session_chunks c WHERE c.session_id = s.id) AS c FROM upload_sessions s WHERE s.id = $1",
+              [started.sessionId],
+            )
+          ).rows,
+        );
+        for (const form of keyForms) expect(rowsText).not.toContain(form);
+        expect(staged.indexOf(key)).toBe(-1);
+
+        const finalized = await finalize(deps(), app.customer, ref);
+        expect(finalized.ok).toBe(true);
+        if (!finalized.ok) return;
+        const lsnAfter = (await one<{ lsn: string }>("SELECT pg_current_wal_lsn()::text AS lsn"))!
+          .lsn;
+        const wal = await walBetween(lsnBefore, lsnAfter);
+        // Pozitif kontrol: yöntem şifreli metni WAL'da bulur (sayfa sınırına denk gelen örnek olabilir).
+        expect(found(wal, samples(staged, 16))).toBeGreaterThanOrEqual(12);
+        expect(found(wal, plainSamples)).toBe(0);
+        expect(wal.indexOf(key)).toBe(-1);
+        for (const form of keyForms) expect(wal.indexOf(Buffer.from(form))).toBe(-1);
+
+        const bytes = await storedBytes(finalized.fileId);
+        expect(Buffer.from(bytes).equals(file)).toBe(true);
+        expect(sha(bytes)).toBe(sha(file));
+        expect(await chunkCount(started.sessionId)).toBe(0);
+        expect(puts()).toBe(1);
+        // Başarısız tamamlama yolu da anahtarı loglamaz.
+        const other = await seed(1);
+        const failedStart = await init(staff(), other.requirementIds[0]!, file);
+        if (!failedStart.ok) throw new Error(failedStart.code);
+        const failedRef = {
+          requirementId: other.requirementIds[0]!,
+          sessionId: failedStart.sessionId,
+        };
+        for (let index = 0; index < 3; index += 1) await putChunk(staff(), failedRef, file, index);
+        await finalize(deps(), staff(), failedRef, newChunkKey());
+        const allLogs = logged.join("\n");
+        for (const candidate of [key, keyOf(failedRef)]) {
+          for (const form of [
+            candidate.toString("hex"),
+            encodeChunkKey(candidate),
+            candidate.toString("base64"),
+          ]) {
+            expect(allLogs).not.toContain(form);
+          }
+        }
+      } finally {
+        for (const spy of spies) spy.mockRestore();
+      }
+    });
+
+    it("yanlış anahtar: TRANSFER_MISMATCH, oturum FAILED, parçalar silinir; dosya kaydı/PUT/audit yok; tekrar denenemez", async () => {
+      const app = await seed(1);
+      const file = validPdfOfSize(10_485_760);
+      const started = await init(app.customer, app.requirementIds[0]!, file);
+      if (!started.ok) throw new Error(started.code);
+      const ref = { requirementId: app.requirementIds[0]!, sessionId: started.sessionId };
+      for (let index = 0; index < 3; index += 1) await putChunk(app.customer, ref, file, index);
+      expect(await finalize(deps(), app.customer, ref, newChunkKey())).toMatchObject({
+        ok: false,
+        code: "TRANSFER_MISMATCH",
+      });
+      expect(await sessionRow(started.sessionId)).toMatchObject({
+        state: "FAILED",
+        result_code: "TRANSFER_MISMATCH",
+        filename: null,
+        file_id: null,
+      });
+      expect(await chunkCount(started.sessionId)).toBe(0);
+      // Doğru anahtarla sonradan deneme de sonuç vermez (staging silindi).
+      expect(await finalize(deps(), app.customer, ref)).toMatchObject({
+        ok: false,
+        code: "TRANSFER_MISMATCH",
+      });
+      expect(puts()).toBe(0);
+      expect(await uploadAudits(app.applicationId)).toBe(0);
+      const rows = await owner.query(
+        "SELECT 1 FROM application_document_files WHERE application_id = $1",
+        [app.applicationId],
+      );
+      expect(rows.rowCount).toBe(0);
+    });
+
+    it.each([
+      ["nonce", () => 0],
+      ["şifreli metin", (body: Buffer) => 12 + Math.floor(body.length / 2)],
+      ["etiket", (body: Buffer) => body.length - 1],
+    ])(
+      "değiştirilmiş %s: kayıt kabul edilir (sunucu anahtarı bilmez) ama tamamlama doğrulanmış şifre çözmede düşer",
+      async (_label, offsetOf) => {
+        const app = await seed(1);
+        const file = validPdfOfSize(5_000_000);
+        const started = await init(staff(), app.requirementIds[0]!, file);
+        if (!started.ok) throw new Error(started.code);
+        const ref = { requirementId: app.requirementIds[0]!, sessionId: started.sessionId };
+        const tampered = Buffer.from(sealedBody(ref, file, 1));
+        const offset = offsetOf(tampered);
+        tampered[offset] = tampered[offset]! ^ 0x01;
+        expect(await putChunk(staff(), ref, file, 0)).toMatchObject({ ok: true });
+        expect(await putChunk(staff(), ref, file, 1, tampered)).toMatchObject({ ok: true });
+        expect(await finalize(deps(), staff(), ref)).toMatchObject({
+          ok: false,
+          code: "TRANSFER_MISMATCH",
+        });
+        expect(await chunkCount(started.sessionId)).toBe(0);
+        expect(puts()).toBe(0);
+      },
+    );
+
+    it("yanlış bağlam (AAD): yer değiştirilmiş parça sırası, başka oturumun parçası, başka boyutla şifrelenmiş parça", async () => {
+      const app = await seed(3);
+      const file = validPdfOfSize(10_485_760);
+      // 1) Sıra değişimi: 0 ve 1 aynı uzunlukta → yalnızca AAD (indeks) yakalar.
+      const swapped = await init(staff(), app.requirementIds[0]!, file);
+      if (!swapped.ok) throw new Error(swapped.code);
+      const swapRef = { requirementId: app.requirementIds[0]!, sessionId: swapped.sessionId };
+      expect(await putChunk(staff(), swapRef, file, 0, sealedBody(swapRef, file, 1))).toMatchObject(
+        { ok: true },
+      );
+      expect(await putChunk(staff(), swapRef, file, 1, sealedBody(swapRef, file, 0))).toMatchObject(
+        { ok: true },
+      );
+      await putChunk(staff(), swapRef, file, 2);
+      expect(await finalize(deps(), staff(), swapRef)).toMatchObject({ code: "TRANSFER_MISMATCH" });
+
+      // 2) Aynı anahtarla bile başka oturumun parçası (AAD oturum kimliği) çözülemez.
+      const source = await init(app.customer, app.requirementIds[1]!, file);
+      const target = await init(staff(), app.requirementIds[2]!, file);
+      if (!source.ok || !target.ok) throw new Error("başlatılamadı");
+      const sourceRef = { requirementId: app.requirementIds[1]!, sessionId: source.sessionId };
+      const targetRef = { requirementId: app.requirementIds[2]!, sessionId: target.sessionId };
+      keys.set(target.sessionId, keyOf(sourceRef));
+      await putChunk(staff(), targetRef, file, 0, sealedBody(sourceRef, file, 0));
+      await putChunk(staff(), targetRef, file, 1);
+      await putChunk(staff(), targetRef, file, 2);
+      expect(await finalize(deps(), staff(), targetRef)).toMatchObject({
+        code: "TRANSFER_MISMATCH",
+      });
+
+      // 3) Başka beyan edilen boyutla şifrelenmiş (aynı uzunlukta) parça.
+      const sized = await init(app.customer, app.requirementIds[1]!, file);
+      if (!sized.ok) throw new Error(sized.code);
+      const sizedRef = { requirementId: app.requirementIds[1]!, sessionId: sized.sessionId };
+      const wrongContext = sealChunk(
+        keyOf(sizedRef),
+        validPdfOfSize(10_485_000),
+        sized.sessionId,
+        0,
+        {
+          plain: file.subarray(0, 3_999_972),
+        },
+      );
+      await putChunk(app.customer, sizedRef, file, 0, wrongContext);
+      await putChunk(app.customer, sizedRef, file, 1);
+      await putChunk(app.customer, sizedRef, file, 2);
+      expect(await finalize(deps(), app.customer, sizedRef)).toMatchObject({
+        code: "TRANSFER_MISMATCH",
+      });
+      expect(puts()).toBe(0);
+    });
+
+    it("anahtar kaybı (sekme kapandı): oturum tamamlanamaz; iptal veya yeni yükleme staging'i siler; aynı dosya yeni anahtarla yüklenir", async () => {
+      const app = await seed(1);
+      const file = validPdfOfSize(8_500_000);
+      const lost = await init(app.customer, app.requirementIds[0]!, file);
+      if (!lost.ok) throw new Error(lost.code);
+      const lostRef = { requirementId: app.requirementIds[0]!, sessionId: lost.sessionId };
+      for (let index = 0; index < 3; index += 1) await putChunk(app.customer, lostRef, file, index);
+      keys.delete(lost.sessionId);
+      // Yeni seçim: aynı aktör + başvuru → eski açık oturum SUPERSEDED, parçaları silinir.
+      const again = await uploadChunked(app.customer, app.requirementIds[0]!, file);
+      expect(again.finalized?.ok).toBe(true);
+      expect(await sessionRow(lost.sessionId)).toMatchObject({
+        state: "CANCELLED",
+        result_code: "SUPERSEDED",
+      });
+      expect(await chunkCount(lost.sessionId)).toBe(0);
+      if (again.finalized?.ok) {
+        expect(Buffer.from(await storedBytes(again.finalized.fileId)).equals(file)).toBe(true);
+      }
+      // Açık iptal de staging'i siler.
+      const other = await seed(1);
+      const staffSession = await init(staff(), other.requirementIds[0]!, file);
+      if (!staffSession.ok) throw new Error(staffSession.code);
+      const staffRef = {
+        requirementId: other.requirementIds[0]!,
+        sessionId: staffSession.sessionId,
+      };
+      await putChunk(staff(), staffRef, file, 0);
+      expect(await cancelUploadSession(db, staff(), staffRef)).toMatchObject({
+        ok: true,
+        state: "CANCELLED",
+      });
+      expect(await chunkCount(staffSession.sessionId)).toBe(0);
+      expect(puts()).toBe(1);
+    });
+  });
+
   // ------------------------------------------------------------------ M. Ölçümler
 
   describe("M — ölçüm (yerel, izole; Vercel ölçümü DEĞİLDİR)", () => {
@@ -1108,14 +1495,14 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
         for (const slice of chunkLayout(size)!) {
           await putChunk(app.customer, ref, file, slice.index);
           requests += 1;
-          maxBody = Math.max(maxBody, slice.size);
+          maxBody = Math.max(maxBody, sealedChunkSize(slice.size));
         }
         stagingPeak = Number(
           (await one<{ total: string }>(
-            "SELECT coalesce(sum(octet_length(content)), 0)::text AS total FROM upload_session_chunks",
+            "SELECT coalesce(sum(octet_length(content) + octet_length(nonce)), 0)::text AS total FROM upload_session_chunks",
           ))!.total,
         );
-        const result = await finalizeUploadSession(deps(), app.customer, ref);
+        const result = await finalize(deps(), app.customer, ref);
         requests += 1;
         if (!result.ok) throw new Error(result.code);
         fileId = result.fileId;

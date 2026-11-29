@@ -92,17 +92,28 @@ export const MAX_FILENAME_LENGTH = 200;
  * `MAX_PDF_SIZE_BYTES` (10 485 760) DEĞİŞMEZ; hiçbir HTTP isteği 4 000 000 bayttan uzun gövde taşımaz.
  * - ≤ `MAX_SINGLE_UPLOAD_BYTES`: mevcut tek istekli yükleme (ek staging/B2 çağrısı yok).
  * - > `MAX_SINGLE_UPLOAD_BYTES`: ayrı HTTP istekleriyle sıralı parçalar (ham ikili gövde; base64 yok),
- *   geçici Neon staging (bytea) → tamamlamada birleştirme + tam doğrulama + TEK B2 PUT.
- * Parça sayısı sunucuda hesaplanır: ⌈boyut / UPLOAD_CHUNK_BYTES⌉ ≤ `MAX_UPLOAD_CHUNKS` (10 MiB → 3).
+ *   geçici Neon staging (bytea, ŞİFRELİ — D-153) → tamamlamada şifre çözme + birleştirme + tam doğrulama +
+ *   TEK B2 PUT.
+ * Parça gövdesi (`UPLOAD_CHUNK_BYTES` üst sınırı) = nonce (12) ‖ AES-256-GCM şifreli metin ‖ etiket (16);
+ * bu 28 baytlık ek yük nedeniyle düz metin parça boyutu `UPLOAD_CHUNK_PLAINTEXT_BYTES` = 3 999 972.
+ * Parça sayısı sunucuda hesaplanır: ⌈boyut / UPLOAD_CHUNK_PLAINTEXT_BYTES⌉ ≤ `MAX_UPLOAD_CHUNKS` (10 MiB → 3).
  */
 export const MAX_SINGLE_UPLOAD_BYTES = 4_000_000;
+/** Bir parça isteğinin gövde üst sınırı (şifreleme ek yükü DAHİL). */
 export const UPLOAD_CHUNK_BYTES = 4_000_000;
 export const MAX_UPLOAD_CHUNKS = 3;
+/** AES-256-GCM (D-153): oturum başına 256 bit geçici anahtar, parça başına 96 bit rastgele nonce, 128 bit etiket. */
+export const UPLOAD_CHUNK_KEY_BYTES = 32;
+export const UPLOAD_CHUNK_NONCE_BYTES = 12;
+export const UPLOAD_CHUNK_TAG_BYTES = 16;
+export const UPLOAD_CHUNK_OVERHEAD_BYTES = UPLOAD_CHUNK_NONCE_BYTES + UPLOAD_CHUNK_TAG_BYTES;
+export const UPLOAD_CHUNK_PLAINTEXT_BYTES = UPLOAD_CHUNK_BYTES - UPLOAD_CHUNK_OVERHEAD_BYTES;
 /** Parçalı yükleme oturumunun sabit ömrü (oluşturmadan itibaren; uzatılmaz). */
 export const UPLOAD_STAGING_TTL_SECONDS = 30 * 60;
 /**
- * Tüm açık parçalı oturumların beyan edilen toplam boyutu (global staging bütçesi, 32 MiB). Her oturum
- * > 4 000 000 bayt olduğundan aynı anda en fazla 8 açık oturum olabilir → temizlik doğal olarak sınırlı.
+ * Global staging bütçesi (32 MiB): tüm açık parçalı oturumların SAKLANACAK şifreli bayt toplamı (beyan edilen
+ * boyut + parça başına nonce/etiket ek yükü). Her oturum > 4 000 000 bayt olduğundan aynı anda en fazla 8 açık
+ * oturum olabilir → temizlik doğal olarak sınırlı.
  */
 export const UPLOAD_STAGING_GLOBAL_MAX_BYTES = 32 * 1024 * 1024;
 /**

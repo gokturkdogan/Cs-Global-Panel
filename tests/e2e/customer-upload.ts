@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type { APIRequestContext, Browser } from "@playwright/test";
 import type pg from "pg";
 
+import { encodeChunkKey, newChunkKey, sealChunk } from "../support/chunk-cipher";
 import { acquireStagingSlot } from "../support/staging-slots";
 import { openCustomerLink } from "./customer-link";
 import { expect } from "./fixtures";
@@ -48,8 +49,8 @@ export async function uploadAsCustomer(
 
 /**
  * PHASE 12.2: uygulamanın istemcisiyle aynı protokol — ≤ 4 000 000 bayt tek istek (`/file`), daha büyük
- * dosya parçalı (`/uploads` → sıralı ham parçalar → tamamlama). Hiçbir istek 4 000 000 bayttan uzun
- * gövde taşımaz (sunucu da reddeder).
+ * dosya parçalı (`/uploads` → sıralı şifreli parçalar → `{ key }` ile tamamlama; D-153). Hiçbir istek
+ * 4 000 000 bayttan uzun gövde taşımaz (sunucu da reddeder).
  */
 export async function uploadBytes(
   db: pg.ClientBase,
@@ -98,16 +99,13 @@ async function uploadChunked(
     headers: { origin },
   });
   expect(init.status(), await init.text()).toBe(201);
-  const { sessionId, chunkSize, chunkCount } = (await init.json()) as {
+  const { sessionId, chunkCount } = (await init.json()) as {
     sessionId: string;
-    chunkSize: number;
     chunkCount: number;
   };
+  const key = newChunkKey();
   for (let index = 0; index < chunkCount; index += 1) {
-    const chunk = bytes.subarray(
-      index * chunkSize,
-      Math.min(bytes.length, (index + 1) * chunkSize),
-    );
+    const chunk = sealChunk(key, bytes, sessionId, index);
     const response = await request.put(`${documentEndpoint}/uploads/${sessionId}/chunks/${index}`, {
       data: chunk,
       headers: {
@@ -120,6 +118,7 @@ async function uploadChunked(
     expect(response.status(), await response.text()).toBe(200);
   }
   const finalized = await request.post(`${documentEndpoint}/uploads/${sessionId}/finalize`, {
+    data: { key: encodeChunkKey(key) },
     headers: { origin },
     timeout: 120_000,
   });

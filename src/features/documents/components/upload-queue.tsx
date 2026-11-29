@@ -13,12 +13,18 @@ import {
 import { ALLOWED_FILE_EXTENSION, MAX_PDF_SIZE_BYTES } from "@/config/constants";
 import { messages } from "@/lib/messages";
 
-import { uploadRouteFor } from "../domain/chunk-layout";
+import { chunkAssociatedData, uploadRouteFor } from "../domain/chunk-layout";
+import { finalizeBody, newChunkKey, sealChunk } from "./chunk-encryption";
 
 /**
  * Sayfa düzeyinde sıralı yükleme kuyruğu (PHASE 12.2, D-152). Aynı anda yalnızca BİR dosya yüklenir; her
  * dosya kendi isteğiyle (tek istekte hiçbir zaman birden fazla PDF yok). ≤ 4 000 000 bayt → mevcut tek
  * istekli yol; daha büyük → ham bayt dilimleri ayrı HTTP istekleriyle (en fazla 3), ardından tamamlama.
+ * Parçalar tarayıcıda şifrelenir (D-153): dosya başına Web Crypto ile üretilen geçici AES-256-GCM anahtarı
+ * (yalnızca bellekte; localStorage/sessionStorage/cookie/URL'ye yazılmaz), parça başına rastgele 96 bit nonce,
+ * AAD = oturum/indeks/boyut. Anahtar sunucuya YALNIZCA tamamlama isteğinin gövdesinde gider ve oturum
+ * sonlanınca referansı bırakılır (JS'de fiziksel bellek temizliği garanti edilmez). Sayfa kapanırsa anahtar
+ * kaybolur: oturum tamamlanamaz, süre dolunca veya aynı evraka yeni yüklemede sunucuda iptal edilir.
  * Müşteri parçaları yönetmez. "Yükleme tamamlandı" yalnızca sunucu onayından sonra gösterilir; tamamlama
  * yanıtı kaybolursa aynı dosya yeniden YÜKLENMEZ — oturum durumu sorgulanır. İlerleme gerçek aktarım
  * olaylarıdır (sahte yüzde yok). İstemci kontrolleri yalnızca kullanıcı deneyimidir; sınır sunucudadır.
@@ -128,7 +134,7 @@ function send(options: SendOptions): Promise<Outcome> {
   });
 }
 
-async function sha256Hex(data: ArrayBuffer): Promise<string> {
+async function sha256Hex(data: BufferSource): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -163,6 +169,8 @@ class UploadQueue {
   private batch = 0;
   private running = false;
   private active: { readonly key: string; readonly controller: AbortController } | null = null;
+  /** Belirsiz sonuçta yeniden tamamlama için anahtar (yalnızca bellek; oturum sonlanınca silinir). */
+  private readonly chunkKeys = new Map<string, CryptoKey>();
   private onSuccess: () => void = () => undefined;
 
   /** Başarı bildirimi (sayfa yenileme) — sağlayıcı bağlar ve ayrılırken kaldırır. */
@@ -259,6 +267,7 @@ class UploadQueue {
   }
 
   private finish(key: string, phase: UploadPhase) {
+    this.chunkKeys.delete(key);
     this.update(key, { phase });
     if (phase.kind === "done") this.onSuccess();
   }
@@ -296,6 +305,7 @@ class UploadQueue {
   private async runChunked(item: UploadItem, signal: AbortSignal): Promise<UploadPhase | null> {
     const { file, key } = item;
     const digest = await sha256Hex(await file.arrayBuffer());
+    const chunkKey = await newChunkKey();
     if (signal.aborted) return { kind: "cancelled" };
     const init = await send({
       method: "POST",
@@ -317,12 +327,25 @@ class UploadQueue {
     const chunkCount = init.body?.chunkCount;
     if (!isOk(init) || !sessionId || !chunkSize || !chunkCount) return phaseFromFailure(init.body);
     this.update(key, { sessionId, phase: { kind: "uploading", percent: 0 } });
+    this.chunkKeys.set(key, chunkKey);
 
     let sent = 0;
     for (let index = 0; index < chunkCount; index += 1) {
       const start = index * chunkSize;
-      const blob = file.slice(start, Math.min(file.size, start + chunkSize));
-      const chunkHash = await sha256Hex(await blob.arrayBuffer());
+      const plain = await file.slice(start, Math.min(file.size, start + chunkSize)).arrayBuffer();
+      const body = await sealChunk(
+        chunkKey,
+        plain,
+        chunkAssociatedData({
+          sessionId,
+          chunkIndex: index,
+          chunkCount,
+          chunkSize: plain.byteLength,
+          declaredSizeBytes: file.size,
+        }),
+      );
+      const blob = new Blob([body], { type: "application/octet-stream" });
+      const chunkHash = await sha256Hex(body);
       let outcome: Outcome = { kind: "network" };
       // Ağ hatası/zaman aşımı/aktarım bozulmasında aynı parça bir kez daha gönderilir (sunucu idempotent:
       // aynı içerik tekrar bayt eklemez, farklı içerik reddedilir).
@@ -338,7 +361,10 @@ class UploadQueue {
             this.update(key, {
               phase: {
                 kind: "uploading",
-                percent: Math.min(99, Math.floor(((sent + loaded) * 100) / file.size)),
+                percent: Math.min(
+                  99,
+                  Math.floor(((sent + Math.min(loaded, plain.byteLength)) * 100) / file.size),
+                ),
               },
             }),
         });
@@ -354,7 +380,7 @@ class UploadQueue {
       }
       if (outcome.kind !== "response") return failed(messages.files.network);
       if (!isOk(outcome)) return phaseFromFailure(outcome.body);
-      sent += blob.size;
+      sent += plain.byteLength;
     }
 
     this.update(key, { phase: { kind: "processing" } });
@@ -364,11 +390,19 @@ class UploadQueue {
     return null;
   }
 
-  /** Tamamlama isteği; sonuç belirsizse (yanıt kaybı/zaman aşımı/202) `null`. */
+  /** Tamamlama isteği (gövde: geçici anahtar); sonuç belirsizse (yanıt kaybı/zaman aşımı/202) `null`. */
   private async finalize(key: string, sessionId: string): Promise<UploadPhase | null> {
+    const chunkKey = this.chunkKeys.get(key);
+    // Anahtar yok (beklenmez): oturum tamamlanamaz → iptal; kullanıcı dosyayı yeniden seçer.
+    if (chunkKey === undefined) {
+      await send({ method: "DELETE", url: `${key}/uploads/${sessionId}`, timeout: 15_000 });
+      return failed(messages.files.transferMismatch);
+    }
     const outcome = await send({
       method: "POST",
       url: `${key}/uploads/${sessionId}/finalize`,
+      body: await finalizeBody(chunkKey),
+      headers: { "Content-Type": "application/json" },
       timeout: FINALIZE_TIMEOUT_MS,
     });
     if (outcome.kind !== "response" || outcome.status === 202) return null;

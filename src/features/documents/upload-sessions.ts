@@ -5,7 +5,10 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 
 import {
-  UPLOAD_CHUNK_BYTES,
+  UPLOAD_CHUNK_NONCE_BYTES,
+  UPLOAD_CHUNK_OVERHEAD_BYTES,
+  UPLOAD_CHUNK_PLAINTEXT_BYTES,
+  UPLOAD_CHUNK_TAG_BYTES,
   UPLOAD_FINALIZE_LEASE_SECONDS,
   UPLOAD_SESSION_RETENTION_SECONDS,
   UPLOAD_STAGING_GLOBAL_MAX_BYTES,
@@ -23,8 +26,14 @@ import {
 import type { StorageQuota } from "@/server/env";
 import type { PdfRejection } from "@/server/pdf/pdf-checks";
 
-import { chunkLayout, expectedChunkSize } from "./domain/chunk-layout";
+import {
+  chunkLayout,
+  expectedChunkSize,
+  sealedChunkSize,
+  stagedBytesFor,
+} from "./domain/chunk-layout";
 import { canUploadDocument } from "./domain/upload-rules";
+import { openChunk } from "./staging-cipher";
 import {
   customerStillAllowed,
   precheckUpload,
@@ -39,8 +48,9 @@ import {
 /**
  * Parçalı PDF yüklemesi (PHASE 12.2, D-152…D-156). Serverless gövde sınırı (Vercel 4,5 MB) nedeniyle
  * > 4 000 000 baytlık PDF'ler ayrı HTTP istekleriyle en fazla 3 parça hâlinde gelir; parçalar geçici olarak
- * Neon'da (`upload_session_chunks`, bytea) tutulur. Tamamlamada parçalar sırayla birleştirilir ve MEVCUT
- * yükleme akışına (`uploadDocumentFile`: tam doğrulama → rezervasyon → yazım çiti → TEK PUT → aktivasyon →
+ * Neon'da (`upload_session_chunks`, bytea) ŞİFRELİ tutulur (D-153: tarayıcıda oturuma özgü geçici AES-256-GCM
+ * anahtarı, parça başına nonce, AAD = oturum/indeks/boyut; anahtar DB'ye hiç yazılmaz, yalnızca tamamlama
+ * isteğinde gelir). Tamamlamada parçalar doğrulanarak çözülür, sırayla birleştirilir ve MEVCUT yükleme akışına (`uploadDocumentFile`: tam doğrulama → rezervasyon → yazım çiti → TEK PUT → aktivasyon →
  * audit) verilir; B2 multipart, presigned URL, CORS veya ek yetki yoktur.
  *
  * Güvenlik:
@@ -288,7 +298,7 @@ export async function initUploadSession(
       if (pending.length > 0) return fail("UPLOAD_IN_PROGRESS");
 
       const mine = await tx
-        .select({ id: sessions.id, state: sessions.state })
+        .select(sessionColumns)
         .from(sessions)
         .where(
           and(
@@ -298,23 +308,49 @@ export async function initUploadSession(
           ),
         )
         .for("update");
-      if (mine.some((row) => row.state === "FINALIZING")) return fail("UPLOAD_IN_PROGRESS");
+      // Kirası geçmiş FINALIZING (ör. süreç durdu, istemci oturum kimliğini kaybetti) burada dosya kaydının
+      // gerçek durumuyla yakınsar — aksi hâlde aktörün yeni yüklemesi elle temizliğe kadar engellenirdi.
+      // Kira süresi kanıt değildir: dosya kaydı varsa ona göre karar verilir (UNKNOWN girişimlere dokunulmaz).
+      for (const row of mine) {
+        if (row.state === "FINALIZING" && row.leaseExpired) await resolveFinalizing(tx, row, null);
+      }
+      const active =
+        mine.length === 0
+          ? []
+          : await tx
+              .select({ id: sessions.id, state: sessions.state })
+              .from(sessions)
+              .where(
+                and(
+                  inArray(
+                    sessions.id,
+                    mine.map((row) => row.id),
+                  ),
+                  inArray(sessions.state, ["OPEN", "FINALIZING"]),
+                ),
+              );
+      if (active.some((row) => row.state === "FINALIZING")) return fail("UPLOAD_IN_PROGRESS");
       await finish(
         tx,
-        mine.map((row) => row.id),
+        active.map((row) => row.id),
         "CANCELLED",
         "SUPERSEDED",
       );
 
-      // Global bütçe (32 MiB): tüm AÇIK oturumların beyan edilen boyutu (süresi dolmuş ama henüz
-      // temizlenmemiş olanlar dahil — fiziksel staging bu toplamı aşamaz). Danışma kilidi başlatmaları sıralar.
+      // Global bütçe (32 MiB): tüm AÇIK oturumların saklanacak ŞİFRELİ bayt toplamı (beyan edilen boyut +
+      // parça başına nonce/etiket). Süresi dolmuş açık oturumlar önce sonlandırılır (parçaları silinir) —
+      // dolmuş oturumlar kapasiteyi kalıcı olarak dolduramaz; o an kilitli olan (parçası yazılan) atlanır ve
+      // toplamda kalır (fiziksel staging bu toplamı aşamaz). Danışma kilidi başlatmaları sıralar.
+      const stagedBytes = stagedBytesFor(input.sizeBytes)!;
       await tx.execute(sql`SELECT pg_advisory_xact_lock(${STAGING_BUDGET_LOCK})`);
       await expireOpenSessions(tx);
       const [budget] = await tx
-        .select({ total: sql<string>`coalesce(sum(${sessions.declaredSizeBytes}), 0)::text` })
+        .select({
+          total: sql<string>`coalesce(sum(${sessions.declaredSizeBytes} + ${sessions.chunkCount} * ${UPLOAD_CHUNK_OVERHEAD_BYTES}), 0)::text`,
+        })
         .from(sessions)
         .where(eq(sessions.state, "OPEN"));
-      if (Number(budget?.total ?? 0) + input.sizeBytes > UPLOAD_STAGING_GLOBAL_MAX_BYTES) {
+      if (Number(budget?.total ?? 0) + stagedBytes > UPLOAD_STAGING_GLOBAL_MAX_BYTES) {
         return fail("CAPACITY");
       }
 
@@ -337,7 +373,7 @@ export async function initUploadSession(
       return {
         ok: true,
         sessionId,
-        chunkSize: UPLOAD_CHUNK_BYTES,
+        chunkSize: UPLOAD_CHUNK_PLAINTEXT_BYTES,
         chunkCount: layout.length,
         expiresAt: created!.expiresAt.toISOString(),
       };
@@ -368,8 +404,9 @@ export type ChunkInspection =
 
 /**
  * Gövde OKUNMADAN önce (kilitsiz) parça hedefini denetler: oturum aktöre bağlı ve açık mı, süre, erişim,
- * indeks ve beklenen uzunluk. Aynı indeks zaten aynı özetle kayıtlıysa gövde okunmadan idempotent başarı
- * (tekrar bayt eklenmez); farklı özet → ret. Aynı kurallar yazımda kilit altında yeniden uygulanır.
+ * indeks ve beklenen ŞİFRELİ gövde uzunluğu (`sizeBytes` = düz metin dilim + 28). Aynı indeks zaten aynı
+ * gövde özetiyle kayıtlıysa gövde okunmadan idempotent başarı (tekrar bayt eklenmez); farklı özet → ret.
+ * Aynı kurallar yazımda kilit altında yeniden uygulanır.
  */
 export async function inspectUploadChunk(
   db: Database,
@@ -386,8 +423,8 @@ export async function inspectUploadChunk(
     return fail("EXPIRED");
   }
   if (!(await customerStillAllowed(db, actor))) return fail("ACCESS_ENDED");
-  const sizeBytes = expectedChunkSize(row.declaredSizeBytes, ref.chunkIndex);
-  if (sizeBytes === null) return fail("VALIDATION");
+  const plainBytes = expectedChunkSize(row.declaredSizeBytes, ref.chunkIndex);
+  if (plainBytes === null) return fail("VALIDATION");
   const [existing] = await db
     .select({ sha256: chunks.sha256 })
     .from(chunks)
@@ -396,7 +433,7 @@ export async function inspectUploadChunk(
   if (existing !== undefined) {
     return existing.sha256 === sha256 ? { ok: true, kind: "duplicate" } : fail("CHUNK_CONFLICT");
   }
-  return { ok: true, kind: "store", sizeBytes };
+  return { ok: true, kind: "store", sizeBytes: sealedChunkSize(plainBytes) };
 }
 
 async function expireSession(db: Database, actor: FileActor, ref: SessionRef): Promise<void> {
@@ -414,19 +451,18 @@ export type ChunkStored =
     }
   | SessionFailure;
 
-const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
-
 /**
- * Parçayı kaydeder (kısa TX; oturum satırı kilitli). Gerçek gövde uzunluğu ve sunucuda hesaplanan SHA-256
- * çağıran tarafta doğrulanmıştır; burada oturum durumu/süre/erişim/düzen yeniden doğrulanır. İlk parça
- * `%PDF-` ile başlamıyorsa oturum hemen başarısız olur (gereksiz staging yok). Tam yapısal doğrulama
- * tamamlamada, birleştirilmiş dosya üzerinde yapılır.
+ * Şifreli parçayı kaydeder (kısa TX; oturum satırı kilitli). Gövde = nonce (12) ‖ şifreli metin ‖ etiket (16);
+ * gerçek gövde uzunluğu ve sunucuda hesaplanan gövde SHA-256'sı çağıran tarafta doğrulanmıştır; burada oturum
+ * durumu/süre/erişim/düzen yeniden doğrulanır. Sunucu anahtarı bu aşamada BİLMEZ — içerik (PDF imzası dahil)
+ * tamamlamada, doğrulanmış şifre çözmeden sonra birleştirilmiş dosya üzerinde tam olarak doğrulanır.
+ * Oturum içinde tekrar kullanılan nonce reddedilir (benzersiz indeks).
  */
 export async function storeUploadChunk(
   db: Database,
   actor: FileActor,
   ref: ChunkRef,
-  chunk: { readonly bytes: Uint8Array; readonly sha256: string },
+  chunk: { readonly body: Uint8Array; readonly sha256: string },
 ): Promise<ChunkStored> {
   return db.transaction(async (tx): Promise<ChunkStored> => {
     const row = await selectSession(tx, actor, ref, true);
@@ -441,25 +477,25 @@ export async function storeUploadChunk(
       await finish(tx, [row.id], "CANCELLED", "ACCESS_REVOKED");
       return fail("ACCESS_ENDED");
     }
-    if (expectedChunkSize(row.declaredSizeBytes, ref.chunkIndex) !== chunk.bytes.byteLength) {
+    const plainBytes = expectedChunkSize(row.declaredSizeBytes, ref.chunkIndex);
+    if (plainBytes === null || sealedChunkSize(plainBytes) !== chunk.body.byteLength) {
       return fail("VALIDATION");
     }
-    if (ref.chunkIndex === 0 && !PDF_MAGIC.every((byte, i) => chunk.bytes[i] === byte)) {
-      await finish(tx, [row.id], "FAILED", "INVALID_PDF", "NOT_PDF");
-      return fail("INVALID_PDF", { pdfReason: "NOT_PDF" });
-    }
+    const body = Buffer.from(chunk.body.buffer, chunk.body.byteOffset, chunk.body.byteLength);
     const inserted = await tx
       .insert(chunks)
       .values({
         sessionId: row.id,
         chunkIndex: ref.chunkIndex,
-        sizeBytes: chunk.bytes.byteLength,
+        sizeBytes: plainBytes,
         sha256: chunk.sha256,
-        content: Buffer.from(chunk.bytes.buffer, chunk.bytes.byteOffset, chunk.bytes.byteLength),
+        nonce: body.subarray(0, UPLOAD_CHUNK_NONCE_BYTES),
+        content: body.subarray(UPLOAD_CHUNK_NONCE_BYTES),
       })
       .onConflictDoNothing()
       .returning({ index: chunks.chunkIndex });
     if (inserted.length === 0) {
+      // Aynı indeks aynı gövdeyle → idempotent; farklı gövde veya başka parçanın nonce'u → çakışma.
       const [existing] = await tx
         .select({ sha256: chunks.sha256 })
         .from(chunks)
@@ -499,16 +535,21 @@ type Claim =
 
 /**
  * Tamamlama: (1) atomik talep — oturum kilitli, OPEN ve süresi dolmamış, tüm parçalar beklenen düzende;
- * parçalar okunup staging'den silinir, dosya kimliği ayrılır, OPEN → FINALIZING (eşzamanlı ikinci talep
- * yalnızca "devam ediyor" görür). (2) TX dışında: boyut + sunucu SHA-256 = istemcinin beyanı. (3) Mevcut
- * yükleme akışı (tam PDF doğrulaması, rezervasyonda yetki/durum/sürüm/değiştirme yeniden doğrulaması,
- * kota, yazım çiti, TEK PUT, aktivasyon, audit). (4) Oturum sonucu (dosya kaydına göre). Yanıt kaybolursa
- * aynı istek veya durum sorgusu kayıtlı sonucu döndürür; ikinci PUT yapılmaz.
+ * parçalar istemcinin bu istekte gönderdiği geçici anahtarla DOĞRULANARAK çözülür (AES-256-GCM, AAD =
+ * oturum/indeks/boyut), birleştirilir ve boyut + sunucu SHA-256 = başlatmadaki beyan kontrol edilir (ağ
+ * çağrısı yok; yalnızca CPU). Herhangi biri tutmazsa (yanlış anahtar, değiştirilmiş şifreli metin/etiket/
+ * nonce, sıra değişimi, eksik/fazla bayt) oturum aynı TX'te FAILED olur ve parçalar silinir — ayrıntı
+ * verilmez. Başarılıysa parçalar staging'den silinir, dosya kimliği ayrılır, OPEN → FINALIZING (eşzamanlı
+ * ikinci talep yalnızca "devam ediyor" görür). (2) Mevcut yükleme akışı (tam PDF doğrulaması, rezervasyonda
+ * yetki/durum/sürüm/değiştirme yeniden doğrulaması, kota, yazım çiti, TEK PUT, aktivasyon, audit). (3) Oturum
+ * sonucu (dosya kaydına göre). Yanıt kaybolursa aynı istek veya durum sorgusu kayıtlı sonucu döndürür; ikinci
+ * PUT yapılmaz. Anahtar hiçbir yere yazılmaz; sıfırlanması çağıranın sorumluluğundadır (en iyi çaba).
  */
 export async function finalizeUploadSession(
   deps: UploadDeps,
   actor: FileActor,
   ref: SessionRef,
+  key: Buffer,
 ): Promise<FinalizeResult> {
   const claim = await deps.db.transaction(async (tx): Promise<Claim> => {
     const row = await selectSession(tx, actor, ref, true);
@@ -530,6 +571,7 @@ export async function finalizeUploadSession(
       .select({
         index: chunks.chunkIndex,
         sizeBytes: chunks.sizeBytes,
+        nonce: chunks.nonce,
         content: chunks.content,
       })
       .from(chunks)
@@ -543,7 +585,7 @@ export async function finalizeUploadSession(
         (part, i) =>
           part.index === i &&
           part.sizeBytes === layout[i]!.size &&
-          part.content.byteLength === part.sizeBytes,
+          part.content.byteLength === part.sizeBytes + UPLOAD_CHUNK_TAG_BYTES,
       );
     if (!complete) {
       return {
@@ -552,7 +594,26 @@ export async function finalizeUploadSession(
       };
     }
     const bytes = new Uint8Array(row.declaredSizeBytes);
-    for (const part of parts) bytes.set(part.content, layout[part.index]!.offset);
+    let intact = true;
+    for (const part of parts) {
+      const slice = layout[part.index]!;
+      const plain = openChunk(key, part.nonce, part.content, {
+        sessionId: row.id,
+        chunkIndex: part.index,
+        chunkCount: row.chunkCount,
+        chunkSize: slice.size,
+        declaredSizeBytes: row.declaredSizeBytes,
+      });
+      if (plain === null) {
+        intact = false;
+        break;
+      }
+      bytes.set(plain, slice.offset);
+    }
+    if (!intact || createHash("sha256").update(bytes).digest("hex") !== row.sha256) {
+      await finish(tx, [row.id], "FAILED", "TRANSFER_MISMATCH");
+      return { kind: "failed", failure: fail("TRANSFER_MISMATCH") };
+    }
     const fileId = randomUUID();
     await tx.delete(chunks).where(eq(chunks.sessionId, row.id));
     await tx
@@ -566,12 +627,6 @@ export async function finalizeUploadSession(
   if (claim.kind === "completed") return completedResult(deps.db, claim.fileId);
 
   const { row, fileId, bytes } = claim;
-  const digest = createHash("sha256").update(bytes).digest("hex");
-  if (bytes.byteLength !== row.declaredSizeBytes || digest !== row.sha256) {
-    await settleFinalizing(deps.db, row.id, { code: "TRANSFER_MISMATCH" });
-    return fail("TRANSFER_MISMATCH");
-  }
-
   const result = await uploadDocumentFile(
     {
       ...deps,
@@ -682,10 +737,6 @@ async function settleFinalizing(db: Database, sessionId: string, hint: FinalizeH
         .where(eq(sessions.id, sessionId))
         .for("update");
       if (row?.state !== "FINALIZING") return;
-      if (hint?.code === "TRANSFER_MISMATCH") {
-        await finish(tx, [row.id], "FAILED", "TRANSFER_MISMATCH");
-        return;
-      }
       await resolveFinalizing(tx, row, hint);
     });
   } catch (error) {
