@@ -385,6 +385,12 @@ OD-09 istisnası: IP'den türetilen anahtarlar yalnızca HMAC'lenmiş, pencere s
 
 Global kota kilidi: rezervasyon transaction'ı bu satırı `FOR UPDATE` kilitler (kilit sırası: applications → requirements → files → storage_quota_state). Kullanım miktarı burada tutulmaz (dosya metadata'sından hesaplanır). Runtime rolü: yalnızca `SELECT, UPDATE` (satır ekleyemez/silemez).
 
+### 4.15 `upload_sessions` (PHASE 12.2 — migration 0012, D-152…D-156)
+Parçalı yükleme oturumu (geçici). Alanlar: `id` (UUIDv4, sunucu), `application_id`, `requirement_id` (bileşik FK evrak+başvuru, CASCADE), `actor_type` + `actor_user_id` | `actor_access_token_id` (bileşik FK token+başvuru, CASCADE), `state` (OPEN/FINALIZING/COMPLETED/FAILED/CANCELLED/EXPIRED), `expected_version`, `filename` (yalnızca OPEN/FINALIZING'de dolu), `declared_size_bytes` (4 000 001…10 485 760), `chunk_count` (= ⌈boyut/4 000 000⌉, 2…3), `sha256` (istemci beyanı), `file_id` (tamamlamada ayrılan dosya kimliği; FK yok), `result_code`, `result_pdf_reason`, `expires_at`, `claimed_at`, `finished_at`, `created_at`. Kısmi benzersiz indeks: `(application_id, coalesce(actor_user_id, actor_access_token_id::text)) WHERE state IN ('OPEN','FINALIZING')`. Trigger `upload_sessions_guard_update`: kimlik alanları değişmez; yalnızca OPEN → FINALIZING|FAILED|CANCELLED|EXPIRED ve FINALIZING → COMPLETED|FAILED.
+
+### 4.16 `upload_session_chunks` (PHASE 12.2 — migration 0012)
+Geçici parça içeriği: PK `(session_id, chunk_index)`, `size_bytes` (1…4 000 000, `octet_length(content)` ile eşit), `sha256`, `content bytea` (`STORAGE EXTERNAL`), `created_at`. Trigger `upload_session_chunks_guard_insert`: yalnızca süresi dolmamış OPEN oturuma; indeks < parça sayısı; boyut = beyan edilen boyuttan hesaplanan değer. Runtime rolünün UPDATE yetkisi yoktur.
+
 ### 4.13 `audit_logs`
 | Kolon | Tip | Null | Not |
 |---|---|---|---|
@@ -476,7 +482,8 @@ Transaction içinde ağ çağrısı yok (storage ve PDF doğrulama dışarıda);
 
 | Yetki | Tablolar |
 |---|---|
-| SELECT, INSERT, UPDATE, DELETE | `applications`, `sessions`, `verifications`, `rate_limit_buckets` |
+| SELECT, INSERT, UPDATE, DELETE | `applications`, `sessions`, `rate_limit_buckets`, `upload_sessions` (PHASE 12.2) |
+| SELECT, INSERT, DELETE | `upload_session_chunks` (PHASE 12.2 — içerik güncellenemez) |
 | SELECT, INSERT, UPDATE | `users`, `accounts`, `services`, `service_document_requirements`, `application_number_counters`, `application_document_requirements`, `application_document_files`, `application_access_tokens`, `application_deletions`, `application_deletion_objects` (PHASE 10), `storage_write_attempts` (PHASE 10.1) |
 | SELECT, UPDATE | `storage_quota_state` (PHASE 08) |
 | SELECT, INSERT | `document_reviews`, `document_comments`, `application_internal_notes`, `application_status_history`, `audit_logs` |
@@ -525,6 +532,9 @@ Migration eklenmedi (5 migration, 17 tablo). Müşteri oturumu için tablo yoktu
 `0010_audit_logs_keyset_index.sql` (drizzle-kit üretimi; yalnızca ekleme): `CREATE INDEX audit_logs_occurred_at_id_idx ON audit_logs (occurred_at DESC NULLS FIRST, id DESC NULLS FIRST)`. Tablo/kolon/GRANT değişmedi. Gerekçe ölçümdür (`pnpm perf:db:isolated`, sentetik izole veri): 100 000 audit satırında liste 26–29 ms → 0,05 ms, keyset 2. sayfa 39 ms → 0,05 ms, işlem türü filtresi 10 ms → 0,06 ms (plan: tam tarama + hash join + sıralama → `Index Scan(audit_logs_occurred_at_id_idx)` + nested loop, LIMIT 21). Sıra yönü sorgudaki `ORDER BY … DESC` (NULLS FIRST) ile birebir olmalıdır — Drizzle varsayılanı `NULLS LAST` ile üretilen ilk deneme indeksi kullanılmadı (ölçüldü; migration uygulanmadan yeniden üretildi). `audit_logs_occurred_at_idx` artık gereksiz; kaldırma ayrı onay konusu. Başvuru listesi/arama/pano sorguları 10 000 başvuruda ≤ 7,4 ms (sıralı tarama kabul edilebilir) → ek indeks yok. Önce izole Docker'da doğrulandı; ardından `neondb`'ye uygulanır (11 migration, 21 tablo).
 
 `0011_runtime_auth_least_privilege.sql` (PHASE 12.1, D-144; `drizzle-kit generate --custom`; yalnızca yetki daraltma — şema/veri değişmez): `REVOKE INSERT, UPDATE ON users, accounts FROM cs_app_runtime`; `REVOKE INSERT, UPDATE, DELETE ON verifications FROM cs_app_runtime` (SELECT kalır; `sessions` değişmez). Hesap oluşturma/şifre sıfırlama CLI'ları ve testlerin geçici hesapları sahip rolüne taşındı. İzole Docker'da tam regresyon PASS; ardından kullanıcı onayıyla **`neondb`'ye uygulandı (2026-11-27)** — 12 migration, 21 tablo; yetki farkı yalnızca `users`/`accounts` (INSERT, SELECT, UPDATE → SELECT) ve `verifications` (DELETE, INSERT, SELECT, UPDATE → SELECT); diğer yetkiler/tetikleyiciler/fonksiyonlar ve veri parmak izi aynı. Testler ortak veritabanına migration uygulamaz (D-149). Geri alma: `GRANT INSERT, UPDATE ON users, accounts TO cs_app_runtime; GRANT INSERT, UPDATE, DELETE ON verifications TO cs_app_runtime;` (yeni migration ile).
+
+### 9.16 PHASE 12.2 — migration 0012 (D-152…D-156)
+`0012_upload_staging.sql` (drizzle-kit üretimi + elle eklenen `SET STORAGE EXTERNAL`, iki trigger fonksiyonu, GRANT; yalnızca ekleme, DROP/DELETE yok): `upload_sessions`, `upload_session_chunks` (§4.15–4.16). 23 tablo. **Yalnızca izole Docker veritabanında uygulandı ve test edildi; `neondb`'ye UYGULANMADI** (ayrı onay gerekir; D-149 gereği Neon'a karşı integration testleri bekleyen migration varken başlamaz). Geri alma (ayrı onayla, yeni migration): iki tablo ve iki fonksiyon kaldırılır; staging geçicidir — açık oturumlar iptal sayılır, kalıcı veri kaybı olmaz; parçalı yol kapanır, ≤ 4 000 000 bayt tek istekli yol etkilenmez. Not: §9.2'deki `verifications` satırı 0011 ile SELECT'e indirildi (D-144).
 
 ### 9.9 PHASE 09 — iş akışı (şema değişikliği yok)
 Migration eklenmedi (6 migration, 18 tablo). Kullanılanlar: `applications` (`status`, `status_changed_at`, `submitted_at`, `version`, `updated_by_user_id`), `application_document_requirements` (`status`, `version`), `document_reviews` (değiştirilemez; bileşik FK dosya → evrak → başvuru), `document_comments`, `application_status_history` (T7–T12 gerekçe CHECK; müşteri aktörü token FK), `application_document_files` (`REMOVED`, `EXPIRED`). Review/yorum/geçmiş tabloları runtime rolünde yalnızca SELECT+INSERT (append-only).

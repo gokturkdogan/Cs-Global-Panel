@@ -63,3 +63,11 @@ Giriş noktası envanteri ve aktör × işlem sonuçları [SECURITY_AUDIT.md](SE
 - **Çalışma zamanı rolü (D-144, migration 0011 — izole + `neondb`, 2026-11-27):** `users`, `accounts`, `verifications` yalnızca SELECT. Personel hesabı oluşturma/değiştirme/silme ve credential değişikliği yalnızca operatör (sahip) bağlantısıyla yerel CLI'dan. Negatif testler: `privileges.test.ts`.
 - **Müşteri girişi (D-141):** `GET /b/<token>` → yetki yok (genel sayfa); `POST /b/enter` → aynı köken + geçerli token → müşteri oturumu. Personel cookie'si müşteri kapsamını genişletmez; müşteri oturumu personel yetkisi vermez (`customer-link.spec.ts` C11).
 - **Operatör komutları:** `ops:rate-limit-cleanup` (runtime, yalnızca süresi dolmuş satırlar) — uygulama içinde karşılığı yoktur. (`ops:post-restore` OD-27 ile kaldırıldı.)
+
+## 7. PHASE 12.2 — Parçalı yükleme
+
+| İşlem | Personel (iki hesap eşit) | Müşteri |
+|---|---|---|
+| Oturum başlatma | Mevcut yükleme kuralları (STAFF_UPLOADABLE) | Mevcut yükleme kuralları (CUSTOMER_UPLOADABLE), yalnızca oturum başvurusu |
+| Parça / tamamlama / durum / iptal | Yalnızca KENDİ oturumu (diğer personel hesabının oturumu → 404) | Yalnızca kendi token'ının + oturum başvurusunun oturumu |
+Oturum kimliği yetki değildir; her istek `getCurrentStaff()` / `requireCustomerAccess(context)` ile yeniden yetkilendirilir. Tamamlamada rezervasyon yetki/durum/sürümü kilit altında yeniden doğrular. Yeni rol/izin yok.

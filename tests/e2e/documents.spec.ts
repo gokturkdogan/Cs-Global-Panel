@@ -53,7 +53,7 @@ test.describe("PDF yükleme (izole veritabanı)", () => {
 
   const twoDocs = [{ title: "Pasaport" }, { title: "Banka Dökümü" }];
 
-  test("müşteri: gerçek ilerleme → 'Yüklendi' yalnızca kayıttan sonra; ilerleme güncellenir; görüntüleme başlıkları", async ({
+  test("müşteri: gerçek ilerleme → 'Yükleme tamamlandı' yalnızca kayıttan sonra; ilerleme güncellenir; görüntüleme başlıkları", async ({
     page,
     runtimeDb,
   }, testInfo) => {
@@ -76,7 +76,7 @@ test.describe("PDF yükleme (izole veritabanı)", () => {
       timeout: 20_000,
     });
     clearInterval(observer);
-    expect(seen.join("|")).toMatch(/Gönderiliyor|Kontrol ediliyor|Yüklendi/);
+    expect(seen.join("|")).toMatch(/Yükleniyor|Dosya doğrulanıyor|Yükleme tamamlandı/);
     await expect(page.getByTestId("document-progress")).toContainText(
       "1 / 2 zorunlu evrak yüklendi · %50",
     );
@@ -144,9 +144,13 @@ test.describe("PDF yükleme (izole veritabanı)", () => {
       mimeType: "image/jpeg",
       buffer: fixtures.jpegWithPdfExtension(),
     });
-    await expect(card.getByTestId("pdf-upload-status")).toContainText("Yalnızca PDF");
+    await expect(card.getByTestId("pdf-upload-status")).toContainText(
+      "Lütfen geçerli bir PDF dosyası yükleyiniz.",
+    );
     await choose(card, pdfFile("sahte.pdf", fixtures.jpegWithPdfExtension()));
-    await expect(card.getByTestId("pdf-upload-status")).toContainText("Yalnızca PDF");
+    await expect(card.getByTestId("pdf-upload-status")).toContainText(
+      "Lütfen geçerli bir PDF dosyası yükleyiniz.",
+    );
     await expect(card.getByTestId("portal-active-file")).toHaveCount(0);
     const rows = await runtimeDb.query(
       "SELECT 1 FROM application_document_files WHERE application_id = $1",

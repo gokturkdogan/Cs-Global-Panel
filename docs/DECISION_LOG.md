@@ -312,6 +312,11 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 
 ---
 
+### OD-30 — İlk teknik dağıtım için Vercel Hobby
+- **Status:** **ACCEPTED** (Product Owner talimatı, PHASE 12.2 — 2026-11-28) · PB-01 açık kalır
+- **Karar:** İlk *teknik* dağıtım Vercel Hobby üzerinde yapılır. Yükleme sistemi Vercel, Netlify, VPS ve düz Node.js arasında taşınabilir kalır (barındırmaya özgü API yok).
+- **Kısıt (belgelendi):** Vercel Hobby **yalnızca ticari olmayan / kişisel kullanım** içindir; şirket operasyonu için ticari kullanım Pro plan veya başka barındırma gerektirir (DEPLOYMENT §18). Bu karar deployment yetkisi **vermez**; ücretli plan açılmaz.
+
 ## B. Teknik Kararlar
 
 ### D-001 — Modüler monolit, tek Next.js uygulaması
@@ -1043,6 +1048,27 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Date:** 2026-11-27 (PHASE 12.1) · **Status:** **ACCEPTED** · **Approved By:** Product Owner · **Approval Date:** 2026-11-27 (PHASE 12.1 nihai onay) · REVIEW-05, D-140, OD-26
 - **Decision:** `STORAGE_MAX_TOTAL_BYTES` ve `STORAGE_WARNING_BYTES` production/preview'da zorunlu (eksik → depolama yapılandırması reddedilir). Development'ta eksikse güvenli 9 GB / 8 GB (`STORAGE_SAFE_DEFAULT_*`). 100 GB kod tavanı hiçbir ortamda kendiliğinden etkinleşmez.
 
+
+### D-152 — Serverless gövde sınırı için boyut sözleşmesi ve parçalı yükleme
+- **Date:** 2026-11-29 (PHASE 12.2) · **Status:** **Proposed** · OD-16, OD-30, D-100, D-103
+- **Decision:** İş sınırı `MAX_PDF_SIZE_BYTES = 10 485 760` değişmez. Hiçbir HTTP isteği 4 000 000 bayttan uzun gövde taşımaz (Vercel 4,5 MB): ≤ 4 000 000 bayt → mevcut tek istekli yol (`…/file`, değişmeyen akış; staging/ek B2 çağrısı yok); 4 000 001…10 485 760 → parçalı yol (`…/uploads`): başlatma (JSON: sürüm, boyut, istemci SHA-256, ad) → sunucuda hesaplanan ≤ 3 ham ikili parça (`UPLOAD_CHUNK_BYTES = 4 000 000`, `application/octet-stream`, `X-Chunk-Sha256`, base64 yok) → tamamlama. Tek istekli uç nokta > 4 000 000 baytı gövdeyi okumadan `413 CHUNKED_UPLOAD_REQUIRED` ile reddeder (barındırmadan bağımsız aynı sözleşme). B2 multipart (5 MB alt parça sınırı), presigned URL, CORS, public bucket, ek anahtar yetkisi YOK. Sıkıştırma/sayfa bölme/kalite kaybı yok. İstemci sayfa düzeyinde sıralı kuyrukla yükler (aynı anda tek dosya, tek istekte tek PDF).
+
+### D-153 — Geçici parça staging'i Neon'da (`bytea`) — "DB'de binary" yasağına sınırlı istisna
+- **Date:** 2026-11-29 (PHASE 12.2) · **Status:** **Proposed — ek risk kabulü gerektirir (Product Owner)** · PB-03 açık · D-152
+- **Decision:** Parçalar yalnızca tamamlanana kadar `upload_session_chunks.content bytea` (metadata `upload_sessions`'ta, ayrı tablo; `STORAGE EXTERNAL`) içinde tutulur. Sınırlar: oturum başına ≤ 10 485 760 bayt / ≤ 3 parça (CHECK + trigger), global açık oturum bütçesi 32 MiB (danışma kilidi altında, transaction-güvenli), aktör + başvuru başına 1 etkin oturum (kısmi benzersiz indeks), 30 dk sabit ömür. Parçalar tamamlama talebinde (birleştirmeden hemen sonra, aynı TX), iptalde, süre dolumunda, bağlantı iptalinde ve silme talebinde silinir. Görüntüleme/indirme yolları bu tabloları okumaz. Runtime rolü: `upload_sessions` S/I/U/D, `upload_session_chunks` S/I/D (UPDATE yok); sahip kimlik bilgisi runtime'da yok.
+- **Kalan risk (kabul gerektirir):** Silinen parça baytları PostgreSQL WAL'ında ve Neon geçmiş penceresinde (Free: 6 saat / 1 GB) silmeden sonra da bulunur; bu süre içindeki nokta-zamanlı geri yükleme parçaları geri getirebilir. MVCC ölü tuple'ları autovacuum'a kadar diskte kalır. Bu, uygulamanın kontrolünde olmayan bir saklama süresidir (DATA_PRIVACY §15). **Alternatif (uygulanmadı, onay bekler):** parçaların istemcide tutulan oturum başına rastgele anahtarla AES-256-GCM şifrelenmesi (anahtar DB'de yok → geçmişteki kopya okunamaz); maliyeti: ek başlık/anahtar taşıma ve test yüzeyi.
+
+### D-154 — Tamamlama idempotency'si, atomik talep ve rezervasyon çiti
+- **Date:** 2026-11-29 (PHASE 12.2) · **Status:** **Proposed** · D-121…D-123, D-074
+- **Decision:** Tamamlama `OPEN → FINALIZING` geçişini oturum satırı kilidi altında yapar; parçalar okunur ve silinir, dosya kimliği önceden ayrılır (`file_id`). Eşzamanlı ikinci talep `202 FINALIZING` alır; PUT üretemez. Birleştirilmiş baytların boyutu ve sunucu SHA-256'sı istemcinin beyanıyla eşleşmezse PUT yok (`TRANSFER_MISMATCH`). Sonra MEVCUT `uploadDocumentFile` akışı (tam PDF doğrulaması, rezervasyonda yetki/durum/sürüm/değiştirme yeniden doğrulaması, kota, yazım çiti, `maxAttempts=1` TEK PUT, belirsizlikte UNKNOWN, aktivasyon, audit). Rezervasyon `reservationFence` ile oturum satırını yeniden kilitler ve FINALIZING + aynı `file_id`'yi doğrular → yakınsama ile başarısız sayılmış oturumun duraklamış tamamlayıcısı dosya kaydı/PUT üretemez (kira süresi kanıt değil, yalnızca yakınsama eşiği: 10 dk). Kayıp yanıt: aynı tamamlama veya durum sorgusu kayıtlı sonucu döndürür (ikinci PUT/audit yok). Oturum sonucu dosya kaydının GERÇEK durumundan türetilir. Kilit sırası: applications → requirements → upload_sessions → (bütçe danışma kilidi) → files → storage_quota_state.
+
+### D-155 — Silme, bağlantı iptali ve oturum güvenliği entegrasyonu
+- **Date:** 2026-11-29 (PHASE 12.2) · **Status:** **Proposed** · D-116, D-122, BR-104, BR-152
+- **Decision:** Silme talebi (başvuru kilidi altında) ve bağlantı iptali/yenilemesi açık oturumları aynı transaction'da `CANCELLED` yapar, parçaları siler. Tamamlanmakta olan oturum mevcut yazım çitine ve rezervasyondaki silme kontrolüne tabidir. Oturum kimliği yetki değildir: her istek kimliği yeniden çözer (personel `getCurrentStaff`, müşteri `requireCustomerAccess`), oturum aktöre (personel kullanıcı / müşteri token) + başvuru + evraka bağlı sorgulanır (başka aktör → 404). Her uç nokta köken (CSRF) kontrolü yapar; başlatma `FILE_UPLOAD_RATE_LIMIT`'e (30/saat) sayılır, parça/tamamlama/durum/iptal `FILE_UPLOAD_CONTROL_RATE_LIMIT`'e (240/saat; gerekçe: meşru yükleme ≈ 8 istek × 30). Yalnızca son yükleme olayı audit'lenir.
+
+### D-156 — Staging temizliği ve saklama
+- **Date:** 2026-11-29 (PHASE 12.2) · **Status:** **Proposed** · BR-47, D-105
+- **Decision:** Ücretli cron yok. Fırsatçı (her başarılı başlatmadan sonra, ≤ 10 satır) + elle (`pnpm ops:upload-staging-cleanup`, varsayılan dry-run). Süresi dolmuş açık oturum → EXPIRED + parçalar silinir; sonlanmış oturum metadata'sı (dosya adı yok) 24 saat sonra silinir; kirası geçmiş FINALIZING yalnızca uygulama içinde dosya kaydına göre yakınsar (CLI yalnızca sayar). `storage_write_attempts` ve dosya kayıtlarına staging temizliği dokunmaz (UNKNOWN/IN_PROGRESS korunur); BR-47 (kayıtlı geçerli versiyonlar otomatik silinmez) korunur. Bu, iş verisi saklama/silme değil teknik geçici veridir.
 
 ## C. Faz Onayları
 

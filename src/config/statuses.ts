@@ -198,6 +198,49 @@ export const WRITE_ATTEMPT_OUTCOMES = [
 ] as const;
 export type WriteAttemptOutcome = (typeof WRITE_ATTEMPT_OUTCOMES)[number];
 
+/**
+ * PHASE 12.2 (D-153): parçalı yükleme oturumu (geçici Neon staging; storage yazım kaydı DEĞİLDİR —
+ * fiziksel yazım takibi `storage_write_attempts`'ta kalır). DB trigger'ı geçişleri kısıtlar:
+ * OPEN → FINALIZING | FAILED | CANCELLED | EXPIRED; FINALIZING → COMPLETED | FAILED. Sonlanmış oturum değişmez.
+ * - OPEN: parçalar kabul edilir (sabit 30 dk ömür).
+ * - FINALIZING: tek tamamlama talebi alındı; parçalar okunup staging'den silindi; mevcut yükleme akışı
+ *   (rezervasyon → yazım çiti → TEK PUT → aktivasyon) sürüyor. Süre dolması kanıt değildir.
+ * - COMPLETED: dosya ACTIVE oldu (`file_id`).
+ */
+export const UPLOAD_SESSION_STATES = [
+  "OPEN",
+  "FINALIZING",
+  "COMPLETED",
+  "FAILED",
+  "CANCELLED",
+  "EXPIRED",
+] as const;
+export type UploadSessionState = (typeof UPLOAD_SESSION_STATES)[number];
+export const ACTIVE_UPLOAD_SESSION_STATES = ["OPEN", "FINALIZING"] as const;
+
+/** Sonlanmış (FAILED/CANCELLED/EXPIRED) oturumun nedeni; içerik/kişisel veri içermez. */
+export const UPLOAD_SESSION_RESULT_CODES = [
+  "NOT_FOUND",
+  "NOT_ALLOWED",
+  "CONFLICT",
+  "UPLOAD_IN_PROGRESS",
+  "QUOTA_EXCEEDED",
+  "INVALID_PDF",
+  "ACCESS_ENDED",
+  "STATE_CHANGED",
+  "STORAGE_LIMIT",
+  "STORAGE_UNAVAILABLE",
+  "INTERNAL",
+  "TRANSFER_MISMATCH",
+  "FINALIZE_ABANDONED",
+  "USER_CANCELLED",
+  "SUPERSEDED",
+  "APPLICATION_DELETION",
+  "ACCESS_REVOKED",
+  "EXPIRED",
+] as const;
+export type UploadSessionResultCode = (typeof UPLOAD_SESSION_RESULT_CODES)[number];
+
 export const ACCESS_TOKEN_REVOKE_REASONS = ["ROTATED", "REVOKED", "APPLICATION_DELETION"] as const;
 
 /** Personel rolleri (Better Auth admin plugin `role` alanı). */

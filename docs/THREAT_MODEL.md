@@ -86,6 +86,12 @@
 | **TM-59** | **Bağlantı önizleme/tarama istemcisinin müşteri verisini alması** — cookie saklayan önizleme botu `/b/<token>` → 303 → `/portal` zincirini izleyerek portal HTML'indeki kişisel veriyi alır | Orta | Orta | GET yan etkisiz (veri değiştirmez, audit yazmaz); 303 yanıtı token/kişisel veri içermez; cookie saklamayan istemci veri göremez; `noindex`, başlıkta kişisel veri yok | **Düşük–Orta** (PHASE 12.1, D-141 uygulandı) — GET/HEAD oturum açmaz, veritabanına gitmez; cookie saklayan + yönlendirme izleyen istemci yalnızca genel ara sayfayı görür. Kalan: bilinçli POST yapan/bağlantıyı ele geçiren istemci; gerçek WhatsApp önizleyici davranışı doğrulanmadı | `security-audit.spec.ts` (SEC-02), `customer-link.spec.ts` C1–C17 | Evet — PB-04 kalan risk kabulü + gerçek WhatsApp testi |
 | **TM-60** | **Geri yükleme sonrası silinmiş verinin/iptal edilmiş erişimin geri dönmesi; nesne versiyon kimliklerinin değişmesi** | Düşük | Yüksek | OD-27: uygulamaya özel yedek/geri yükleme yok; sağlayıcı düzeyi geri yüklemede ortam doğrudan açılmaz, bağlantı/oturum/silme/depolama referansı riskleri manuel değerlendirilir (OPERATIONS_RUNBOOK §2) | Orta — otomatik koruma yok; kullanıcı kabulü gerekir | PHASE 12 sentetik tatbikat kanıtı (araç OD-27 ile kaldırıldı) | Evet — PB-12 (RESIDUAL RISK / USER ACCEPTANCE REQUIRED) |
 
+| TM-60 (PHASE 12.2) | Oturum kimliği tahmini/çalınması ile başkasının yüklemesine parça ekleme | UUIDv4 + aktör/başvuru/evrak bağı + her istekte kimlik; başka aktör → 404; tamamlamada tam SHA-256 | Düşük |
+| TM-61 (PHASE 12.2) | Açık oturumlarla DB/staging tüketimi (DoS) | Global 32 MiB, aktör+başvuru başına 1 oturum, 30 dk ömür, rate limit, slot sınırı; edge koruması PB-01 | Orta (edge koruması açık) |
+| TM-62 (PHASE 12.2) | Parça değiştirme / yeniden oynatma / sıra karıştırma | Parça özeti, sabit düzen (trigger), farklı içerik ret, birleşik dosya SHA-256, tek PUT, atomik talep | Düşük |
+| TM-63 (PHASE 12.2) | Silinen staging içeriğinin DB geçmişinden geri getirilmesi | Neon geçmiş penceresi (Free 6 saat) — uygulama kontrolünde değil; erişim yalnızca Neon hesabı sahibi | Orta (D-153 kalan risk) |
+| TM-64 (PHASE 12.2) | Eşzamanlı/kaybolan tamamlama ile çift versiyon veya bayat değiştirme | Atomik OPEN→FINALIZING, rezervasyon çiti, `expectedVersion`, dosya kaydına göre sonuç | Düşük |
+
 ## 4. Birleşik Risk Değerlendirmesi
 
 | Kombinasyon | Değerlendirme |

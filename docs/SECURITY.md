@@ -311,3 +311,11 @@ Gerçek müşteri verisiyle production **açılmaz**, şunlar tamamlanana kadar:
 - **Düzeltme:** her PUT girişimi kalıcı kayıt (D-121); PUT öncesi commit edilen çit, silme talebiyle sıraya konur (D-122); kesin/belirsiz sonuç ayrımı, belirsiz yalnızca gözlemle çözülür (D-123); sonlandırma süreden bağımsız ve tüm girişimler son boş listelemeden önce çözülmüşse (D-124); DB koruması v2 + durum makinesi trigger'ları + geri alınamaz silme işareti (D-125); takipsiz eski kayıtlar kanıtsız (D-126).
 - **Bypass yok:** "Zorla Sil", "Kontrolü Atla", "işlem çözüldü" düğmesi/uç noktası yok; runtime rolü `UNKNOWN`'ı `FAILED`/`FENCED` yapamaz (trigger), silme işaretini geri alamaz, girişim/işlem/envanter satırı silemez (yetki yok).
 - **Sınır:** DB, sağlayıcının fiziksel durumunu doğrulayamaz; kanıtlar uygulama tarafından üretilir. Runtime kimlik bilgisi ele geçirilirse izinli geçişlerle kanıt taklit edilebilir (TM-41/42). B2 tutarlılık modeli belgelenmemiştir (varsayım; PHASE 12 gerçek sağlayıcı doğrulaması).
+
+## 20. PHASE 12.2 Güvenlik Notları (serverless uyumlu yükleme)
+- Gövde sınırları: tek istek ≤ 4 000 000 bayt, parça ≤ 4 000 000 bayt (beyan edilen ve gerçek okunan bayt sınırlı; uyuşmazlık reddedilir; 0 bayt reddedilir). Tüm dosya ≤ 10 485 760.
+- Bütünlük: parça başına sunucu SHA-256 = istemci başlığı (aktarım bozulması kaydedilmez); tamamlamada birleştirilmiş dosyanın boyutu + SHA-256'sı = başlatmadaki beyan; ardından mevcut tam yapısal PDF doğrulaması. Yapısal doğrulama antivirüs değildir.
+- Oturum kimliği yetki değildir (UUIDv4, aktör + başvuru + evrak bağlı; başka aktör → 404). Köken kontrolü, kimlik, kapsam, durum, sürüm, değiştirme, iptal, süre ve silme çitleri her işlemde. Bağlantı iptali/yenilemesi ve silme talebi açık oturumları sonlandırır.
+- Kaynak tüketimi: global staging 32 MiB (danışma kilidi), aktör + başvuru başına 1 etkin oturum, 30 dk ömür, süreç başına eşzamanlı yükleme slotu (mevcut `MAX_CONCURRENT_UPLOADS`), başlatma yükleme sınırına sayılır (30/saat), kontrol istekleri 240/saat. Hacimsel kötüye kullanım için edge koruması PB-01 kapsamında açık.
+- Log: içerik, token, başlık, cookie, dosya adı yazılmaz (yalnızca teknik kod). Audit yalnızca son yükleme olayı (mevcut).
+- Staging verisinin WAL/geçmiş penceresinde kalması: D-153 (kalan risk, kabul gerektirir).

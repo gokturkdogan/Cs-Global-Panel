@@ -1,6 +1,10 @@
 import { AccessMessage } from "@/features/customer-portal/components/access-message";
 import { ContactCard } from "@/features/customer-portal/components/contact-card";
 import { DocumentCard } from "@/features/customer-portal/components/document-card";
+import {
+  UploadQueueProvider,
+  UploadQueueSummary,
+} from "@/features/documents/components/upload-queue";
 import { DocumentProgress } from "@/features/customer-portal/components/document-progress";
 import { ProcessStepper } from "@/features/customer-portal/components/process-stepper";
 import { RevalidateOnReturn } from "@/features/customer-portal/components/revalidate-on-return";
@@ -80,18 +84,21 @@ export default async function PortalPage({ params }: PageProps) {
             Bu başvuru için evrak listesi bulunmuyor.
           </p>
         ) : (
-          <ol className="grid gap-3" data-testid="portal-documents">
-            {view.documents.map((document, index) => (
-              <DocumentCard
-                key={document.requirementId}
-                document={document}
-                index={index}
-                context={context}
-                canUpload={canUploadDocument("CUSTOMER", status, document.status)}
-                canRemove={canRemoveFile("CUSTOMER", status, document.status)}
-              />
-            ))}
-          </ol>
+          <UploadQueueProvider>
+            <UploadQueueSummary />
+            <ol className="grid gap-3" data-testid="portal-documents">
+              {view.documents.map((document, index) => (
+                <DocumentCard
+                  key={document.requirementId}
+                  document={document}
+                  index={index}
+                  context={context}
+                  canUpload={canUploadDocument("CUSTOMER", status, document.status)}
+                  canRemove={canRemoveFile("CUSTOMER", status, document.status)}
+                />
+              ))}
+            </ol>
+          </UploadQueueProvider>
         )}
       </section>
       {submitKind !== null ? (

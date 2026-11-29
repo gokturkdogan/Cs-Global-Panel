@@ -224,3 +224,11 @@ Ek production gereksinimleri: HTTPS altında `__Host-` müşteri cookie'si ve `S
 ## 17. Yedekleme (PHASE 12 güncellemesi)
 
 Neon Free: 6 saat anlık geri yükleme penceresi ("up to 1 GB of changes"), 1 manuel snapshot, zamanlanmış yedek yok; uzun süreli koruma yalnızca `pg_dump` ile. Prosedürler: [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) §2. ~~Sentetik tatbikat: `pnpm test:restore-drill`.~~ (OD-27 ile kaldırıldı — özel yedek/geri yükleme kapsam dışı; yedek depolama maliyeti oluşturulmaz.) B2 versiyon geçmişi bağımsız yedek değildir; nesne yedeği kararı açıktır (PB-08). Yedek depolamanın maliyeti B2'de tutulursa OD-26 bütçesine dahil olur (ör. 10 GB ek yedek ≈ 0,83 USD/yıl).
+
+## 18. PHASE 12.2 — İlk teknik dağıtım: Vercel Hobby (OD-30)
+- **Ticari kullanım kısıtı:** Vercel Hobby yalnızca kişisel/ticari olmayan kullanım içindir. Şirket operasyonu (gerçek müşteri) için Pro veya başka barındırma gerekir — ücretli plan açılmadı; PB-01 açık.
+- **İstek gövdesi:** Vercel Functions 4,5 MB → uygulama hiçbir istekte 4 000 000 bayttan uzun gövde göndermez/kabul etmez (D-152). Yanıt akışları (PDF teslimi) bu sınırdan muaf.
+- **Taşınabilirlik:** parçalı yükleme yalnızca standart Route Handler + Postgres kullanır; Vercel'e özgü API yok (Netlify / VPS / düz Node.js'te aynı davranış). Süreç içi yükleme slotu (MAX_CONCURRENT_UPLOADS) serverless'ta örnek başınadır; global sınırlar DB'dedir.
+- **Bölge:** Fonksiyon bölgesi Neon/B2 ile aynı bölgeye yakın seçilmeli (fra1). Doğrulanmadı (deployment yok).
+- **Önkoşul (sıra zorunlu):** migration 0012, bu kodu çalıştıran her ortamın veritabanına kod dağıtımından ÖNCE ayrı onayla uygulanmalıdır. Uygulanmazsa parçalı yükleme, **kalıcı silme talebi** ve **bağlantı iptali/yenilemesi** (açık oturumları iptal eden adım) `upload_sessions` tablosu bulunamadığı için hata verir (≤ 4 000 000 bayt tek istekli yükleme ve görüntüleme etkilenmez). Şu an `neondb`'de 12 migration var; 0012 UYGULANMADI.
+- **Yerel ölçümler Vercel doğrulaması değildir** (PHASE 12.2 raporu).

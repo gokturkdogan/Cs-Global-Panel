@@ -131,15 +131,24 @@ export const messages = {
     view: "Dosyayı Görüntüle",
     download: "Dosyayı İndir",
     history: "Dosya Geçmişi",
-    // PHASE 11 (11.C): aşamalar gerçek olaylara bağlıdır; sahte yüzde yoktur. "Gönderiliyor" yüzdesi
-    // tarayıcının gerçek aktarım ilerlemesidir; sunucudaki kontrol + kayıt süresi belirsiz gösterilir.
+    // PHASE 11 (11.C) / PHASE 12.2: aşamalar gerçek olaylara bağlıdır; sahte yüzde yoktur. "Yükleniyor"
+    // yüzdesi tarayıcının gerçek aktarım ilerlemesidir (parçalı yolda tüm parçaların toplamı); sunucudaki
+    // doğrulama + kayıt süresi belirsiz gösterilir. "Yükleme tamamlandı" YALNIZCA sunucu onayından sonra.
+    stateQueued: "Yükleme bekleniyor",
     stateChecking: "Dosya hazırlanıyor…",
-    stateUploading: "Gönderiliyor",
-    stateProcessing: "Kontrol ediliyor ve kaydediliyor…",
+    stateUploading: "Yükleniyor",
+    stateProcessing: "Dosya doğrulanıyor",
     stateProcessingHint:
       "Bu adım dosya boyutuna göre birkaç saniye sürebilir. Sayfadan ayrılmayın.",
-    stateDone: "Yüklendi",
+    stateDone: "Yükleme tamamlandı",
     stateFailed: "Yükleme başarısız",
+    stateCancelled: "Yükleme iptal edildi",
+    stateExpired: "Yükleme oturumunun süresi doldu",
+    stateUncertain: "Yükleme sonucu kontrol ediliyor",
+    queueProgress: (done: number, total: number) => `${done} / ${total} dosya yüklendi`,
+    cancelUpload: "İptal Et",
+    retryUpload: "Tekrar Dene",
+    recheckUpload: "Sonucu Kontrol Et",
     keptPrevious: "Önceki dosyanız korunuyor.",
     replaceConfirmTitle: "Dosya değiştirilsin mi?",
     replaceConfirmDescription:
@@ -147,9 +156,17 @@ export const messages = {
     replaceConfirmApprovedNote:
       "Bu evrak onaylı. Yeni dosya yüklenirse önceki onay yeni dosyaya aktarılmaz ve evrak yeniden incelemeye düşer.",
     structuralNote: "Yapısal kontrol tamamlandı (antivirüs taraması değildir).",
-    notPdf: "Yalnızca PDF dosyası yükleyebilirsiniz.",
+    notPdf: "Lütfen geçerli bir PDF dosyası yükleyiniz.",
     empty: "Dosya boş görünüyor. Lütfen geçerli bir PDF seçiniz.",
-    tooLarge: "Dosya en fazla 10 MB olabilir.",
+    tooLarge:
+      "Yüklemek istediğiniz PDF dosyası maksimum 10 MB boyutunda olabilir. Lütfen dosya boyutunu küçülterek tekrar deneyiniz.",
+    // PHASE 12.2 (parçalı yükleme): metinler Product Owner tarafından birebir belirlendi.
+    uploadExpired: "Yükleme süresi doldu. Lütfen dosyanızı yeniden seçiniz.",
+    uploadUncertain: "Yükleme sonucu kontrol ediliyor. Lütfen aynı dosyayı tekrar yüklemeyiniz.",
+    uploadCapacity: "Şu anda yükleme kapasitesi dolu. Lütfen kısa bir süre sonra tekrar deneyiniz.",
+    uploadCancelled: "Yükleme iptal edildi.",
+    transferMismatch: "Dosya aktarımı doğrulanamadı. Lütfen dosyanızı yeniden seçiniz.",
+    chunkedRequired: "Bu boyuttaki dosyalar parçalı yükleme ile gönderilmelidir.",
     activeContent:
       "Bu PDF etkileşimli/aktif içerik (ör. betik veya otomatik eylem) içerdiği için kabul edilemiyor. Lütfen belgeyi yeniden PDF olarak kaydedip tekrar deneyiniz.",
     embeddedFile: "Bu PDF içine gömülü dosya içerdiği için kabul edilemiyor.",

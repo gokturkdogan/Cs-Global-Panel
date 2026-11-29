@@ -182,3 +182,8 @@ Bu runbook sağlayıcının garanti vermediği senaryolarda çözüm **garantisi
 
 - `pnpm ops:rate-limit-cleanup` — süresi DOLMUŞ `rate_limit_buckets` satırlarını sayar (dry-run); `--apply` 1000'lik partilerle (en fazla 50) siler. Etkin pencerelere dokunmaz; eşzamanlı artışta sınır aşılmaz (SEC-05 testi). Elle/planlı bakımda; ücretli cron/worker yok. Gerçek ortamda ayrı onayla.
 - Hesap işlemleri (`pnpm auth:bootstrap`, `pnpm auth:reset-password`) PHASE 12.1'den itibaren **sahip (owner) bağlantısıyla** çalışır (D-144): çalışma zamanı rolü personel hesabı/credential yazamaz. Neon'da migration 0011 uygulanmadan önce de bu komutlar sahip bağlantısıyla çalışır (davranış aynı).
+
+## 7. Parçalı yükleme staging'i (PHASE 12.2 — D-156)
+- `pnpm ops:upload-staging-cleanup` — dry-run: süresi dolmuş açık oturum, kirası geçmiş FINALIZING ve silinebilir sonlanmış metadata sayıları. `--apply`: süresi dolmuş açık oturumları EXPIRED yapar (parçalar silinir), 24 saatten eski sonlanmış metadata'yı siler. FINALIZING'e, dosya kayıtlarına ve `storage_write_attempts`'a dokunmaz. Runtime rolüyle; çıktı yalnızca sayı.
+- Kalıcı FINALIZING: durum sorgusu/başlatma dosya kaydıyla yakınsatır; dosya `UPLOAD_PENDING` ve süresi geçmişse EXPIRED olur (BR-43 ile aynı), olası nesne `pnpm storage:cleanup` ile versiyona özgü silinir; UNKNOWN girişimler §5'e göre.
+- Migration 0012 uygulama (ayrı onay; kod dağıtımından önce — aksi hâlde silme talebi ve bağlantı iptali/yenilemesi hata verir, DEPLOYMENT §18): `pnpm db:migrate` (sahip rolü) → `pnpm db:verify` → yetki kontrolü (`upload_sessions` S/I/U/D, `upload_session_chunks` S/I/D). Geri alma: yeni migration ile iki tablo + iki fonksiyon kaldırılır (DATABASE_SCHEMA §9.16).

@@ -110,6 +110,13 @@ export type UploadDeps = {
    * kararını değiştirmez: başlatma her durumda kalıcı çite (`beginStorageWrite`) tabidir.
    */
   readonly beforeStorageWrite?: () => Promise<void>;
+  /**
+   * PHASE 12.2 (D-154): parçalı yüklemenin tamamlama çiti. Rezervasyon transaction'ında, başvuru + evrak
+   * kilitlerinden SONRA ve dosya kilitlerinden ÖNCE çağrılır (kilit sırası: applications → requirements →
+   * upload_sessions → files → storage_quota_state). `false` → rezervasyon yapılmaz (`STATE_CHANGED`):
+   * oturum bu arada başarısız sayıldıysa duraklamış bir tamamlayıcı dosya kaydı/PUT üretemez.
+   */
+  readonly reservationFence?: (tx: Pick<Database, "select">) => Promise<boolean>;
 };
 
 export type UploadRequest = {
@@ -118,6 +125,11 @@ export type UploadRequest = {
   /** Sanitize edilmiş görünen ad (yalnızca metadata). */
   readonly filename: string;
   readonly bytes: Uint8Array;
+  /**
+   * PHASE 12.2: önceden ayrılmış dosya kimliği (parçalı yüklemede tamamlama talebinde üretilir; yanıt
+   * kaybolursa sonuç bu kimlikle sorgulanır). Yoksa rezervasyonda üretilir (tek istekli yol, değişmedi).
+   */
+  readonly fileId?: string;
 };
 
 const failure = (code: UploadFailureCode, pdfReason?: PdfRejection): UploadResult => ({
@@ -174,7 +186,7 @@ type Target = {
 };
 
 /** Evrak + başvurusu. Müşteri için kapsam oturumdaki başvuruyla sınırlıdır (başka başvuru → yok). */
-async function readTarget(
+export async function readTarget(
   tx: Pick<Database, "select">,
   actor: FileActor,
   requirementId: string,
@@ -331,6 +343,9 @@ async function reserve(
       return failure("NOT_ALLOWED");
     }
     if (target.version !== input.expectedVersion) return failure("CONFLICT");
+    if (deps.reservationFence && !(await deps.reservationFence(tx))) {
+      return failure("STATE_CHANGED");
+    }
 
     // BR-43: evrak başına en fazla bir devam eden yükleme. Süresi dolmuş yarım yükleme iptal edilir;
     // güncel olan varsa yeni istek reddedilir (iki paralel yükleme asla iki ACTIVE üretmez).
@@ -363,7 +378,7 @@ async function reserve(
     if (!fitsQuota(usage.total, input.bytes.byteLength, deps.quota))
       return failure("QUOTA_EXCEEDED");
 
-    const fileId = randomUUID();
+    const fileId = input.fileId ?? randomUUID();
     const attemptId = randomUUID();
     const key = buildObjectKey(target.applicationId, input.requirementId, fileId);
     await tx.insert(files).values({

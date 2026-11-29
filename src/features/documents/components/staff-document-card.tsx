@@ -45,7 +45,7 @@ export function StaffDocumentCard({
 }) {
   const active = versions.find((item) => item.isActive) ?? null;
   const canUpload = canUploadDocument("STAFF", applicationStatus, requirement.status);
-  const endpoint = `/api/documents/${requirement.id}/file`;
+  const documentEndpoint = `/api/documents/${requirement.id}`;
 
   return (
     <li className="grid min-w-0 gap-3 rounded-lg border p-4" data-testid="staff-document">
@@ -167,7 +167,7 @@ export function StaffDocumentCard({
 
       {canUpload ? (
         <PdfUpload
-          endpoint={endpoint}
+          documentEndpoint={documentEndpoint}
           expectedVersion={requirement.version}
           size="default"
           label={active ? messages.files.replaceButton : messages.files.uploadOnBehalf}

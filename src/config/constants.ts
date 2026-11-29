@@ -87,6 +87,39 @@ export const MAX_CONCURRENT_UPLOADS = 4;
 /** Görünen dosya adı üst sınırı (DB CHECK ile aynı). */
 export const MAX_FILENAME_LENGTH = 200;
 
+/**
+ * PHASE 12.2 (D-152…D-156): serverless istek gövdesi sınırı (Vercel 4,5 MB) ile uyumlu yükleme. İş sınırı
+ * `MAX_PDF_SIZE_BYTES` (10 485 760) DEĞİŞMEZ; hiçbir HTTP isteği 4 000 000 bayttan uzun gövde taşımaz.
+ * - ≤ `MAX_SINGLE_UPLOAD_BYTES`: mevcut tek istekli yükleme (ek staging/B2 çağrısı yok).
+ * - > `MAX_SINGLE_UPLOAD_BYTES`: ayrı HTTP istekleriyle sıralı parçalar (ham ikili gövde; base64 yok),
+ *   geçici Neon staging (bytea) → tamamlamada birleştirme + tam doğrulama + TEK B2 PUT.
+ * Parça sayısı sunucuda hesaplanır: ⌈boyut / UPLOAD_CHUNK_BYTES⌉ ≤ `MAX_UPLOAD_CHUNKS` (10 MiB → 3).
+ */
+export const MAX_SINGLE_UPLOAD_BYTES = 4_000_000;
+export const UPLOAD_CHUNK_BYTES = 4_000_000;
+export const MAX_UPLOAD_CHUNKS = 3;
+/** Parçalı yükleme oturumunun sabit ömrü (oluşturmadan itibaren; uzatılmaz). */
+export const UPLOAD_STAGING_TTL_SECONDS = 30 * 60;
+/**
+ * Tüm açık parçalı oturumların beyan edilen toplam boyutu (global staging bütçesi, 32 MiB). Her oturum
+ * > 4 000 000 bayt olduğundan aynı anda en fazla 8 açık oturum olabilir → temizlik doğal olarak sınırlı.
+ */
+export const UPLOAD_STAGING_GLOBAL_MAX_BYTES = 32 * 1024 * 1024;
+/**
+ * Tamamlama talebinden (`FINALIZING`) sonra dosya kaydı hiç oluşmadıysa (süreç rezervasyondan önce
+ * durdu) oturum bu süreden sonra başarısız sayılabilir. Rezervasyon aynı oturum satırını kilitleyip
+ * durumu yeniden doğruladığından süre kanıt değil, yalnızca yakınsama eşiğidir (duraklamış işçi yazamaz).
+ */
+export const UPLOAD_FINALIZE_LEASE_SECONDS = 10 * 60;
+/** Sonlanmış oturum metadata'sı (dosya adı YOK — sonlanırken silinir) bu süre sonra silinir. */
+export const UPLOAD_SESSION_RETENTION_SECONDS = 24 * 60 * 60;
+/**
+ * Parçalı yükleme kontrol istekleri (parça, tamamlama, durum, iptal) aktör başına. Yeni yükleme
+ * başlatma `FILE_UPLOAD_RATE_LIMIT`'e sayılır (parçalı yol yükleme sınırını aşamaz). Gerekçe: meşru bir
+ * yükleme ≤ 3 parça + 1 tamamlama + birkaç durum sorgusu ≈ 8 istek → 30 yükleme × 8 = 240.
+ */
+export const FILE_UPLOAD_CONTROL_RATE_LIMIT = { max: 240, windowSeconds: 60 * 60 } as const;
+
 /** Yapısal PDF doğrulama kaynak sınırları (D-099). Aşılırsa `RESOURCE_LIMIT`. */
 export const PDF_VALIDATION_LIMITS = {
   timeoutMs: 20_000,

@@ -45,13 +45,16 @@ import {
  * istemciden aktör, rol veya başvuru kimliği alınmaz.
  */
 
-function actorKey(actor: FileActor, kind: "upload" | "download" | "range") {
+export function actorKey(
+  actor: FileActor,
+  kind: "upload" | "upload-control" | "download" | "range",
+) {
   return actor.kind === "STAFF"
     ? `files:${kind}:user:${actor.userId}`
     : `files:${kind}:token:${actor.tokenId}`;
 }
 
-async function withinUploadRateLimit(actor: FileActor): Promise<boolean> {
+export async function withinUploadRateLimit(actor: FileActor): Promise<boolean> {
   const limit = FILE_UPLOAD_RATE_LIMIT;
   const count = await hitRateLimitCounter(getDb(), actorKey(actor, "upload"), limit.windowSeconds);
   return count <= limit.max;

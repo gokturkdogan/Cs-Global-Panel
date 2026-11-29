@@ -7,6 +7,7 @@ import {
   ALLOWED_FILE_MIME,
   MAX_CONCURRENT_UPLOADS,
   MAX_PDF_SIZE_BYTES,
+  MAX_SINGLE_UPLOAD_BYTES,
   UPLOAD_REQUEST_TIMEOUT_MS,
 } from "@/config/constants";
 import { messages } from "@/lib/messages";
@@ -17,6 +18,7 @@ import { isTrustedRequestOrigin } from "@/server/security/request-origin";
 import { contentDisposition, sanitizeFilename } from "./domain/filename";
 import { contentRangeHeader, unsatisfiedRangeHeader } from "./domain/byte-range";
 import type { FileDisposition, OpenedFile, OpenFileFailure, UploadFailureCode } from "./service";
+import type { SessionFailure } from "./upload-sessions";
 
 /**
  * Dosya Route Handler'larının ortak HTTP katmanı (PHASE 08, D-100). Proxy bu yolları kapsamaz
@@ -82,7 +84,11 @@ export type BodyCheck =
   | { readonly ok: true; readonly sizeBytes: number }
   | { readonly ok: false; readonly response: NextResponse };
 
-/** Başlık ön kontrolü: içerik türü PDF, `Content-Length` zorunlu, 1…10 485 760 bayt. */
+/**
+ * Başlık ön kontrolü (tek istekli yol): içerik türü PDF, `Content-Length` zorunlu, 1…10 485 760 bayt.
+ * PHASE 12.2 (D-152): tek istek en fazla `MAX_SINGLE_UPLOAD_BYTES` (4 000 000) taşır — daha büyük dosya
+ * parçalı yolla gelir (`CHUNKED_UPLOAD_REQUIRED`; gövde okunmaz). Barındırmadan bağımsız aynı sözleşme.
+ */
 export function checkUploadHeaders(request: NextRequest): BodyCheck {
   const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
   if (type !== ALLOWED_FILE_MIME) {
@@ -98,7 +104,49 @@ export function checkUploadHeaders(request: NextRequest): BodyCheck {
   if (sizeBytes > MAX_PDF_SIZE_BYTES) {
     return { ok: false, response: errorJson(413, "TOO_LARGE", messages.files.tooLarge) };
   }
+  if (sizeBytes > MAX_SINGLE_UPLOAD_BYTES) {
+    return {
+      ok: false,
+      response: errorJson(413, "CHUNKED_UPLOAD_REQUIRED", messages.files.chunkedRequired),
+    };
+  }
   return { ok: true, sizeBytes };
+}
+
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+/** Parça isteği başlıkları: ham ikili gövde, beyan edilen uzunluk ve parça özeti (SHA-256, hex). */
+export function readChunkHeaders(
+  request: NextRequest,
+): { ok: true; declared: number; sha256: string } | { ok: false; response: NextResponse } {
+  const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+  if (type !== "application/octet-stream") {
+    return { ok: false, response: errorJson(415, "UNSUPPORTED_MEDIA_TYPE", messages.files.notPdf) };
+  }
+  const declared = request.headers.get("content-length");
+  if (declared === null || !/^[0-9]{1,9}$/.test(declared)) {
+    return { ok: false, response: errorJson(411, "LENGTH_REQUIRED", messages.files.unavailable) };
+  }
+  const sha256 = request.headers.get("x-chunk-sha256")?.toLowerCase() ?? "";
+  if (!SHA256_HEX.test(sha256)) {
+    return { ok: false, response: errorJson(400, "VALIDATION", messages.common.validation) };
+  }
+  return { ok: true, declared: Number(declared), sha256 };
+}
+
+/** Küçük JSON gövdesi (başlatma): `Content-Length` zorunlu ve ≤ `maxBytes`; gerçek okunan bayt sınırlı. */
+export async function readSmallJson(request: NextRequest, maxBytes: number): Promise<unknown> {
+  const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+  const declared = Number(request.headers.get("content-length") ?? "NaN");
+  if (type !== "application/json" || !Number.isInteger(declared) || declared < 2) return null;
+  if (declared > maxBytes) return null;
+  const body = await readBoundedBody(request, declared);
+  if (!body.ok) return null;
+  try {
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body.bytes)) as unknown;
+  } catch {
+    return null;
+  }
 }
 
 export type BodyRead =
@@ -211,14 +259,59 @@ const FAILURES: Record<Exclude<UploadFailureCode, "INVALID_PDF">, [number, strin
   INTERNAL: [500, messages.files.unavailable],
 };
 
-export function uploadFailureResponse(code: UploadFailureCode, pdfReason?: PdfRejection) {
+/** Yükleme hata kodunun HTTP durumu ve Türkçe mesajı (tek istekli ve parçalı yol ortak). */
+export function uploadFailureDetails(
+  code: UploadFailureCode,
+  pdfReason?: PdfRejection,
+): readonly [number, string] {
   if (code === "INVALID_PDF") {
     const reason = pdfReason ?? "MALFORMED";
-    return errorJson(422, reason, `${PDF_MESSAGES[reason]} ${messages.files.keptPrevious}`);
+    return [422, `${PDF_MESSAGES[reason]} ${messages.files.keptPrevious}`];
   }
   const [status, message] = FAILURES[code];
   const keep = status === 404 || code === "ACCESS_ENDED" ? "" : ` ${messages.files.keptPrevious}`;
-  return errorJson(status, code, `${message}${keep}`);
+  return [status, `${message}${keep}`];
+}
+
+export function uploadFailureResponse(code: UploadFailureCode, pdfReason?: PdfRejection) {
+  const [status, message] = uploadFailureDetails(code, pdfReason);
+  return errorJson(status, code === "INVALID_PDF" ? (pdfReason ?? "MALFORMED") : code, message);
+}
+
+/** Parçalı yükleme oturumu hatasının HTTP durumu ve Türkçe mesajı (iç ayrıntı yok). */
+export function sessionFailureDetails(failure: SessionFailure): readonly [number, string] {
+  switch (failure.code) {
+    case "VALIDATION":
+      return [400, messages.common.validation];
+    case "CAPACITY":
+      return [503, messages.files.uploadCapacity];
+    case "EXPIRED":
+      return [410, messages.files.uploadExpired];
+    case "CANCELLED":
+      return [409, messages.files.uploadCancelled];
+    case "FINALIZING":
+      return [202, messages.files.uploadUncertain];
+    case "SESSION_CLOSED":
+      return [409, messages.files.conflict];
+    case "INCOMPLETE":
+    case "CHUNK_CONFLICT":
+      return [409, messages.files.transferMismatch];
+    case "TRANSFER_MISMATCH":
+      return [422, messages.files.transferMismatch];
+    default:
+      return uploadFailureDetails(failure.code, failure.pdfReason);
+  }
+}
+
+export function sessionFailureResponse(failure: SessionFailure): NextResponse {
+  const [status, message] = sessionFailureDetails(failure);
+  const code = failure.code === "INVALID_PDF" ? (failure.pdfReason ?? "MALFORMED") : failure.code;
+  return json(status, {
+    ok: false,
+    code,
+    message,
+    ...(failure.receivedChunks ? { receivedChunks: failure.receivedChunks } : {}),
+  });
 }
 
 export function bodyFailureResponse(code: "TOO_LARGE" | "LENGTH_MISMATCH" | "ABORTED" | "TIMEOUT") {

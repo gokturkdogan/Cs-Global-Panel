@@ -1,34 +1,30 @@
 "use client";
 
-import { CheckCircle2, TriangleAlert, Upload } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useId, useRef, useState, useSyncExternalStore } from "react";
+import { CheckCircle2, RotateCw, TriangleAlert, Upload, X } from "lucide-react";
+import { useId, useRef, useSyncExternalStore } from "react";
 
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { ALLOWED_FILE_EXTENSION, MAX_PDF_SIZE_BYTES } from "@/config/constants";
 import { messages } from "@/lib/messages";
 
+import { isBusyPhase, isCancellablePhase, useUpload, type UploadPhase } from "./upload-queue";
+
 /**
- * PDF yükleme bileşeni (PHASE 08; müşteri paneli ve personel paneli ortak). Gerçek ilerleme:
- * tarayıcı → sunucu bayt aktarımı `XMLHttpRequest.upload.onprogress` ile; aktarım %100 olduğunda
- * "Kontrol ediliyor ve kaydediliyor" gösterilir — "Yüklendi" YALNIZCA sunucu aktivasyonu commit
- * edip başarı döndürdükten sonra. Sahte zamanlayıcı ilerlemesi yok. İstemci ön kontrolü (uzantı, boyut,
- * `%PDF-` imzası) yalnızca kullanıcı deneyimidir; güvenlik sınırı sunucudadır. Yükleme sırasında buton
- * pasiftir (çift gönderim yok). Başarıda sayfa sunucudan yenilenir (gerçek DB durumu).
+ * PDF yükleme bileşeni (PHASE 08; müşteri paneli ve personel paneli ortak). PHASE 12.2: dosya sayfa
+ * düzeyindeki sıralı kuyruğa eklenir (`UploadQueueProvider`); aynı anda tek dosya yüklenir. Gerçek
+ * ilerleme `XMLHttpRequest.upload.onprogress` ile (parçalı yolda tüm parçaların toplamı); aktarım
+ * bitince "Dosya doğrulanıyor" gösterilir — "Yükleme tamamlandı" YALNIZCA sunucu aktivasyonu commit edip
+ * başarı döndürdükten sonra. Sahte zamanlayıcı ilerlemesi yok. İstemci ön kontrolü yalnızca kullanıcı
+ * deneyimidir; güvenlik sınırı sunucudadır. Yükleme sırasında buton pasiftir (çift gönderim yok); bekleyen
+ * veya gönderilmekte olan dosya iptal edilebilir, başarısız olan yeniden denenebilir.
  */
 
-type Phase =
-  | { readonly kind: "idle" }
-  | { readonly kind: "checking" }
-  | { readonly kind: "uploading"; readonly percent: number }
-  | { readonly kind: "processing" }
-  | { readonly kind: "done" }
-  | { readonly kind: "failed"; readonly message: string };
-
 type PdfUploadProps = {
-  /** Yükleme uç noktası (sunucuda üretilir; başvuru kimliği içermez — müşteri için bağlam + evrak). */
-  readonly endpoint: string;
+  /**
+   * Evrak uç noktası (sunucuda üretilir; başvuru kimliği içermez — müşteri için bağlam + evrak):
+   * `<uç nokta>/file` tek istekli yükleme, `<uç nokta>/uploads` parçalı yükleme.
+   */
+  readonly documentEndpoint: string;
   readonly expectedVersion: number;
   readonly label: string;
   /** Değiştirme onayı (personel): eski dosyanın geçmişte korunacağı bilgisi. */
@@ -38,86 +34,27 @@ type PdfUploadProps = {
 
 const noopSubscribe = () => () => undefined;
 
-async function precheck(file: File): Promise<string | null> {
-  if (!file.name.toLowerCase().endsWith(ALLOWED_FILE_EXTENSION)) return messages.files.notPdf;
-  if (file.size === 0) return messages.files.empty;
-  if (file.size > MAX_PDF_SIZE_BYTES) return messages.files.tooLarge;
-  const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
-  if (String.fromCharCode(...head) !== "%PDF-") return messages.files.notPdf;
-  return null;
-}
-
 export function PdfUpload({
-  endpoint,
+  documentEndpoint,
   expectedVersion,
   label,
   confirm,
   size = "lg",
 }: PdfUploadProps) {
-  const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
-  const busy = useRef(false);
   const statusId = useId();
-  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  const { item, start, cancel, recheck } = useUpload(documentEndpoint);
+  const phase: UploadPhase | null = item?.phase ?? null;
   // Hydration tamamlanmadan seçilen dosya olayı kaybolmasın: buton yalnızca istemci hazırken etkin.
   const hydrated = useSyncExternalStore(
     noopSubscribe,
     () => true,
     () => false,
   );
-  const working =
-    phase.kind === "checking" || phase.kind === "uploading" || phase.kind === "processing";
+  const working = phase !== null && isBusyPhase(phase);
 
   function openPicker() {
-    if (!busy.current) inputRef.current?.click();
-  }
-
-  async function onFile(file: File) {
-    if (busy.current) return;
-    busy.current = true;
-    setPhase({ kind: "checking" });
-    const problem = await precheck(file);
-    if (problem !== null) {
-      busy.current = false;
-      setPhase({ kind: "failed", message: problem });
-      return;
-    }
-    const request = new XMLHttpRequest();
-    request.open("POST", `${endpoint}?expectedVersion=${expectedVersion}`);
-    request.setRequestHeader("Content-Type", "application/pdf");
-    request.setRequestHeader("X-Upload-Filename", encodeURIComponent(file.name));
-    request.responseType = "json";
-    request.timeout = 180_000;
-    request.upload.onprogress = (event) => {
-      if (event.lengthComputable) {
-        setPhase({
-          kind: "uploading",
-          percent: Math.min(100, Math.floor((event.loaded * 100) / event.total)),
-        });
-      }
-    };
-    // Aktarım bitti ≠ kaydedildi: sunucu doğrulama + storage + aktivasyon sürüyor.
-    request.upload.onload = () => setPhase({ kind: "processing" });
-    const finish = (next: Phase) => {
-      busy.current = false;
-      setPhase(next);
-    };
-    request.onload = () => {
-      const body = request.response as { ok?: boolean; message?: string } | null;
-      if (request.status === 200 && body?.ok === true) {
-        finish({ kind: "done" });
-        router.refresh();
-        return;
-      }
-      finish({
-        kind: "failed",
-        message: body?.message ?? `${messages.files.unavailable} ${messages.files.keptPrevious}`,
-      });
-    };
-    request.onerror = () => finish({ kind: "failed", message: messages.files.network });
-    request.ontimeout = () => finish({ kind: "failed", message: messages.files.network });
-    setPhase({ kind: "uploading", percent: 0 });
-    request.send(file);
+    if (!working) inputRef.current?.click();
   }
 
   const trigger = (
@@ -147,7 +84,7 @@ export function PdfUpload({
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
-          if (file) void onFile(file);
+          if (file) start(file, expectedVersion);
         }}
       />
       <div className="flex flex-wrap items-center gap-2">
@@ -173,59 +110,119 @@ export function PdfUpload({
         className="grid gap-1.5 text-sm"
         data-testid="pdf-upload-status"
       >
-        {phase.kind === "checking" ? (
-          <span className="text-muted-foreground">{messages.files.stateChecking}</span>
+        <PhaseStatus phase={phase} />
+      </div>
+      <div className="flex flex-wrap gap-2 empty:hidden" data-testid="pdf-upload-actions">
+        {phase !== null && isCancellablePhase(phase) ? (
+          <Button type="button" size="sm" variant="ghost" onClick={cancel}>
+            <X aria-hidden="true" />
+            {messages.files.cancelUpload}
+          </Button>
         ) : null}
-        {phase.kind === "uploading" ? (
-          <>
-            <span className="text-foreground tabular-nums">
-              {messages.files.stateUploading} — %{phase.percent}
-            </span>
-            <progress
-              className="h-2 w-full accent-primary"
-              max={100}
-              value={phase.percent}
-              aria-label={messages.files.stateUploading}
-            />
-          </>
+        {item !== null &&
+        (phase?.kind === "failed" || phase?.kind === "cancelled" || phase?.kind === "expired") ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => start(item.file, expectedVersion)}
+          >
+            <RotateCw aria-hidden="true" />
+            {messages.files.retryUpload}
+          </Button>
         ) : null}
-        {phase.kind === "processing" ? (
-          <>
-            <span className="text-foreground">{messages.files.stateProcessing}</span>
-            <progress
-              className="h-2 w-full accent-primary"
-              aria-label={messages.files.stateProcessing}
-            />
-            <span className="text-xs text-muted-foreground">
-              {messages.files.stateProcessingHint}
-            </span>
-          </>
-        ) : null}
-        {phase.kind === "uploading" || phase.kind === "processing" ? (
-          <UploadSteps current={phase.kind === "uploading" ? 0 : 1} />
-        ) : null}
-        {phase.kind === "done" ? (
-          <span className="flex items-center gap-1.5 font-medium text-success-strong">
-            <CheckCircle2 aria-hidden="true" className="size-4" />
-            {messages.files.stateDone}
-          </span>
-        ) : null}
-        {phase.kind === "failed" ? (
-          <span className="flex items-start gap-1.5 text-destructive wrap-anywhere">
-            <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <span>
-              <strong className="font-medium">{messages.files.stateFailed}: </strong>
-              {phase.message}
-            </span>
-          </span>
+        {phase?.kind === "uncertain" && !phase.polling ? (
+          <Button type="button" size="sm" variant="ghost" onClick={recheck}>
+            <RotateCw aria-hidden="true" />
+            {messages.files.recheckUpload}
+          </Button>
         ) : null}
       </div>
     </div>
   );
 }
 
+function PhaseStatus({ phase }: { readonly phase: UploadPhase | null }) {
+  if (phase === null) return null;
+  switch (phase.kind) {
+    case "queued":
+      return <span className="text-muted-foreground">{messages.files.stateQueued}</span>;
+    case "checking":
+      return <span className="text-muted-foreground">{messages.files.stateChecking}</span>;
+    case "uploading":
+      return (
+        <>
+          <span className="text-foreground tabular-nums">
+            {messages.files.stateUploading} — %{phase.percent}
+          </span>
+          <progress
+            className="h-2 w-full accent-primary"
+            max={100}
+            value={phase.percent}
+            aria-label={messages.files.stateUploading}
+          />
+          <UploadSteps current={0} />
+        </>
+      );
+    case "processing":
+      return (
+        <>
+          <span className="text-foreground">{messages.files.stateProcessing}</span>
+          <progress
+            className="h-2 w-full accent-primary"
+            aria-label={messages.files.stateProcessing}
+          />
+          <span className="text-xs text-muted-foreground">
+            {messages.files.stateProcessingHint}
+          </span>
+          <UploadSteps current={1} />
+        </>
+      );
+    case "uncertain":
+      return (
+        <span className="flex items-start gap-1.5 text-foreground wrap-anywhere">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>
+            <strong className="font-medium">{messages.files.stateUncertain}: </strong>
+            {messages.files.uploadUncertain}
+          </span>
+        </span>
+      );
+    case "done":
+      return (
+        <span className="flex items-center gap-1.5 font-medium text-success-strong">
+          <CheckCircle2 aria-hidden="true" className="size-4" />
+          {messages.files.stateDone}
+        </span>
+      );
+    case "cancelled":
+      return <span className="text-muted-foreground">{messages.files.stateCancelled}</span>;
+    case "expired":
+      return (
+        <span className="flex items-start gap-1.5 text-destructive wrap-anywhere">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>
+            <strong className="font-medium">{messages.files.stateExpired}: </strong>
+            {messages.files.uploadExpired}
+          </span>
+        </span>
+      );
+    case "failed":
+      return (
+        <span className="flex items-start gap-1.5 text-destructive wrap-anywhere">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>
+            <strong className="font-medium">{messages.files.stateFailed}: </strong>
+            {phase.message}
+          </span>
+        </span>
+      );
+  }
+}
+
 /**
- * Yükleme aşamaları (PHASE 11, 11.C): Gönderiliyor → Kontrol ediliyor ve kaydediliyor → Yüklendi.
+ * Yükleme aşamaları (PHASE 11, 11.C; PHASE 12.2 metinleri): Yükleniyor → Dosya doğrulanıyor →
+ * Yükleme tamamlandı.
  * Yalnızca gerçek olaylarla ilerler (aktarım bitti / sunucu yanıtı); süre tahmini veya sahte yüzde yok.
  */
 function UploadSteps({ current }: { readonly current: 0 | 1 }) {

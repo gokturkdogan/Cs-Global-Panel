@@ -121,7 +121,7 @@ export function DocumentCard({
       ) : null}
       {canUpload ? (
         <PdfUpload
-          endpoint={`/api/portal/${context}/documents/${document.requirementId}/file`}
+          documentEndpoint={`/api/portal/${context}/documents/${document.requirementId}`}
           expectedVersion={document.version}
           label={file ? messages.files.replaceButton : messages.files.uploadButton}
         />

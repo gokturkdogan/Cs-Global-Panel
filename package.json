@@ -41,6 +41,7 @@
     "storage:verify": "node scripts/storage/verify.ts",
     "storage:inspect": "node scripts/storage/inspect.ts",
     "ops:rate-limit-cleanup": "node scripts/ops/rate-limit-cleanup.ts",
+    "ops:upload-staging-cleanup": "node scripts/ops/upload-staging-cleanup.ts",
     "storage:reconcile": "node scripts/storage/reconcile.ts",
     "storage:cleanup": "node scripts/storage/cleanup.ts"
   },

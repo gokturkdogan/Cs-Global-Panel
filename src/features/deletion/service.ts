@@ -24,6 +24,7 @@ import {
   auditLogs,
   storageWriteAttempts as attempts,
 } from "@/server/db/schema";
+import { cancelOpenUploadSessions } from "@/features/documents/upload-sessions";
 import { isStorageError } from "@/server/storage/errors";
 import { bumpAccountingEpoch, lockStorageQuota } from "@/server/storage/quota";
 import type { ObjectVersion, StorageAdapter } from "@/server/storage/types";
@@ -130,6 +131,14 @@ export async function requestApplicationDeletion(
         .where(
           and(eq(attempts.applicationId, input.applicationId), eq(attempts.state, "ADMITTED")),
         );
+      // PHASE 12.2 (D-155): açık parçalı yükleme oturumları iptal edilir, staging parçaları silinir → yeni
+      // parça/tamamlama kabul edilmez. Tamamlanmakta olanlar (FINALIZING) yukarıdaki yazım çitine ve
+      // rezervasyondaki silme kontrolüne tabidir.
+      await cancelOpenUploadSessions(
+        tx,
+        { applicationId: input.applicationId },
+        "APPLICATION_DELETION",
+      );
       // BR-104/BR-152: bağlantı iptali → tüm müşteri oturumları anında geçersiz (her istekte kontrol).
       await tx
         .update(tokens)

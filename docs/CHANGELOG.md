@@ -2,6 +2,24 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [PHASE 12.2 — Serverless Upload Compatibility] — 2026-11-29 (Product Owner onayı bekliyor)
+
+### Added
+- Parçalı PDF yükleme (D-152…D-156): 4 000 000 bayttan büyük PDF'ler (≤ 10 485 760) ≤ 3 ham ikili parça + tamamlama ile; geçici Neon staging (`upload_sessions`, `upload_session_chunks` — migration **0012**, yalnızca izole DB'de uygulandı); tek B2 PUT; personel ve müşteri için 8 route (`…/uploads`, `…/chunks/[index]`, `…/finalize`, durum/iptal).
+- Sayfa düzeyinde sıralı yükleme kuyruğu (`UploadQueueProvider`), dosya başına ilerleme/iptal/tekrar deneme, "3 / 10 dosya yüklendi" özeti, kaybolan tamamlama yanıtında durum sorgusu.
+- `pnpm ops:upload-staging-cleanup` (varsayılan dry-run).
+- OD-30 (ilk teknik dağıtım Vercel Hobby; ticari olmayan kullanım kısıtı belgelendi).
+- Testler: `tests/unit/chunk-layout.test.ts`, `tests/integration/upload-staging.test.ts`, `tests/e2e/chunked-upload.spec.ts`, `tests/support/staging-slots.ts`.
+
+### Changed
+- Tek istekli yükleme > 4 000 000 baytı gövdeyi okumadan `413 CHUNKED_UPLOAD_REQUIRED` ile reddeder (iş sınırı 10 MiB değişmedi).
+- Yükleme durum metinleri ve hata mesajları Product Owner metinleriyle (`messages.files`).
+- Silme talebi ve bağlantı iptali/yenilemesi açık parçalı yükleme oturumlarını iptal eder.
+- `uploadDocumentFile`: isteğe bağlı önceden ayrılmış dosya kimliği ve rezervasyon çiti (tek istekli yol davranışı değişmedi).
+
+### Not applied
+- Migration 0012 `neondb`'ye uygulanmadı; deployment yok; gerçek B2 çağrısı yok; commit/push yok.
+
 ## [PHASE 12.1 — Backblaze nihai kabul] — 2026-11-28
 
 ### Changed

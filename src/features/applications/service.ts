@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq, isNull, sql } from "drizzle-orm";
 
+import { cancelOpenUploadSessions } from "@/features/documents/upload-sessions";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { messages } from "@/lib/messages";
 import {
@@ -528,6 +529,12 @@ export function revokeAccessLink(
         .update(tokens)
         .set({ revokedAt: sql`now()`, revokeReason: "REVOKED", revokedByUserId: actor.userId })
         .where(eq(tokens.id, token.id));
+      // PHASE 12.2: iptal edilen bağlantının açık parçalı yüklemeleri de sonlanır (staging silinir).
+      await cancelOpenUploadSessions(
+        tx,
+        { applicationId: input.applicationId, accessTokenId: token.id },
+        "ACCESS_REVOKED",
+      );
       await writeAuditLog(tx, {
         action: "ACCESS_LINK_REVOKED",
         actorType: "USER",
@@ -566,6 +573,11 @@ export function rotateAccessLink(
           .update(tokens)
           .set({ revokedAt: sql`now()`, revokeReason: "ROTATED", revokedByUserId: actor.userId })
           .where(eq(tokens.id, token.id));
+        await cancelOpenUploadSessions(
+          tx,
+          { applicationId: input.applicationId, accessTokenId: token.id },
+          "ACCESS_REVOKED",
+        );
       }
       const link = await issueToken(tx, env, input.applicationId, actor);
       await writeAuditLog(tx, {

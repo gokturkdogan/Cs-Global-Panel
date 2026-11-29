@@ -169,7 +169,7 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await expect(customer).toHaveURL(/\/portal\/[A-Za-z0-9_-]{22}$/);
     expect(customer.url()).not.toContain(token);
     await expect(customer.getByRole("heading", { level: 1 })).toContainText("Ece Kaya");
-    // 9. PDF yükleme (ilerleme → "Yüklendi").
+    // 9. PDF yükleme (ilerleme → "Yükleme tamamlandı").
     const docs = customer.getByTestId("portal-document");
     await choosePdf(docs.nth(0), "pasaport.pdf");
     await choosePdf(docs.nth(1), "dokum-v1.pdf");

@@ -134,6 +134,7 @@ pnpm perf:isolated               # PHASE 11 ölçümü: sayfa vitals, ağ, SQL �
 pnpm perf:db:isolated            # PHASE 11 ölçümü: EXPLAIN ANALYZE (100/1k/10k başvuru) + sağlayıcı trafiği B11–B16
 pnpm storage:inspect             # PHASE 12: salt okunur Backblaze denetimi (anahtar kapsamı, bucket ayarları)
 pnpm ops:rate-limit-cleanup      # PHASE 12.1: süresi dolmuş rate-limit satırları (varsayılan dry-run; --apply)
+pnpm ops:upload-staging-cleanup  # PHASE 12.2: süresi dolmuş parçalı yükleme staging'i (varsayılan dry-run; --apply)
 ```
 
 Ortak veritabanında mutasyon testleri yalnızca geri alınan transaction'larda çalışır; commit eden testler yalnızca izole ortamda.

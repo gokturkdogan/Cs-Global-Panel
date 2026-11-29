@@ -1,9 +1,12 @@
 # Proje Durumu
 
-> Her faz sonunda güncellenir. Son güncelleme: **2026-11-27** (PHASE 12.1 sonu)
+> Her faz sonunda güncellenir. Son güncelleme: **2026-11-29** (PHASE 12.2 sonu — onay bekliyor)
 
 ## Current Phase
-**PHASE 12.1 — Targeted Security Remediation & Final Verification**
+**PHASE 12.2 — Serverless Upload Compatibility**
+Phase Status: **Geliştirme ve izole doğrulama tamamlandı — Product Owner onayı bekleniyor.** D-152…D-156 **Proposed** (D-153 ek risk kabulü gerektirir: staging baytlarının Neon WAL/geçmiş penceresinde kalması). OD-30 (ilk teknik dağıtım Vercel Hobby, ticari olmayan kullanım kısıtı) kaydedildi. Migration 0012 yalnızca izole DB'de; **`neondb`'ye uygulanmadı** (kod dağıtımından önce ayrı onayla uygulanmalı — aksi hâlde parçalı yükleme, silme talebi ve bağlantı iptali/yenilemesi çalışmaz; DEPLOYMENT §18). Deployment yok; gerçek B2 çağrısı yok. Production: **NO-GO** (PB-01 açık). PHASE 13 başlatılmadı.
+
+Önceki faz — **PHASE 12.1 — Targeted Security Remediation & Final Verification**
 Phase Status: **PHASE 12.1 — kararlar onaylandı; migration 0011 `neondb`'ye uygulandı ve doğrulandı (2026-11-27). Nihai production doğrulamaları tamamlanmadı** (yeni B2 anahtarı, Checkpoint B, gerçek cihaz, hosting, KVKK, risk kabulleri). Rapor: [SECURITY_AUDIT.md](SECURITY_AUDIT.md) §8. Production: **NO-GO**. PHASE 12 değerlendirildi; nihai onay PHASE 12.1 sonrası. D-141, D-144 ACCEPTED; D-143, D-145 CONDITIONALLY ACCEPTED; PB-12, PB-13 kabul edilmiş blocker. **OD-28 ACCEPTED (2026-11-28):** ilk lansman ücretsiz plan, 9 GB / 8 GB; 100 / 90 GB lansman sonrası. **SEC-01 FIXED & VERIFIED** (B2 anahtar yenileme). **OD-27 ACCEPTED (2026-11-27):** uygulamaya özel yedek/geri yükleme altyapısı kapsam dışı — D-142 SUPERSEDED, D-148 WITHDRAWN, `test:restore-drill` ve `ops:post-restore` kaldırıldı; PB-08 ve PB-12 kalan risk / kullanıcı kabulü. PHASE 13 başlatılmadı.
 
 ## Completed Phases
@@ -197,7 +200,14 @@ Blocker dışı açık doğrulamalar: gerçek cihaz + WhatsApp (VERIFICATION_PLA
 5. **Production/staging URL'inde** gerçek cihaz + WhatsApp kontrol listesi (ara sayfa adımı dahil).
 6. **Nihai GO/NO-GO** kararı.
 
-## Latest Verification Results (2026-11-28, PHASE 12.1 — SEC-19 + Checkpoint B 2. çalıştırma)
+## Latest Verification Results (2026-11-29, PHASE 12.2)
+- lint ✓ · typecheck ✓ · format:check ✓ · unit 545/545 · db:check ✓ · build ✓ (8 yeni route) · check:bundle ✓ · audit: 1 moderate (esbuild ← drizzle-kit, geliştirme; yüksek/kritik yok).
+- Integration (izole Docker): 314 geçti / 10 atlandı (yeni `upload-staging.test.ts` 35 test: A–G + M ölçümleri + CLI). Mutasyon kontrolleri: rezervasyon çiti kapatılınca E testi düştü; kuyruk sıralaması bozulunca E2E çoklu dosya testi düştü.
+- E2E (izole, 4 proje): 1. tam çalıştırma 584/1 başarısız/123 atlandı (Mobile Safari iptal testi — tıklama düzen kayması sırasında; ayrıca paralel projeler global 32 MiB staging bütçesini paylaşınca CAPACITY gözlendi → test tarafında 3 yuvalı DB danışma kilidi semaforu + kararlı düzen ön koşulu); tek kilitli ara deneme 578/10 kilit-bekleme zaman aşımı; düzeltme sonrası iki ardışık tam çalıştırma **585/0/123** ve **585/0/123**. Parçalı spec tek worker ile 3 tekrar × 4 proje 51/0/9.
+- Neon: `pnpm test:integration` bekleyen migration (0012) nedeniyle başlamadı (D-149 koruması) — Neon'a hiçbir yazım/migration yapılmadı; Neon E2E çalıştırılmadı.
+- Ölçümler (yerel izole, sahte depolama; Vercel ölçümü değildir): PHASE 12.2 raporu.
+
+## Previous Verification Results (2026-11-28, PHASE 12.1 — SEC-19 + Checkpoint B 2. çalıştırma)
 - **SEC-19 FIXED & VERIFIED:** `isolated-db.ts` alt süreç hatalarını yalnızca çıkış koduyla yazar; regresyon testi düzeltme öncesi düştü/sonrası geçti; normal yol 35/35; unit 519/519, lint ve typecheck temiz.
 - **Checkpoint B 2. çalıştırma (B5–B7):** B5 PASS (silme işareti + uygulama kalıcı silme + kontrol nesnesi + muhasebe), B7 PASS (üç yol da HTTP 401), B6 sözleşme uyuşmazlığı: gerçek B2 var olmayan nesne/yanlış versiyon için 403 AccessDenied (404 değil) — güvenlik özellikleri PASS (yanlış içerik teslimi yok, UNKNOWN korunur). Temizlik PASS (0/0). 43 istek; iki çalıştırma toplamı 94. Durma kuralı sapması kayda geçti. Geçici düzenek depodan kaldırıldı. Neon'a erişim yok. PB-13 PARTIALLY VERIFIED.
 

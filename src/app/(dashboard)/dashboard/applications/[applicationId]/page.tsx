@@ -17,6 +17,10 @@ import { DeletionDangerZone } from "@/features/deletion/components/deletion-dang
 import { DeletionProgressCard } from "@/features/deletion/components/deletion-progress-card";
 import { getDeletionProgress, type DeletionProgress } from "@/features/deletion/queries";
 import { StaffDocumentCard } from "@/features/documents/components/staff-document-card";
+import {
+  UploadQueueProvider,
+  UploadQueueSummary,
+} from "@/features/documents/components/upload-queue";
 import { RequirementSummary } from "@/features/applications/components/requirement-summary";
 import { getApplicationFileVersions } from "@/features/documents/queries";
 import { InternalNotesSection } from "@/features/internal-notes/components/internal-notes-section";
@@ -219,18 +223,21 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
         <RequirementSummary
           statuses={application.requirements.map((requirement) => requirement.status)}
         />
-        <ol className="grid gap-3" data-testid="application-requirements">
-          {application.requirements.map((requirement, index) => (
-            <StaffDocumentCard
-              key={requirement.id}
-              index={index}
-              requirement={requirement}
-              applicationStatus={application.status}
-              versions={fileVersions.get(requirement.id) ?? []}
-              reviews={workflow.reviewsByRequirement.get(requirement.id) ?? []}
-            />
-          ))}
-        </ol>
+        <UploadQueueProvider>
+          <UploadQueueSummary />
+          <ol className="grid gap-3" data-testid="application-requirements">
+            {application.requirements.map((requirement, index) => (
+              <StaffDocumentCard
+                key={requirement.id}
+                index={index}
+                requirement={requirement}
+                applicationStatus={application.status}
+                versions={fileVersions.get(requirement.id) ?? []}
+                reviews={workflow.reviewsByRequirement.get(requirement.id) ?? []}
+              />
+            ))}
+          </ol>
+        </UploadQueueProvider>
       </section>
 
       <section

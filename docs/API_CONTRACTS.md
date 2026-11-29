@@ -157,6 +157,15 @@ Better Auth HTTP route'u yoktur; tüm `/api/auth/*` istekleri 404 döner. Person
 - Başlıklar: `no-store`, `no-referrer`, `nosniff`, `X-Frame-Options: DENY`, CSP `default-src 'none'`.
 - **Superseded:** önceki `POST /api/uploads` (Vercel Blob `handleUpload` token + callback) — OD-25.
 
+### 4.2a Parçalı PDF yükleme (PHASE 12.2 — D-152…D-156)
+Taban: `/api/documents/[requirementId]/uploads` (personel) · `/api/portal/[context]/documents/[requirementId]/uploads` (müşteri). Tüm istekler aynı köken (`Origin` zorunlu → 403), kimlik her istekte (401), kapsam dışı → 404; yanıtlar `no-store` JSON (iç ayrıntı yok).
+- `POST …/uploads` — JSON `{expectedVersion, sizeBytes, sha256, filename}` (`.strict()`, gövde ≤ 4096 bayt). 201 `{sessionId, chunkSize, chunkCount, expiresAt}`. 400 `VALIDATION`/`SINGLE_UPLOAD_REQUIRED`/`EMPTY`, 413 `TOO_LARGE`, 409 `CONFLICT`/`UPLOAD_IN_PROGRESS`/`NOT_ALLOWED`, 429, 503 `CAPACITY` (global staging bütçesi), 507 kota.
+- `PUT …/uploads/{sessionId}/chunks/{index}` — ham ikili gövde, `Content-Type: application/octet-stream`, `Content-Length` = sunucunun hesapladığı uzunluk, `X-Chunk-Sha256`. 200 `{receivedChunks, chunkCount}` veya `{duplicate: true}` (gövde okunmaz). 400 `VALIDATION`/`LENGTH_MISMATCH`/`CHECKSUM_MISMATCH`, 409 `CHUNK_CONFLICT`/`CANCELLED`/`FINALIZING`, 410 `EXPIRED`, 415, 422 `NOT_PDF` (ilk parça), 503 `BUSY`.
+- `POST …/uploads/{sessionId}/finalize` — gövdesiz. 200 tek istekli yükleme ile aynı DTO; 202 `FINALIZING` ("Yükleme sonucu kontrol ediliyor…"); 409 `INCOMPLETE` (+`receivedChunks`); 422 `TRANSFER_MISMATCH` veya PDF reddi; mevcut yükleme hata kodları.
+- `POST …/uploads/{sessionId}` — durum sorgusu: `{state, receivedChunks, chunkCount, fileId?, code?, message?}`.
+- `DELETE …/uploads/{sessionId}` — açık oturumu iptal; FINALIZING → 202 `FINALIZING`.
+- Tek istekli `POST …/file`: > 4 000 000 bayt → 413 `CHUNKED_UPLOAD_REQUIRED` (gövde okunmadan).
+
 ### 4.3 PDF görüntüleme/indirme — `GET|HEAD /api/files/[fileId]` (personel) · `GET|HEAD /api/portal/[context]/files/[fileId]` (müşteri) — **PHASE 08'de uygulandı (D-104); PHASE 11'de Range (D-135)**
 `?disposition=inline|attachment` (varsayılan attachment). İstek başlıkları: isteğe bağlı `Range: bytes=a-b | a- | -n` (tek aralık), `If-Range: "<etag>"`. [FILE_STORAGE.md](FILE_STORAGE.md) §3.
 - `200` tam akış (Range yok, bilinmeyen birim veya If-Range uyuşmazlığı) · `206` aralık (`Content-Range: bytes a-b/boyut`) · `416 RANGE_NOT_SATISFIABLE` (`Content-Range: bytes */boyut`; çoklu/bozuk/karşılanamaz aralık) · `401` · `404` (yetkisiz/kapsam dışı/aktif değil/eski versiyon (müşteri) — ayırt edilmez) · `409 CONTEXT_MISMATCH` (müşteri) · `429 RATE_LIMITED` · `502 INTEGRITY` (sağlayıcı yanıtı kayıtla eşleşmedi) · `503 STORAGE_LIMIT | STORAGE_UNAVAILABLE`.

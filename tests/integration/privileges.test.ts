@@ -39,6 +39,8 @@ const EXPECTED_PRIVILEGES: Record<string, Privilege[]> = {
   application_deletion_objects: ["SELECT", "INSERT", "UPDATE"],
   // PHASE 10.1 (D-121): yazım girişimleri — DELETE yok.
   storage_write_attempts: ["SELECT", "INSERT", "UPDATE"],
+  upload_sessions: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+  upload_session_chunks: ["SELECT", "INSERT", "DELETE"],
 };
 const ALL_PRIVILEGES = [
   "SELECT",
