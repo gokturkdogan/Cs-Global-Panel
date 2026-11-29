@@ -1,6 +1,5 @@
 import { Download, FileText, TriangleAlert } from "lucide-react";
 
-import { MAX_PDF_SIZE_BYTES } from "@/config/constants";
 import { DocumentStatusBadge } from "@/features/applications/components/document-status-badge";
 import { PdfUpload } from "@/features/documents/components/pdf-upload";
 import { PdfViewerDialog } from "@/features/documents/components/pdf-viewer/pdf-viewer-dialog";
@@ -11,8 +10,6 @@ import { messages } from "@/lib/messages";
 
 import type { CustomerDocument } from "../queries";
 import { RemoveFileButton } from "./remove-file-button";
-
-const MAX_PDF_MB = MAX_PDF_SIZE_BYTES / (1024 * 1024);
 
 /**
  * Evrak kartı (DESIGN_SYSTEM §7). Snapshot metinleri düz metin olarak (React metni, satır sonları
@@ -37,12 +34,14 @@ export function DocumentCard({
   const fileUrl = file ? `/api/portal/${context}/files/${file.id}` : null;
   return (
     <li
-      className="grid min-w-0 gap-3 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+      className="grid min-w-0 gap-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
       data-testid="portal-document"
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="min-w-0 text-lg leading-7 font-semibold wrap-anywhere">
-          <span className="mr-2 text-muted-foreground tabular-nums">{index + 1}.</span>
+      <div className="grid gap-2">
+        <h3 className="min-w-0 text-base leading-6 font-semibold wrap-anywhere">
+          <span className="mr-1.5 font-normal text-subtle-foreground tabular-nums">
+            {index + 1}.
+          </span>
           {document.title}
         </h3>
         <div className="flex flex-wrap gap-1.5">
@@ -53,7 +52,7 @@ export function DocumentCard({
       {document.revisionMessage ? (
         <p
           role="status"
-          className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3 text-base wrap-anywhere whitespace-pre-line text-warning-strong"
+          className="flex items-start gap-2 rounded-lg border border-warning-strong/25 bg-warning-soft p-3 text-base wrap-anywhere whitespace-pre-line text-warning-strong"
         >
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <span>{document.revisionMessage}</span>
@@ -65,8 +64,8 @@ export function DocumentCard({
         </p>
       ) : null}
       {document.instructions ? (
-        <details className="group rounded-lg border bg-muted/30 p-3" open>
-          <summary className="min-h-11 cursor-pointer content-center text-base font-medium text-foreground">
+        <details className="group rounded-lg bg-muted/50 px-3 py-1" open>
+          <summary className="min-h-11 cursor-pointer content-center text-sm font-medium text-foreground">
             Nasıl yüklemeliyim?
           </summary>
           <p
@@ -77,14 +76,8 @@ export function DocumentCard({
           </p>
         </details>
       ) : null}
-      <p className="text-sm text-muted-foreground">
-        Dosya türü: PDF · En fazla {MAX_PDF_MB} MB · Bu evrak için tek dosya
-      </p>
       {file && fileUrl ? (
-        <div
-          className="grid gap-2 rounded-lg border bg-muted/30 p-3"
-          data-testid="portal-active-file"
-        >
+        <div className="grid gap-2 rounded-lg bg-muted/50 p-3" data-testid="portal-active-file">
           <p className="flex min-w-0 items-start gap-2 text-base font-medium">
             <FileText aria-hidden="true" className="mt-1 size-5 shrink-0 text-primary" />
             <span className="min-w-0 wrap-anywhere" title={file.name}>
@@ -108,7 +101,7 @@ export function DocumentCard({
               href={`${fileUrl}?disposition=attachment`}
               download=""
               rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border bg-background px-4 text-base font-medium text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border-strong bg-card px-4 text-base font-medium text-foreground shadow-xs transition-colors duration-(--duration-fast) hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <Download aria-hidden="true" className="size-5" />
               İndir

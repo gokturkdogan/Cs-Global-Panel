@@ -9,6 +9,7 @@ import { connect, resolveDatabaseUrls } from "../../scripts/db/lib";
 import { fixtures } from "../support/pdf-fixtures";
 import { isIsolatedTestDatabase, ISOLATION_SKIP_REASON } from "../support/isolation";
 import { openCustomerLink } from "./customer-link";
+import { chooseOption } from "./form-controls";
 import { expect, test } from "./fixtures";
 
 /**
@@ -102,20 +103,23 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     // 1. ADMIN giriş. 2. Hizmetler menüsü yok; "yakında" hizmet seçilemez (başvuru oluşmaz).
     await signIn(page, admin);
     await page.goto("/dashboard/applications/new");
-    await page.locator("#application-serviceKey").selectOption({ label: "VİZE DANIŞMANLIK" });
-    await page
-      .locator("#application-serviceKey-1")
-      .selectOption({ label: "Arabistan Vizesi (yakında)" });
+    await chooseOption(page, page.locator("#application-serviceKey"), "VİZE DANIŞMANLIK");
+    await chooseOption(
+      page,
+      page.locator("#application-serviceKey-1"),
+      "Arabistan Vizesi (yakında)",
+    );
     await expect(page.getByTestId("service-coming-soon")).toHaveText(
       "Bu hizmet yakında verilecektir.",
     );
-    await page
-      .locator("#application-serviceKey")
-      .selectOption({ label: "YABANCI DANIŞMANLIK (yakında)" });
+    await chooseOption(
+      page,
+      page.locator("#application-serviceKey"),
+      "YABANCI DANIŞMANLIK (yakında)",
+    );
     await expect(page.getByTestId("service-coming-soon")).toBeVisible();
     await expect(page.locator("#application-serviceKey-1")).toHaveCount(0);
-    // 3–4. ADMIN çıkış (kaydedilmemiş değişiklik uyarısı tetiklenmesin diye seçim temizlenir).
-    await page.locator("#application-serviceKey").selectOption({ value: "" });
+    // 3–4. ADMIN çıkış.
     await signOut(page, admin.username);
 
     // 5. EMPLOYEE aynı giriş ekranından (zorunlu şifre değişimi yok).
@@ -126,9 +130,9 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await page.locator("#application-lastName").fill("Kaya");
     await page.locator("#application-phone").fill("0532 765 43 21");
     await page.locator("#application-email").fill(`ece.${tag}@example.invalid`);
-    await page.locator("#application-serviceKey").selectOption({ label: "VİZE DANIŞMANLIK" });
-    await page.locator("#application-serviceKey-1").selectOption({ label: "Amerika Vizesi" });
-    await page.locator("#application-serviceKey-2").selectOption({ label: "Emekli" });
+    await chooseOption(page, page.locator("#application-serviceKey"), "VİZE DANIŞMANLIK");
+    await chooseOption(page, page.locator("#application-serviceKey-1"), "Amerika Vizesi");
+    await chooseOption(page, page.locator("#application-serviceKey-2"), "Emekli");
     await expect(page.getByTestId("service-preview").getByRole("listitem")).toHaveCount(
       documents.length,
     );

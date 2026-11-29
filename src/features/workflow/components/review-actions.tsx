@@ -48,9 +48,10 @@ export function ReviewActions({
   };
 
   return (
-    <div className="grid gap-2" data-testid="review-actions">
-      <p className="text-xs text-muted-foreground">
-        İncelenen dosya: <strong className="tabular-nums">v{fileVersion}</strong>
+    <div className="flex flex-wrap items-center gap-2" data-testid="review-actions">
+      <p className="text-xs text-subtle-foreground">
+        İncelenen dosya:{" "}
+        <strong className="text-muted-foreground tabular-nums">v{fileVersion}</strong>
       </p>
       <div className="flex flex-wrap gap-2">
         {canApprove ? (

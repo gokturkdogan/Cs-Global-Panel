@@ -21,7 +21,7 @@ export function DashboardStats({ stats }: { readonly stats: Stats }) {
           value={stats.awaitingDocuments}
           description="Evrak veya düzeltme bekleniyor"
           icon={Hourglass}
-          iconClassName="bg-warning-soft text-warning-strong"
+          iconClassName="text-warning-strong"
         />
         <StatCard
           label="İncelemede"
@@ -36,7 +36,7 @@ export function DashboardStats({ stats }: { readonly stats: Stats }) {
           description="Süreci tamamlanan"
           icon={CircleCheck}
           href="/dashboard/applications?status=COMPLETED"
-          iconClassName="bg-success-soft text-success-strong"
+          iconClassName="text-success-strong"
         />
       </div>
     </section>

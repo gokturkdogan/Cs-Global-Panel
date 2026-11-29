@@ -71,7 +71,8 @@ test.describe("giriş ekranı (ortak temel)", () => {
     const background = await page.evaluate(
       () => getComputedStyle(document.documentElement).backgroundColor,
     );
-    expect(background).toBe("rgb(248, 250, 252)");
+    // PHASE 13.1 token'ı `--background` #f7f8fa (açık tema; koyu tema tercihi arayüzü değiştirmez).
+    expect(background).toBe("rgb(247, 248, 250)");
   });
 
   test("mevcut cihaz görünümünde yatay taşma yoktur", async ({ page }) => {

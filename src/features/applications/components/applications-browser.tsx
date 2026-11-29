@@ -8,6 +8,7 @@ import { useRef, useState, useTransition, type FormEvent } from "react";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select";
 import { SEARCH_QUERY_MAX_LENGTH } from "@/config/constants";
 import { CATALOG_SERVICES } from "@/config/service-catalog";
 import { messages } from "@/lib/messages";
@@ -27,8 +28,19 @@ type Props = {
   readonly filters: ApplicationListFilters;
 };
 
-const selectClass =
-  "h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none";
+const STATUS_OPTIONS = APPLICATION_STATUS_FILTERS.map((status) => ({
+  value: status,
+  label: status === "ALL" ? "Tüm durumlar" : APPLICATION_STATUS_PRESENTATION[status].label,
+}));
+const SERVICE_OPTIONS = [
+  { value: "", label: "Tüm hizmetler" },
+  ...CATALOG_SERVICES.map((service) => ({ value: service.key, label: service.name })),
+];
+const PAGE_SIZE_OPTIONS = APPLICATION_PAGE_SIZES.map((size) => ({
+  value: String(size),
+  label: String(size),
+}));
+const filterLabel = "text-xs font-medium text-muted-foreground";
 
 /**
  * Başvuru listesi tarayıcısı. Kişisel veri içermeyen filtreler (durum, hizmet, sayfa, sayfa boyutu)
@@ -93,176 +105,169 @@ export function ApplicationsBrowser({ initial, filters }: Props) {
   const filtered = activeQuery !== "" || current.status !== "ALL" || current.serviceKey !== "";
 
   return (
-    <div className="grid gap-4">
-      <div className="grid gap-3 rounded-xl border bg-card p-4 shadow-sm">
-        <form role="search" onSubmit={onSearch} className="flex flex-col gap-2 sm:flex-row">
-          <label htmlFor="application-search" className="sr-only">
-            Başvuru ara
-          </label>
-          <Input
-            id="application-search"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            maxLength={SEARCH_QUERY_MAX_LENGTH}
-            placeholder="Başvuru no, ad soyad, telefon veya e-posta"
-            autoComplete="off"
-            aria-describedby="application-search-hint"
-          />
-          <div className="flex gap-2">
-            <Button
-              type="submit"
-              variant="outline"
-              disabled={pending}
-              className="flex-1 sm:flex-none"
-            >
-              <Search aria-hidden="true" />
-              Ara
-            </Button>
-            {activeQuery !== "" ? (
-              <Button type="button" variant="ghost" onClick={clearSearch} disabled={pending}>
-                <X aria-hidden="true" />
-                Temizle
+    <section
+      aria-label="Başvuru listesi"
+      aria-busy={pending}
+      className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs"
+    >
+      <div className="grid gap-3 border-b p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+        <div className="grid gap-1.5">
+          <form role="search" onSubmit={onSearch} className="flex flex-col gap-2 sm:flex-row">
+            <label htmlFor="application-search" className="sr-only">
+              Başvuru ara
+            </label>
+            <div className="relative min-w-0 flex-1">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle-foreground"
+              />
+              <Input
+                id="application-search"
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                maxLength={SEARCH_QUERY_MAX_LENGTH}
+                placeholder="Başvuru no, ad soyad, telefon veya e-posta"
+                autoComplete="off"
+                aria-describedby="application-search-hint"
+                className="pl-9"
+              />
+            </div>
+            <div className="flex gap-2">
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={pending}
+                className="flex-1 sm:flex-none"
+              >
+                Ara
               </Button>
-            ) : null}
-          </div>
-        </form>
-        <p id="application-search-hint" className="text-xs text-muted-foreground">
-          Arama metni adres çubuğuna yazılmaz; sayfa yenilenince arama sıfırlanır.
-        </p>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="grid min-w-0 gap-1">
-            <label htmlFor="filter-status" className="text-sm font-medium">
+              {activeQuery !== "" ? (
+                <Button type="button" variant="ghost" onClick={clearSearch} disabled={pending}>
+                  <X aria-hidden="true" />
+                  Temizle
+                </Button>
+              ) : null}
+            </div>
+          </form>
+          <p id="application-search-hint" className="text-xs text-subtle-foreground">
+            Arama metni adres çubuğuna yazılmaz; sayfa yenilenince arama sıfırlanır.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:flex lg:self-start">
+          <div className="grid min-w-0 gap-1 lg:w-48">
+            <label htmlFor="filter-status" className={filterLabel}>
               Durum
             </label>
-            <select
+            <SelectField
               id="filter-status"
-              className={selectClass}
+              options={STATUS_OPTIONS}
               value={current.status}
               disabled={pending}
-              onChange={(event) =>
+              onValueChange={(value) =>
                 load({
                   ...current,
-                  status: event.target.value as ApplicationListFilters["status"],
+                  status: value as ApplicationListFilters["status"],
                   page: 1,
                 })
               }
-            >
-              {APPLICATION_STATUS_FILTERS.map((status) => (
-                <option key={status} value={status}>
-                  {status === "ALL"
-                    ? "Tüm durumlar"
-                    : APPLICATION_STATUS_PRESENTATION[status].label}
-                </option>
-              ))}
-            </select>
+            />
           </div>
-          <div className="grid min-w-0 gap-1">
-            <label htmlFor="filter-service" className="text-sm font-medium">
+          <div className="grid min-w-0 gap-1 lg:w-60">
+            <label htmlFor="filter-service" className={filterLabel}>
               Hizmet
             </label>
-            <select
+            <SelectField
               id="filter-service"
-              className={selectClass}
+              options={
+                current.serviceKey === "" ||
+                SERVICE_OPTIONS.some((option) => option.value === current.serviceKey)
+                  ? SERVICE_OPTIONS
+                  : // URL'deki anahtar katalogda yok (kaldırılmış hizmetin eski başvuruları): seçili değer görünür kalır.
+                    [
+                      ...SERVICE_OPTIONS,
+                      { value: current.serviceKey, label: "Katalog dışı hizmet" },
+                    ]
+              }
               value={current.serviceKey}
               disabled={pending}
-              onChange={(event) => load({ ...current, serviceKey: event.target.value, page: 1 })}
-            >
-              <option value="">Tüm hizmetler</option>
-              {CATALOG_SERVICES.map((service) => (
-                <option key={service.key} value={service.key}>
-                  {service.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid min-w-0 gap-1">
-            <label htmlFor="filter-page-size" className="text-sm font-medium">
-              Sayfa başına
-            </label>
-            <select
-              id="filter-page-size"
-              className={selectClass}
-              value={current.pageSize}
-              disabled={pending}
-              onChange={(event) =>
-                load({
-                  ...current,
-                  pageSize: Number(event.target.value) as ApplicationListFilters["pageSize"],
-                  page: 1,
-                })
-              }
-            >
-              {APPLICATION_PAGE_SIZES.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
+              onValueChange={(value) => load({ ...current, serviceKey: value, page: 1 })}
+            />
           </div>
         </div>
       </div>
 
-      <section
-        aria-label="Başvuru listesi"
-        aria-busy={pending}
-        className="min-w-0 rounded-xl border bg-card shadow-sm"
-      >
-        {error ? (
-          <p role="alert" className="px-4 py-6 text-center text-sm text-destructive-strong">
-            {error}
-          </p>
-        ) : result.items.length === 0 ? (
-          filtered ? (
-            <EmptyState icon={SearchX} title={messages.applications.noResults} />
-          ) : (
-            <EmptyState
-              icon={FileText}
-              title={messages.applications.emptyTitle}
-              description={messages.applications.emptyDescription}
-              action={
-                <Button asChild>
-                  <Link prefetch={false} href="/dashboard/applications/new">
-                    Yeni Başvuru
-                  </Link>
-                </Button>
-              }
-            />
-          )
+      {error ? (
+        <p role="alert" className="px-4 py-6 text-center text-sm text-destructive-strong">
+          {error}
+        </p>
+      ) : result.items.length === 0 ? (
+        filtered ? (
+          <EmptyState icon={SearchX} title={messages.applications.noResults} />
         ) : (
-          <ApplicationTable items={result.items} />
-        )}
-        <nav
-          aria-label="Sayfalama"
-          className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm"
-        >
-          <p className="text-muted-foreground tabular-nums" data-testid="pagination-summary">
-            {result.total} kayıt · Sayfa {result.page} / {result.pageCount}
-          </p>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9"
-              disabled={pending || result.page <= 1}
-              onClick={() => load({ ...current, page: result.page - 1 })}
-            >
-              <ChevronLeft aria-hidden="true" />
-              Önceki
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9"
-              disabled={pending || result.page >= result.pageCount}
-              onClick={() => load({ ...current, page: result.page + 1 })}
-            >
-              Sonraki
-              <ChevronRight aria-hidden="true" />
-            </Button>
-          </div>
-        </nav>
-      </section>
-    </div>
+          <EmptyState
+            icon={FileText}
+            title={messages.applications.emptyTitle}
+            description={messages.applications.emptyDescription}
+            action={
+              <Button asChild>
+                <Link prefetch={false} href="/dashboard/applications/new">
+                  Yeni Başvuru
+                </Link>
+              </Button>
+            }
+          />
+        )
+      ) : (
+        <ApplicationTable items={result.items} />
+      )}
+      <nav
+        aria-label="Sayfalama"
+        className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm"
+      >
+        <p className="text-muted-foreground tabular-nums" data-testid="pagination-summary">
+          {result.total} kayıt · Sayfa {result.page} / {result.pageCount}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="filter-page-size" className="text-xs text-muted-foreground">
+            Sayfa başına
+          </label>
+          <SelectField
+            id="filter-page-size"
+            options={PAGE_SIZE_OPTIONS}
+            value={String(current.pageSize)}
+            disabled={pending}
+            className="h-9 w-20"
+            onValueChange={(value) =>
+              load({
+                ...current,
+                pageSize: Number(value) as ApplicationListFilters["pageSize"],
+                page: 1,
+              })
+            }
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9"
+            disabled={pending || result.page <= 1}
+            onClick={() => load({ ...current, page: result.page - 1 })}
+          >
+            <ChevronLeft aria-hidden="true" />
+            Önceki
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9"
+            disabled={pending || result.page >= result.pageCount}
+            onClick={() => load({ ...current, page: result.page + 1 })}
+          >
+            Sonraki
+            <ChevronRight aria-hidden="true" />
+          </Button>
+        </div>
+      </nav>
+    </section>
   );
 }

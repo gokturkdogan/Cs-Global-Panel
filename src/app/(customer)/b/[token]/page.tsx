@@ -29,7 +29,7 @@ export default async function LinkEntryPage({ params }: PageProps<"/b/[token]">)
   return (
     <section
       aria-labelledby="link-entry-title"
-      className="grid justify-items-center gap-4 rounded-xl border bg-card px-5 py-8 text-center shadow-sm"
+      className="grid justify-items-center gap-4 rounded-xl border bg-card px-5 py-8 text-center shadow-xs"
       data-portal-state="entry"
     >
       <span

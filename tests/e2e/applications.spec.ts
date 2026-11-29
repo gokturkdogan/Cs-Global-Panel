@@ -5,6 +5,7 @@ import type { BrowserContext, Page, TestInfo } from "@playwright/test";
 
 import { isIsolatedTestDatabase, ISOLATION_SKIP_REASON } from "../support/isolation";
 import { expect, sessionsAvailable, sessionsSkipReason, test } from "./fixtures";
+import { chooseOption } from "./form-controls";
 import { collectErrors } from "./console-errors";
 
 /**
@@ -42,9 +43,9 @@ const SERVICE_NAME = "Amerika Vizesi — Emekli";
 const SERVICE_DOCUMENTS = 10;
 
 async function selectEmekli(page: Page) {
-  await page.locator("#application-serviceKey").selectOption({ label: "VİZE DANIŞMANLIK" });
-  await page.locator("#application-serviceKey-1").selectOption({ label: "Amerika Vizesi" });
-  await page.locator("#application-serviceKey-2").selectOption({ label: "Emekli" });
+  await chooseOption(page, page.locator("#application-serviceKey"), "VİZE DANIŞMANLIK");
+  await chooseOption(page, page.locator("#application-serviceKey-1"), "Amerika Vizesi");
+  await chooseOption(page, page.locator("#application-serviceKey-2"), "Emekli");
 }
 
 async function fillCustomer(
@@ -138,9 +139,9 @@ test.describe("başvurular — salt okunur", () => {
     expect(page.url()).not.toContain(encodeURIComponent(secret.split(" ")[0]!));
     expect(page.url()).not.toContain("Gizli");
     await page.getByRole("button", { name: "Temizle" }).click();
-    await page.locator("#filter-status").selectOption("UNDER_REVIEW");
+    await chooseOption(page, page.locator("#filter-status"), "İncelemede");
     await expect(page).toHaveURL(/status=UNDER_REVIEW/);
-    await expect(page.locator("#filter-status")).toHaveValue("UNDER_REVIEW");
+    await expect(page.locator("#filter-status")).toContainText("İncelemede");
   });
 
   test("yeni başvuru formu: yalnızca aktif hizmetler; boş gönderimde Türkçe hatalar (veri yazılmaz)", async ({
@@ -353,16 +354,16 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
       phone: "05321112233",
       email,
     });
-    await page.locator("#application-serviceKey").selectOption({ label: "VİZE DANIŞMANLIK" });
-    await page.locator("#application-serviceKey-1").selectOption({ label: "Amerika Vizesi" });
-    await page.locator("#application-serviceKey-2").selectOption({ label: "Memur (yakında)" });
+    await chooseOption(page, page.locator("#application-serviceKey"), "VİZE DANIŞMANLIK");
+    await chooseOption(page, page.locator("#application-serviceKey-1"), "Amerika Vizesi");
+    await chooseOption(page, page.locator("#application-serviceKey-2"), "Memur (yakında)");
     const comingSoon = page.getByTestId("service-coming-soon");
     await expect(comingSoon).toHaveText("Bu hizmet yakında verilecektir.");
     await expect(page.getByTestId("service-preview").getByRole("listitem")).toHaveCount(0);
     await page.getByRole("button", { name: "Başvuru Oluştur" }).click();
     await expect(page.locator("#application-serviceKey-2")).toHaveAttribute("aria-invalid", "true");
     // Alt kategorisi olmayan vize: doğrudan sonuç (yakında); üst seçim değişince alt alan kalkar.
-    await page.locator("#application-serviceKey-1").selectOption({ label: "Çin Vizesi (yakında)" });
+    await chooseOption(page, page.locator("#application-serviceKey-1"), "Çin Vizesi (yakında)");
     await expect(page.locator("#application-serviceKey-2")).toHaveCount(0);
     await expect(comingSoon).toBeVisible();
     expect(
@@ -370,8 +371,8 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
         .rowCount,
     ).toBe(0);
     // Seçilebilir hizmete geçilince oluşturulur.
-    await page.locator("#application-serviceKey-1").selectOption({ label: "Amerika Vizesi" });
-    await page.locator("#application-serviceKey-2").selectOption({ label: "Emekli" });
+    await chooseOption(page, page.locator("#application-serviceKey-1"), "Amerika Vizesi");
+    await chooseOption(page, page.locator("#application-serviceKey-2"), "Emekli");
     await expect(comingSoon).toHaveCount(0);
     await page.getByRole("button", { name: "Başvuru Oluştur" }).click();
     await expect(
@@ -590,7 +591,7 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
         if (name !== "serviceKey") expect(value, name).not.toMatch(/444|şükrü|example\.invalid/i);
       }
     }
-    await page.locator("#filter-status").selectOption("COMPLETED");
+    await chooseOption(page, page.locator("#filter-status"), "Süreç Tamamlandı");
     await expect(
       page.getByText(/Aramanıza veya filtrelere uygun başvuru bulunamadı\./),
     ).toBeVisible();

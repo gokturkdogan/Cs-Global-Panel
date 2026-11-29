@@ -19,19 +19,22 @@ export function ReviewQueue({ rows }: { readonly rows: readonly DashboardReviewR
       {rows.length === 0 ? (
         <EmptyState icon={Search} title="İnceleme bekleyen başvuru bulunmuyor." />
       ) : (
-        <ul className="divide-y" data-testid="review-queue-list">
+        <ul className="divide-y border-t" data-testid="review-queue-list">
           {rows.map((row) => (
-            <li key={row.id} className="grid gap-1 px-4 py-3 sm:px-5">
+            <li
+              key={row.id}
+              className="grid gap-0.5 px-4 py-3 transition-colors duration-(--duration-fast) hover:bg-muted/40 sm:px-5"
+            >
               <Link
                 prefetch={false}
                 href={`/dashboard/applications/${row.id}`}
-                className="text-sm font-medium text-primary-dark tabular-nums hover:underline"
+                className="w-fit text-sm font-medium whitespace-nowrap text-primary-dark tabular-nums hover:underline"
               >
                 {row.applicationNumber}
               </Link>
               <span className="truncate text-sm text-foreground">{row.customerName}</span>
-              <span className="truncate text-sm text-muted-foreground">{row.serviceName}</span>
-              <span className="text-xs text-muted-foreground tabular-nums">
+              <span className="truncate text-xs text-subtle-foreground">{row.serviceName}</span>
+              <span className="text-xs text-subtle-foreground tabular-nums">
                 İncelemede:{" "}
                 <time dateTime={row.waitingSince}>{formatDateTime(row.waitingSince)}</time>
               </span>

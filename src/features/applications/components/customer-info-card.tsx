@@ -108,10 +108,10 @@ export function CustomerInfoCard({ applicationId, version, customer }: Props) {
   return (
     <section
       aria-labelledby="customer-title"
-      className="grid content-start gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+      className="grid content-start gap-4 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="customer-title" className="text-lg leading-7 font-semibold">
+        <h2 id="customer-title" className="text-base leading-6 font-semibold">
           Müşteri bilgileri
         </h2>
         {!editing ? (
@@ -131,10 +131,13 @@ export function CustomerInfoCard({ applicationId, version, customer }: Props) {
       </div>
 
       {!editing ? (
-        <dl className="grid gap-3 sm:grid-cols-2" data-testid="customer-info">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3" data-testid="customer-info">
           {FIELDS.map(([name, label]) => (
-            <div key={name} className="grid min-w-0 gap-0.5">
-              <dt className="text-xs text-muted-foreground">{label}</dt>
+            <div
+              key={name}
+              className={`grid min-w-0 gap-0.5 ${name === "email" || name === "phone" ? "col-span-2" : ""}`}
+            >
+              <dt className="text-xs text-subtle-foreground">{label}</dt>
               {/* PHASE 11: uzun e-posta/ad kart dışına taşmaz (grid öğesi min-w-0 + her yerde kırılabilir). */}
               <dd className="min-w-0 font-medium wrap-anywhere text-foreground">
                 {customer[name]}

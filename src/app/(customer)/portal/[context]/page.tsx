@@ -1,3 +1,4 @@
+import { MAX_PDF_SIZE_BYTES } from "@/config/constants";
 import { AccessMessage } from "@/features/customer-portal/components/access-message";
 import { ContactCard } from "@/features/customer-portal/components/contact-card";
 import { DocumentCard } from "@/features/customer-portal/components/document-card";
@@ -33,6 +34,8 @@ type PageProps = { params: Promise<{ context: string }> };
  * cookie bağlamı → token aktif + başvuru silinmemiş (veritabanı). Erişim yoksa yalnızca genel ekran.
  * Personel oturumu kullanılmaz. Sayfa dinamik ve `no-store`; sekmeye dönüşte yeniden doğrulanır.
  */
+const MAX_PDF_MB = MAX_PDF_SIZE_BYTES / (1024 * 1024);
+
 export default async function PortalPage({ params }: PageProps) {
   const { context } = await params;
   const access = await requireCustomerAccess(context);
@@ -76,9 +79,15 @@ export default async function PortalPage({ params }: PageProps) {
       <ProcessStepper status={view.application.status} />
       <DocumentProgress documents={view.documents} />
       <section aria-labelledby="documents-title" className="grid gap-3">
-        <h2 id="documents-title" className="text-xl leading-7 font-semibold">
-          Evraklarım
-        </h2>
+        <div className="grid gap-1">
+          <h2 id="documents-title" className="text-xl leading-7 font-semibold">
+            Evraklarım
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Tüm evraklar için: yalnızca PDF · dosya başına en fazla {MAX_PDF_MB} MB · her evrak için
+            tek dosya.
+          </p>
+        </div>
         {view.documents.length === 0 ? (
           <p className="rounded-xl border bg-card p-4 text-base text-muted-foreground">
             Bu başvuru için evrak listesi bulunmuyor.
@@ -112,7 +121,7 @@ export default async function PortalPage({ params }: PageProps) {
       {status === "UNDER_REVIEW" ? (
         <p
           role="status"
-          className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-base"
+          className="rounded-xl border border-primary/20 bg-primary-light p-4 text-base text-primary-dark"
           data-testid="submitted-notice"
         >
           {messages.workflow.submitted} İnceleme süresince evraklarınızı değiştiremezsiniz; gerekli

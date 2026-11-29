@@ -3,6 +3,8 @@
 > Her faz sonunda güncellenir. Son güncelleme: **2026-11-29** (PHASE 12.2 kabul + Neon migration 0012 — onay bekliyor)
 
 ## Current Phase
+**PHASE 13.1 — Premium UI/UX Redesign & Design System Refinement** — uygulandı ve izole ortamda doğrulandı; **Product Owner görsel onayı bekleniyor** (D-160 Proposed). Yalnızca sunum katmanı: backend, API, şema, migration, iş kuralı, yetki değişikliği yok. Önce/sonra ekran görüntüleri `screenshots/phase-13.1/{before,after}/` (git dışı).
+
 **PHASE 12.2 — Serverless Upload Compatibility**
 Phase Status: **(Ek değişiklik — OD-31: hizmetler kod içinde sabit; migration 0013 development `neondb`'ye uygulandı, onay bekleniyor.)** **Geliştirme tamamlandı, kararlar kabul edildi, migration 0012 development `neondb`'ye uygulandı ve doğrulandı (2026-11-29) — Product Owner onayı bekleniyor.** OD-30; D-152, D-154, D-155, D-156 (koşullu); D-157, D-158 ACCEPTED; D-153 SUPERSEDED. `neondb`: 13 migration, 23 tablo; mevcut veri/şema/yetki parmak izi önce = sonra = test sonrası. Deployment yok; gerçek B2 mutasyonu yok. Vercel üzerinde doğrulama yapılmadı. PB-03 hukuki değerlendirmesi ve PB-01…PB-13 açık. Production: **NO-GO**. PHASE 13 başlatılmadı.
 
@@ -199,6 +201,12 @@ Blocker dışı açık doğrulamalar: gerçek cihaz + WhatsApp (VERIFICATION_PLA
 4. **PHASE 13 (ayrı onayla):** production Neon projesi + migration'lar (12) + `pnpm auth:bootstrap` (sahip rolü); production bucket + en az yetkili anahtar (§3.1 yöntemi) → `storage:inspect` + onaylı `storage:verify`; production env (9 GB / 8 GB açık, D-151); seçilen hosting'e dağıtım; HTTPS/`Secure` cookie, log redaksiyonu ve edge koruması doğrulaması; sentetik smoke test.
 5. **Production/staging URL'inde** gerçek cihaz + WhatsApp kontrol listesi (ara sayfa adımı dahil).
 6. **Nihai GO/NO-GO** kararı.
+
+## Latest Verification Results (2026-11-29, PHASE 13.1 — UI/UX)
+- lint ✓ · typecheck ✓ · format:check ✓ · unit 520/520 · db:check ✓ · build ✓ · check:bundle ✓ · audit: 1 moderate (esbuild ← drizzle-kit, değişmedi).
+- İzole integration 301 / 10 atlandı. İzole E2E tam paket: 1. çalıştırma 512 / **18 başarısız** / 106 (CSP: Radix Select nonce'suz `<style>` ve SSR `style` öznitelikleri → konsol hatası; gizli native select görünür kalıp 46px yatay taşma; tema testi eski zemin rengi) → düzeltme (CSP gevşetilmeden, D-160) → 2. ve 3. tam çalıştırma **530 / 0 / 106**. Son küçük düzeltmelerden sonra ilgili spec'ler (applications, operations, accessibility, main-scenario) 75/0 ve 57/0.
+- Görsel inceleme (gerçek Chromium, Desktop 1440×900 + Pixel 7, izole DB + sentetik veri): 18 + 17 ekran. Bir mobil kayıt denemesi son ekran sonrası 240 sn zaman aşımına uğradı (neden doğrulanamadı); yeniden çalıştırma 13 sn'de geçti.
+- Gerçek ekran okuyucu ve gerçek cihaz testi yapılmadı.
 
 ## Latest Verification Results (2026-11-29, OD-31 — hizmet kataloğu kod içinde, migration 0013)
 - lint ✓ · typecheck ✓ (eski `next dev` çıktısı `.next/dev/types` silinen sayfalara referans verdiği için ilk build/typecheck başarısız oldu; üretilmiş klasör silindi, yeniden üretildi) · format:check ✓ · unit **520/520** · db:check ✓ · build ✓ · check:bundle ✓.

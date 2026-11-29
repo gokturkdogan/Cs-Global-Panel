@@ -35,7 +35,7 @@ export function ApplicationCreateForm() {
   const [pending, startTransition] = useTransition();
   const submitting = useRef(false);
   const idempotencyKey = useRef<string | null>(null);
-  const refs = useRef<Partial<Record<Field, HTMLInputElement | HTMLSelectElement | null>>>({});
+  const refs = useRef<Partial<Record<Field, HTMLInputElement | HTMLButtonElement | null>>>({});
 
   const dirty =
     result === null && (JSON.stringify(values) !== JSON.stringify(EMPTY) || servicePath.length > 0);
@@ -136,11 +136,16 @@ export function ApplicationCreateForm() {
     >
       <section
         aria-labelledby="customer-section"
-        className="grid content-start gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+        className="grid content-start gap-5 rounded-xl border bg-card p-5 shadow-xs sm:p-6"
       >
-        <h2 id="customer-section" className="text-lg leading-7 font-semibold">
-          Müşteri Bilgileri
-        </h2>
+        <div className="grid gap-1">
+          <h2 id="customer-section" className="text-base leading-6 font-semibold">
+            Müşteri Bilgileri
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Müşteriyle iletişim için kullanılacak bilgiler.
+          </p>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {field("firstName", "Ad", { autoComplete: "off", maxLength: 120 })}
           {field("lastName", "Soyad", { autoComplete: "off", maxLength: 120 })}
@@ -167,11 +172,16 @@ export function ApplicationCreateForm() {
 
       <section
         aria-labelledby="service-section"
-        className="grid content-start gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+        className="grid content-start gap-5 rounded-xl border bg-card p-5 shadow-xs sm:p-6"
       >
-        <h2 id="service-section" className="text-lg leading-7 font-semibold">
-          Hizmet Bilgileri
-        </h2>
+        <div className="grid gap-1">
+          <h2 id="service-section" className="text-base leading-6 font-semibold">
+            Hizmet Bilgileri
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Hizmeti seçin; müşteriden istenecek evraklar otomatik listelenir.
+          </p>
+        </div>
         <ServicePicker
           path={servicePath}
           onChange={(path) => {
@@ -204,7 +214,7 @@ export function ApplicationCreateForm() {
               {messages.common.unsavedChanges}
             </span>
           ) : null}
-          <Button type="submit" size="lg" disabled={pending}>
+          <Button type="submit" size="lg" loading={pending}>
             {pending ? "Oluşturuluyor…" : "Başvuru Oluştur"}
           </Button>
         </div>

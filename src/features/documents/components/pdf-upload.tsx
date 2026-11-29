@@ -29,7 +29,7 @@ type PdfUploadProps = {
   readonly label: string;
   /** Değiştirme onayı (personel): eski dosyanın geçmişte korunacağı bilgisi. */
   readonly confirm?: { readonly title: string; readonly description: string };
-  readonly size?: "default" | "lg";
+  readonly size?: "sm" | "default" | "lg";
 };
 
 const noopSubscribe = () => () => undefined;
@@ -107,7 +107,7 @@ export function PdfUpload({
         id={statusId}
         role="status"
         aria-live="polite"
-        className="grid gap-1.5 text-sm"
+        className="grid gap-1.5 text-sm empty:-mt-2"
         data-testid="pdf-upload-status"
       >
         <PhaseStatus phase={phase} />
@@ -156,7 +156,7 @@ function PhaseStatus({ phase }: { readonly phase: UploadPhase | null }) {
             {messages.files.stateUploading} — %{phase.percent}
           </span>
           <progress
-            className="h-2 w-full accent-primary"
+            className="cs-progress"
             max={100}
             value={phase.percent}
             aria-label={messages.files.stateUploading}
@@ -168,10 +168,7 @@ function PhaseStatus({ phase }: { readonly phase: UploadPhase | null }) {
       return (
         <>
           <span className="text-foreground">{messages.files.stateProcessing}</span>
-          <progress
-            className="h-2 w-full accent-primary"
-            aria-label={messages.files.stateProcessing}
-          />
+          <progress className="cs-progress" aria-label={messages.files.stateProcessing} />
           <span className="text-xs text-muted-foreground">
             {messages.files.stateProcessingHint}
           </span>
@@ -199,7 +196,7 @@ function PhaseStatus({ phase }: { readonly phase: UploadPhase | null }) {
       return <span className="text-muted-foreground">{messages.files.stateCancelled}</span>;
     case "expired":
       return (
-        <span className="flex items-start gap-1.5 text-destructive wrap-anywhere">
+        <span className="flex items-start gap-1.5 text-destructive-strong wrap-anywhere">
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <span>
             <strong className="font-medium">{messages.files.stateExpired}: </strong>
@@ -209,7 +206,7 @@ function PhaseStatus({ phase }: { readonly phase: UploadPhase | null }) {
       );
     case "failed":
       return (
-        <span className="flex items-start gap-1.5 text-destructive wrap-anywhere">
+        <span className="flex items-start gap-1.5 text-destructive-strong wrap-anywhere">
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <span>
             <strong className="font-medium">{messages.files.stateFailed}: </strong>

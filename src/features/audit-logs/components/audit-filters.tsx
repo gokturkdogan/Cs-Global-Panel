@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select";
 import { AUDIT_PAGE_SIZES } from "@/config/constants";
 import { AUDIT_ACTOR_TYPES, AUDIT_RESOURCE_TYPES, type StaffRole } from "@/config/statuses";
 import { messages } from "@/lib/messages";
@@ -19,8 +21,7 @@ import {
 import { auditUrl } from "../domain/url";
 import type { AuditFilters } from "../schemas";
 
-const selectClass =
-  "h-10 w-full rounded-lg border border-input bg-card px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none";
+const fieldLabel = "text-xs font-medium text-muted-foreground";
 
 const ACCOUNT_LABELS = { admin: "ADMIN", employee: "EMPLOYEE" } as const;
 
@@ -107,84 +108,94 @@ export function AuditFiltersForm({ filters, staff, applicationNumber }: Props) {
       <form
         id={`${id}-form`}
         onSubmit={onSubmit}
-        className={`${expanded ? "grid" : "hidden"} gap-3 rounded-xl border bg-card p-4 shadow-sm sm:grid-cols-2 lg:grid lg:grid-cols-4`}
+        className={`${expanded ? "grid" : "hidden"} gap-x-3 gap-y-4 rounded-xl border bg-card p-4 shadow-xs sm:grid-cols-2 lg:grid lg:grid-cols-4`}
         data-testid="audit-filters"
         aria-label="İşlem geçmişi filtreleri"
       >
-        <label className="grid gap-1 text-sm" htmlFor={`${id}-from`}>
-          <span className="font-medium">Başlangıç tarihi</span>
-          <Input id={`${id}-from`} type="date" name="from" defaultValue={filters.from ?? ""} />
-        </label>
-        <label className="grid gap-1 text-sm" htmlFor={`${id}-to`}>
-          <span className="font-medium">Bitiş tarihi</span>
-          <Input id={`${id}-to`} type="date" name="to" defaultValue={filters.to ?? ""} />
-        </label>
-        <label className="grid gap-1 text-sm" htmlFor={`${id}-action`}>
-          <span className="font-medium">İşlem türü</span>
-          <select
+        <div className="grid gap-1.5">
+          <label className={fieldLabel} htmlFor={`${id}-from`}>
+            Başlangıç tarihi
+          </label>
+          <DatePicker id={`${id}-from`} name="from" defaultValue={filters.from ?? ""} />
+        </div>
+        <div className="grid gap-1.5">
+          <label className={fieldLabel} htmlFor={`${id}-to`}>
+            Bitiş tarihi
+          </label>
+          <DatePicker id={`${id}-to`} name="to" defaultValue={filters.to ?? ""} />
+        </div>
+        <div className="grid gap-1.5">
+          <label className={fieldLabel} htmlFor={`${id}-action`}>
+            İşlem türü
+          </label>
+          <SelectField
             id={`${id}-action`}
             name="action"
-            className={selectClass}
             defaultValue={filters.action ?? ""}
-          >
-            <option value="">Tümü</option>
-            {sortedActions.map((action) => (
-              <option key={action} value={action}>
-                {AUDIT_ACTION_LABELS[action]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm" htmlFor={`${id}-actor`}>
-          <span className="font-medium">Aktör türü</span>
-          <select
+            options={[
+              { value: "", label: "Tümü" },
+              ...sortedActions.map((action) => ({
+                value: action,
+                label: AUDIT_ACTION_LABELS[action],
+              })),
+            ]}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <label className={fieldLabel} htmlFor={`${id}-actor`}>
+            Aktör türü
+          </label>
+          <SelectField
             id={`${id}-actor`}
             name="actorType"
-            className={selectClass}
             defaultValue={filters.actorType ?? ""}
-          >
-            <option value="">Tümü</option>
-            {AUDIT_ACTOR_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {AUDIT_ACTOR_LABELS[type]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm" htmlFor={`${id}-staff`}>
-          <span className="font-medium">Personel</span>
-          <select
+            options={[
+              { value: "", label: "Tümü" },
+              ...AUDIT_ACTOR_TYPES.map((type) => ({
+                value: type,
+                label: AUDIT_ACTOR_LABELS[type],
+              })),
+            ]}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <label className={fieldLabel} htmlFor={`${id}-staff`}>
+            Personel
+          </label>
+          <SelectField
             id={`${id}-staff`}
             name="staffId"
-            className={selectClass}
             defaultValue={filters.staffId ?? ""}
-          >
-            <option value="">Tümü</option>
-            {staff.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.username} ({ACCOUNT_LABELS[member.accountType]})
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm" htmlFor={`${id}-resource`}>
-          <span className="font-medium">Kayıt türü</span>
-          <select
+            options={[
+              { value: "", label: "Tümü" },
+              ...staff.map((member) => ({
+                value: member.id,
+                label: `${member.username} (${ACCOUNT_LABELS[member.accountType]})`,
+              })),
+            ]}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <label className={fieldLabel} htmlFor={`${id}-resource`}>
+            Kayıt türü
+          </label>
+          <SelectField
             id={`${id}-resource`}
             name="resourceType"
-            className={selectClass}
             defaultValue={filters.resourceType ?? ""}
-          >
-            <option value="">Tümü</option>
-            {AUDIT_RESOURCE_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {AUDIT_RESOURCE_LABELS[type]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm" htmlFor={`${id}-number`}>
-          <span className="font-medium">Başvuru numarası</span>
+            options={[
+              { value: "", label: "Tümü" },
+              ...AUDIT_RESOURCE_TYPES.map((type) => ({
+                value: type,
+                label: AUDIT_RESOURCE_LABELS[type],
+              })),
+            ]}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <label className={fieldLabel} htmlFor={`${id}-number`}>
+            Başvuru numarası
+          </label>
           <Input
             id={`${id}-number`}
             value={number}
@@ -193,22 +204,18 @@ export function AuditFiltersForm({ filters, staff, applicationNumber }: Props) {
             autoComplete="off"
             maxLength={32}
           />
-        </label>
-        <label className="grid gap-1 text-sm" htmlFor={`${id}-size`}>
-          <span className="font-medium">Sayfa boyutu</span>
-          <select
+        </div>
+        <div className="grid gap-1.5">
+          <label className={fieldLabel} htmlFor={`${id}-size`}>
+            Sayfa boyutu
+          </label>
+          <SelectField
             id={`${id}-size`}
             name="pageSize"
-            className={selectClass}
-            defaultValue={filters.pageSize}
-          >
-            {AUDIT_PAGE_SIZES.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
-        </label>
+            defaultValue={String(filters.pageSize)}
+            options={AUDIT_PAGE_SIZES.map((size) => ({ value: String(size), label: String(size) }))}
+          />
+        </div>
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
           <Button type="submit" disabled={pending}>
             {pending ? "Uygulanıyor…" : "Filtrele"}
@@ -225,7 +232,7 @@ export function AuditFiltersForm({ filters, staff, applicationNumber }: Props) {
           >
             Filtreleri temizle
           </Button>
-          <p role="alert" aria-live="polite" className="text-sm text-destructive">
+          <p role="alert" aria-live="polite" className="text-sm text-destructive-strong">
             {error}
           </p>
         </div>

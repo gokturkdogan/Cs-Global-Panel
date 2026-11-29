@@ -35,7 +35,7 @@ export function SubmitPanel({
   return (
     <section
       aria-labelledby="submit-title"
-      className="grid gap-3 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+      className="grid gap-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
       data-testid="submit-panel"
     >
       <h2 id="submit-title" className="text-lg leading-7 font-semibold">

@@ -5,6 +5,7 @@ import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { fieldBase } from "@/components/ui/field-styles";
 import { MAX_RANGE_CHUNK_BYTES, PDF_VIEWER_CHUNK_BYTES } from "@/config/constants";
 import { messages } from "@/lib/messages";
 
@@ -225,7 +226,7 @@ export default function PdfViewer({ url, sizeBytes, downloadUrl, title }: Props)
           href={downloadUrl}
           download=""
           rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg border bg-background px-4 text-base font-medium text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border-strong bg-card px-4 text-base font-medium text-foreground shadow-xs hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <Download aria-hidden="true" className="size-5" />
           {messages.files.download}
@@ -254,10 +255,11 @@ export default function PdfViewer({ url, sizeBytes, downloadUrl, title }: Props)
         role="toolbar"
         aria-label={messages.viewer.toolbar}
       >
-        <div className="flex items-center gap-1">
+        <div className="inline-flex items-center gap-0.5 rounded-lg border bg-card p-0.5 shadow-xs">
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon-lg"
+            className="size-11 sm:size-9"
             aria-label={messages.viewer.previous}
             disabled={status !== "ready" || page <= 1}
             onClick={() => setPage((value) => Math.max(1, value - 1))}
@@ -265,15 +267,16 @@ export default function PdfViewer({ url, sizeBytes, downloadUrl, title }: Props)
             <ChevronLeft aria-hidden="true" />
           </Button>
           <p
-            className="min-w-24 text-center text-sm tabular-nums"
+            className="min-w-24 px-1 text-center text-sm font-medium tabular-nums"
             aria-live="polite"
             data-testid="pdf-viewer-page-indicator"
           >
             {status === "ready" ? messages.viewer.pageOf(page, pageCount) : messages.viewer.loading}
           </p>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon-lg"
+            className="size-11 sm:size-9"
             aria-label={messages.viewer.next}
             disabled={status !== "ready" || page >= pageCount}
             onClick={() => setPage((value) => Math.min(pageCount, value + 1))}
@@ -303,35 +306,40 @@ export default function PdfViewer({ url, sizeBytes, downloadUrl, title }: Props)
               onChange={(event) => setPageInput(event.target.value)}
               placeholder={messages.viewer.pagePlaceholder}
               disabled={status !== "ready"}
-              className="h-11 w-20 rounded-lg border border-input bg-background px-2 text-sm tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className={`${fieldBase} h-11 w-20 px-2 tabular-nums sm:h-9`}
               data-testid="pdf-viewer-page-input"
             />
             <Button
               type="submit"
               variant="outline"
-              size="lg"
+              className="h-11 sm:h-9"
               disabled={status !== "ready" || pageInput === ""}
             >
               {messages.viewer.go}
             </Button>
           </form>
         ) : null}
-        <div className="flex items-center gap-1">
+        <div className="inline-flex items-center gap-0.5 rounded-lg border bg-card p-0.5 shadow-xs">
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon-lg"
+            className="size-11 sm:size-9"
             aria-label={messages.viewer.zoomOut}
             disabled={status !== "ready" || zoomIndex === 0}
             onClick={() => setZoomIndex((value) => Math.max(0, value - 1))}
           >
             <ZoomOut aria-hidden="true" />
           </Button>
-          <p className="w-14 text-center text-sm tabular-nums" data-testid="pdf-viewer-zoom">
+          <p
+            className="w-14 text-center text-sm font-medium tabular-nums"
+            data-testid="pdf-viewer-zoom"
+          >
             %{Math.round(ZOOM_LEVELS[zoomIndex]! * 100)}
           </p>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon-lg"
+            className="size-11 sm:size-9"
             aria-label={messages.viewer.zoomIn}
             disabled={status !== "ready" || zoomIndex === ZOOM_LEVELS.length - 1}
             onClick={() => setZoomIndex((value) => Math.min(ZOOM_LEVELS.length - 1, value + 1))}
@@ -340,7 +348,7 @@ export default function PdfViewer({ url, sizeBytes, downloadUrl, title }: Props)
           </Button>
         </div>
       </div>
-      <div ref={frameRef} className="min-h-0 flex-1 overflow-auto bg-muted p-2">
+      <div ref={frameRef} className="min-h-0 flex-1 overflow-auto bg-muted p-3">
         {status === "loading" ? (
           <p className="p-6 text-center text-sm text-muted-foreground" role="status">
             {messages.viewer.loading}
@@ -348,7 +356,7 @@ export default function PdfViewer({ url, sizeBytes, downloadUrl, title }: Props)
         ) : null}
         <canvas
           ref={canvasRef}
-          className={`mx-auto block bg-white shadow-sm ${status === "ready" ? "" : "hidden"}`}
+          className={`mx-auto block rounded-sm bg-white shadow-md ${status === "ready" ? "" : "hidden"}`}
           role="img"
           aria-label={messages.viewer.pageImage(title, page)}
           data-testid="pdf-viewer-canvas"

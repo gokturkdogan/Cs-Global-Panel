@@ -10,17 +10,17 @@ type SidebarProps = { readonly username: string; readonly onNavigate?: () => voi
 export function SidebarContent({ username, onNavigate }: SidebarProps) {
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-16 shrink-0 items-center border-b px-5">
+      <div className="flex h-16 shrink-0 items-center px-5">
         <Logo withTagline />
       </div>
-      <nav aria-label="Ana menü" className="flex-1 overflow-y-auto px-3 py-4">
+      <nav aria-label="Ana menü" className="flex-1 overflow-y-auto px-3 py-3">
         <NavLinks onNavigate={onNavigate} />
       </nav>
-      <div className="grid gap-3 border-t p-4">
+      <div className="m-3 grid gap-3 rounded-xl border bg-background p-3">
         <div className="flex min-w-0 items-center gap-3">
           <UserAvatar username={username} />
           <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">Oturum açık</p>
+            <p className="text-xs text-subtle-foreground">Oturum açık</p>
             <p
               className="truncate text-sm font-medium text-foreground"
               data-testid="sidebar-username"

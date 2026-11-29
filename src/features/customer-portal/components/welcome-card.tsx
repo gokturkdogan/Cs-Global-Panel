@@ -13,18 +13,21 @@ export function WelcomeCard({ view }: { readonly view: CustomerPortalView }) {
   return (
     <section
       aria-labelledby="welcome-title"
-      className="grid gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+      className="grid gap-4 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
     >
       <div className="grid gap-1">
         <h1
           id="welcome-title"
-          className="text-2xl leading-8 font-semibold wrap-anywhere text-foreground"
+          className="text-2xl leading-8 font-semibold tracking-tight wrap-anywhere text-foreground"
         >
           Merhaba, {customer.firstName} {customer.lastName}
         </h1>
         <p className="text-base text-muted-foreground">Başvuru takip panelinize hoş geldiniz.</p>
       </div>
-      <dl className="grid gap-3 sm:grid-cols-2" data-testid="portal-summary">
+      <dl
+        className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg bg-muted/50 p-3"
+        data-testid="portal-summary"
+      >
         <div className="grid gap-0.5">
           <dt className="text-sm text-muted-foreground">Başvuru No</dt>
           <dd className="text-base font-semibold tabular-nums">{application.number}</dd>
@@ -35,11 +38,11 @@ export function WelcomeCard({ view }: { readonly view: CustomerPortalView }) {
             <ApplicationStatusBadge status={application.status} />
           </dd>
         </div>
-        <div className="grid gap-0.5 sm:col-span-2">
+        <div className="col-span-2 grid gap-0.5">
           <dt className="text-sm text-muted-foreground">Hizmet</dt>
           <dd className="text-base font-medium wrap-anywhere">{application.serviceName}</dd>
         </div>
-        <div className="grid gap-0.5">
+        <div className="col-span-2 grid gap-0.5">
           <dt className="text-sm text-muted-foreground">Oluşturulma tarihi</dt>
           <dd className="text-base tabular-nums">
             <time dateTime={application.createdAt}>{formatDateTime(application.createdAt)}</time>

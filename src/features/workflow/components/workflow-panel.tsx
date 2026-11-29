@@ -238,7 +238,7 @@ function RevertForRevisionButton({
                   <label className="flex min-h-9 items-center gap-2 text-sm text-foreground">
                     <input
                       type="checkbox"
-                      className="size-4"
+                      className="cs-checkbox"
                       checked={checked}
                       onChange={(event) =>
                         setSelected((current) => {

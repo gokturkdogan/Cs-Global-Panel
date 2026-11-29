@@ -2,6 +2,13 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [PHASE 13.1 — Premium UI/UX Redesign & Design System Refinement] — 2026-11-29 (Product Owner görsel onayı bekliyor)
+- Tasarım token'ları yenilendi (nötr yüzeyler, kurumsal mavi #1d4ed8, form kenarı 3.3:1, gölge/hareket/z-index token'ları); ortak alan stili.
+- Özel form bileşenleri: Radix tabanlı Select (`SelectField`), tarih seçici (Türkçe, Pazartesi başlangıçlı, klavye), ipucu; native checkbox/progress/sayı alanı için tasarım sistemi stilleri; düğmede `loading`. Yeni bağımlılık yok.
+- Kabuk, panel özeti, başvuru listesi (tek satırlık satırlar, ipuçlu ikon eylemler, filtre araç çubuğu), yeni başvuru formu, başvuru detayı (iki sütun, kompakt evrak satırları), işlem geçmişi (filtreler + bölünmüş liste), PDF görüntüleyici araç çubuğu, müşteri portalı (kompakt evrak kartları, dosya kuralları bir kez), giriş ekranı ve pencereler yenilendi.
+- CSP gevşetilmeden Radix Select uyumu (D-160 Proposed). Backend, API, şema, iş kuralı, yetki değişikliği yok.
+- Görsel inceleme aracı `pnpm visual:isolated` (önce/sonra ekran görüntüleri `screenshots/phase-13.1/`).
+
 ## [OD-31 — Hizmetler kod içinde sabit] — 2026-11-29 (Product Owner onayı bekliyor)
 - Product Owner talimatı (OD-31): hizmetler ve evrak listeleri veritabanında değil kod içinde (`src/config/service-catalog.ts`). Katalog: VİZE DANIŞMANLIK (Amerika Vizesi → Emekli/İşveren/Maaşlı/Memur, Arabistan, Çin, D Tipi Ulusal, Kanada, Rusya, Schengen, UK) ve YABANCI DANIŞMANLIK. Şimdilik yalnızca **Amerika Vizesi → Emekli** seçilebilir (10 evrak: 6 zorunlu, 4 isteğe bağlı — isteğe bağlı ayrımı varsayım, onay bekler); diğerleri "Bu hizmet yakında verilecektir."
 - Kaldırılanlar: "Hizmetler" menüsü ve sayfaları, `src/features/services`, hizmet önizleme action'ı ve şablon parmak izi (`STALE_PREVIEW`), `pnpm db:seed` (yalnızca demo hizmet ekliyordu), ilgili testler.

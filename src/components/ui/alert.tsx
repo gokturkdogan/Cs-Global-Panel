@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const alertVariants = cva(
-  "group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
+  "group/alert relative grid w-full gap-0.5 rounded-lg border px-3.5 py-3 text-left text-sm leading-relaxed has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -11,6 +11,8 @@ const alertVariants = cva(
         destructive:
           "border-destructive/30 bg-destructive-soft text-destructive-strong *:data-[slot=alert-description]:text-destructive-strong",
         info: "border-primary/20 bg-primary-light text-primary-dark",
+        warning: "border-warning-strong/25 bg-warning-soft text-warning-strong",
+        success: "border-success-strong/25 bg-success-soft text-success-strong",
       },
     },
     defaultVariants: {

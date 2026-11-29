@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { ApplicationStatusBadge } from "@/features/applications/components/application-status-badge";
+import { table } from "@/components/ui/table-styles";
 import { formatDateTime } from "@/lib/format";
 
 import type { DashboardApplicationRow } from "../domain";
@@ -37,17 +38,17 @@ export function RecentApplications({
         />
       ) : (
         <>
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full text-left text-sm" data-testid="recent-applications-table">
+          <div className="relative hidden overflow-x-auto md:block">
+            <table className={table.root} data-testid="recent-applications-table">
               <caption className="sr-only">Son oluşturulan 5 başvuru</caption>
-              <thead className="bg-muted/60 text-xs text-muted-foreground">
+              <thead className={`${table.head} border-t`}>
                 <tr>
                   {["Başvuru No", "Müşteri", "Hizmet", "Durum", "Oluşturulma Tarihi"].map(
                     (heading) => (
                       <th
                         key={heading}
                         scope="col"
-                        className={`px-5 py-3 font-medium ${heading === "Hizmet" ? SERVICE_COLUMN : ""}`}
+                        className={`${table.th} ${heading === "Hizmet" ? SERVICE_COLUMN : ""}`}
                       >
                         {heading}
                       </th>
@@ -55,10 +56,10 @@ export function RecentApplications({
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody className={table.body}>
                 {rows.map((row) => (
-                  <tr key={row.id}>
-                    <td className="px-5 py-3 font-medium whitespace-nowrap tabular-nums">
+                  <tr key={row.id} className={table.row}>
+                    <td className={`${table.td} font-medium whitespace-nowrap tabular-nums`}>
                       <Link
                         prefetch={false}
                         href={`/dashboard/applications/${row.id}`}
@@ -67,16 +68,22 @@ export function RecentApplications({
                         {row.applicationNumber}
                       </Link>
                     </td>
-                    <td className="max-w-48 truncate px-5 py-3">{row.customerName}</td>
-                    <td
-                      className={`max-w-48 truncate px-5 py-3 text-muted-foreground ${SERVICE_COLUMN}`}
-                    >
-                      {row.serviceName}
+                    <td className={table.td}>
+                      <div className="max-w-48 truncate" title={row.customerName}>
+                        {row.customerName}
+                      </div>
                     </td>
-                    <td className="px-5 py-3 whitespace-nowrap">
+                    <td className={`${table.td} text-muted-foreground ${SERVICE_COLUMN}`}>
+                      <div className="max-w-48 truncate" title={row.serviceName}>
+                        {row.serviceName}
+                      </div>
+                    </td>
+                    <td className={`${table.td} whitespace-nowrap`}>
                       <ApplicationStatusBadge status={row.status} />
                     </td>
-                    <td className="px-5 py-3 whitespace-nowrap text-muted-foreground tabular-nums">
+                    <td
+                      className={`${table.td} whitespace-nowrap text-muted-foreground tabular-nums`}
+                    >
                       <time dateTime={row.createdAt}>{formatDateTime(row.createdAt)}</time>
                     </td>
                   </tr>
@@ -84,7 +91,7 @@ export function RecentApplications({
               </tbody>
             </table>
           </div>
-          <ul className="divide-y md:hidden" data-testid="recent-applications-list">
+          <ul className="divide-y border-t md:hidden" data-testid="recent-applications-list">
             {rows.map((row) => (
               <li key={row.id} className="grid gap-1.5 px-4 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">

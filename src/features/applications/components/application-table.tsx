@@ -1,9 +1,10 @@
 "use client";
 
-import { MessageCircle } from "lucide-react";
+import { ChevronRight, Link2, Link2Off, MessageCircle } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { table } from "@/components/ui/table-styles";
 import { formatDateTime } from "@/lib/format";
 
 import type { ApplicationListItem } from "../queries";
@@ -12,20 +13,49 @@ import { CopyLinkButton } from "./copy-link-button";
 import { LinkStatusBadge } from "./link-status-badge";
 import { WhatsAppShareDialog } from "./whatsapp-share-dialog";
 
-function RowActions({
+function WhatsAppAction({
   item,
-  mobile = false,
+  compact,
 }: {
   readonly item: ApplicationListItem;
-  readonly mobile?: boolean;
+  readonly compact: boolean;
 }) {
   return (
-    <div
-      className={
-        mobile ? "grid gap-2 sm:grid-cols-3" : "flex flex-wrap items-start justify-end gap-2"
+    <WhatsAppShareDialog
+      applicationId={item.id}
+      applicationNumber={item.applicationNumber}
+      tooltip={compact ? "WhatsApp ile paylaş" : undefined}
+      trigger={
+        compact ? (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground hover:text-foreground"
+            aria-label={`${item.applicationNumber} için WhatsApp ile paylaş`}
+          >
+            <MessageCircle aria-hidden="true" />
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-11 sm:h-9"
+            aria-label={`${item.applicationNumber} için WhatsApp ile paylaş`}
+          >
+            <MessageCircle aria-hidden="true" />
+            WhatsApp
+          </Button>
+        )
       }
-    >
-      <Button asChild variant="outline" size="sm" className={mobile ? "h-11" : "h-9"}>
+    />
+  );
+}
+
+/** Mobil/tablet kart eylemleri: görünür etiketli, ≥ 44px dokunma hedefi. */
+function CardActions({ item }: { readonly item: ApplicationListItem }) {
+  return (
+    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+      <Button asChild variant="outline" size="sm" className="h-11 sm:h-9">
         <Link
           prefetch={false}
           href={`/dashboard/applications/${item.id}`}
@@ -36,76 +66,125 @@ function RowActions({
       </Button>
       {item.activeTokenId !== null ? (
         <>
-          <CopyLinkButton applicationId={item.id} applicationNumber={item.applicationNumber} />
-          <WhatsAppShareDialog
+          <CopyLinkButton
+            shortLabel
             applicationId={item.id}
             applicationNumber={item.applicationNumber}
-            trigger={
-              <Button
-                variant="outline"
-                size="sm"
-                className={mobile ? "h-11" : "h-9"}
-                aria-label={`${item.applicationNumber} için WhatsApp ile paylaş`}
-              >
-                <MessageCircle aria-hidden="true" />
-                WhatsApp
-              </Button>
-            }
           />
+          <WhatsAppAction item={item} compact={false} />
         </>
       ) : null}
     </div>
   );
 }
 
-/** Başvuru listesi: ≥1024px tablo, altında kart. Telefon/e-posta listede gösterilmez (veri minimizasyonu). */
+/**
+ * Bağlantı durumu sütunu yalnızca çok geniş ekranda; 1280–1535px'de tablo yatay kaymadan sığar ve
+ * bağlantı durumu satırdaki kopyala/WhatsApp eylemlerinin varlığıyla anlaşılır (kart görünümünde rozet).
+ */
+const LINK_COLUMN = "hidden 2xl:table-cell";
+
+/**
+ * Başvuru listesi (DESIGN_SYSTEM §6): ≥1280px tablo, altında kart. Telefon/e-posta listede gösterilmez
+ * (veri minimizasyonu). Tablo satırında sık kullanılan eylemler (bağlantıyı kopyala, WhatsApp) ipuçlu ikon
+ * düğmeleridir; erişilebilir adları değişmez. Uzun ad/hizmet kısaltılır, tam metin `title` ile görünür.
+ */
 export function ApplicationTable({ items }: { readonly items: readonly ApplicationListItem[] }) {
   return (
     <>
-      <div className="hidden overflow-x-auto xl:block">
-        <table className="w-full text-left text-sm" data-testid="applications-table">
+      {/* `relative`: hücrelerdeki `sr-only` (mutlak konumlu) metinler kaydırma kutusunda kalır. */}
+      <div className="relative hidden overflow-x-auto xl:block">
+        <table className={table.root} data-testid="applications-table">
           <caption className="sr-only">Başvurular</caption>
-          <thead className="bg-muted/60 text-xs text-muted-foreground">
+          <thead className={table.head}>
             <tr>
-              {["Başvuru No", "Müşteri", "Hizmet", "Durum", "Oluşturulma", "Bağlantı"].map(
-                (heading) => (
-                  <th key={heading} scope="col" className="px-4 py-3 font-medium">
-                    {heading}
-                  </th>
-                ),
-              )}
-              <th scope="col" className="px-4 py-3">
+              {["Başvuru No", "Müşteri", "Durum", "Oluşturulma", "Bağlantı"].map((heading) => (
+                <th
+                  key={heading}
+                  scope="col"
+                  className={`${table.th} ${heading === "Bağlantı" ? LINK_COLUMN : ""}`}
+                >
+                  {heading}
+                </th>
+              ))}
+              <th scope="col" className={`${table.th} text-right`}>
                 <span className="sr-only">İşlemler</span>
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y">
+          <tbody className={table.body}>
             {items.map((item) => (
-              <tr key={item.id} className="align-top">
-                <td className="px-4 py-3 font-medium whitespace-nowrap tabular-nums">
+              <tr key={item.id} className={table.row}>
+                <td className={`${table.td} font-medium whitespace-nowrap tabular-nums`}>
                   <Link
                     prefetch={false}
                     href={`/dashboard/applications/${item.id}`}
-                    className="text-primary-dark hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="rounded-sm text-primary-dark hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     {item.applicationNumber}
                   </Link>
                 </td>
-                <td className="max-w-44 px-4 py-3 wrap-anywhere">{item.customerName}</td>
-                <td className="max-w-44 px-4 py-3 wrap-anywhere text-muted-foreground">
-                  {item.serviceName}
+                <td className={table.td}>
+                  {/* Otomatik tablo düzeninde hücre max-width'i uygulanmaz → sınır iç blokta. */}
+                  <div className="max-w-56 min-w-0">
+                    <p className="truncate font-medium text-foreground" title={item.customerName}>
+                      {item.customerName}
+                    </p>
+                    <p className={`truncate ${table.secondary}`} title={item.serviceName}>
+                      {item.serviceName}
+                    </p>
+                  </div>
                 </td>
-                <td className="px-4 py-3">
+                <td className={`${table.td} whitespace-nowrap`}>
                   <ApplicationStatusBadge status={item.status} />
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap text-muted-foreground tabular-nums">
+                <td className={`${table.td} whitespace-nowrap text-muted-foreground tabular-nums`}>
                   <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>
                 </td>
-                <td className="px-4 py-3">
-                  <LinkStatusBadge active={item.activeTokenId !== null} />
+                <td className={`${table.td} whitespace-nowrap ${LINK_COLUMN}`}>
+                  {item.activeTokenId !== null ? (
+                    <span
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-success-strong"
+                      data-link-status="active"
+                    >
+                      <Link2 aria-hidden="true" className="size-3.5" />
+                      Aktif
+                      <span className="sr-only"> bağlantı</span>
+                    </span>
+                  ) : (
+                    <span
+                      className="inline-flex items-center gap-1.5 text-xs text-subtle-foreground"
+                      data-link-status="none"
+                    >
+                      <Link2Off aria-hidden="true" className="size-3.5" />
+                      Yok
+                      <span className="sr-only"> bağlantı</span>
+                    </span>
+                  )}
                 </td>
-                <td className="px-4 py-3">
-                  <RowActions item={item} />
+                <td className={`${table.td} whitespace-nowrap`}>
+                  <div className="flex items-center justify-end gap-0.5">
+                    {item.activeTokenId !== null ? (
+                      <>
+                        <CopyLinkButton
+                          compact
+                          applicationId={item.id}
+                          applicationNumber={item.applicationNumber}
+                        />
+                        <WhatsAppAction item={item} compact />
+                      </>
+                    ) : null}
+                    <Button asChild variant="ghost" size="sm" className="ml-1">
+                      <Link
+                        prefetch={false}
+                        href={`/dashboard/applications/${item.id}`}
+                        aria-label={`${item.applicationNumber} başvuru detayı`}
+                      >
+                        Detay
+                        <ChevronRight aria-hidden="true" data-icon="inline-end" />
+                      </Link>
+                    </Button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -125,15 +204,19 @@ export function ApplicationTable({ items }: { readonly items: readonly Applicati
               </Link>
               <ApplicationStatusBadge status={item.status} />
             </div>
-            <p className="text-sm wrap-anywhere text-foreground">{item.customerName}</p>
-            <p className="text-sm wrap-anywhere text-muted-foreground">{item.serviceName}</p>
+            <div className="grid min-w-0 gap-0.5">
+              <p className="text-sm font-medium wrap-anywhere text-foreground">
+                {item.customerName}
+              </p>
+              <p className="text-xs wrap-anywhere text-subtle-foreground">{item.serviceName}</p>
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-muted-foreground tabular-nums">
+              <span className="text-xs text-subtle-foreground tabular-nums">
                 <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>
               </span>
               <LinkStatusBadge active={item.activeTokenId !== null} />
             </div>
-            <RowActions item={item} mobile />
+            <CardActions item={item} />
           </li>
         ))}
       </ul>

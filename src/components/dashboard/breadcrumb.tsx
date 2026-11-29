@@ -8,7 +8,7 @@ export type BreadcrumbItem = { readonly label: string; readonly href?: string };
 export function Breadcrumb({ items }: { readonly items: readonly BreadcrumbItem[] }) {
   return (
     <nav aria-label="Konum" className="min-w-0">
-      <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+      <ol className="flex flex-wrap items-center gap-1 text-[0.8125rem] text-subtle-foreground">
         {items.map((item, index) => {
           const last = index === items.length - 1;
           return (
@@ -32,7 +32,7 @@ export function Breadcrumb({ items }: { readonly items: readonly BreadcrumbItem[
               </li>
               {last ? null : (
                 <li aria-hidden="true">
-                  <ChevronRight className="size-4" />
+                  <ChevronRight className="size-3.5" />
                 </li>
               )}
             </Fragment>

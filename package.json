@@ -23,6 +23,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:integration:isolated": "node scripts/test/isolated-db.ts pnpm exec vitest run --config vitest.integration.config.ts",
     "perf:isolated": "node scripts/test/isolated-db.ts pnpm exec playwright test -c playwright.perf.config.ts",
+    "visual:isolated": "node scripts/test/isolated-db.ts pnpm exec playwright test --config playwright.visual.config.ts",
     "perf:db:isolated": "node scripts/test/isolated-db.ts pnpm exec vitest run --config vitest.perf.config.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm format:check && pnpm test",
     "check:bundle": "node scripts/check-client-bundle.mjs",

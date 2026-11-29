@@ -4,6 +4,53 @@
 > Uygulama: Tailwind CSS v4 (CSS-first `@theme` token'ları) + shadcn/ui bileşenleri + Lucide ikonları. Token'lar `src/app/globals.css` içinde tanımlandı (PHASE 01 — §1.3, D-049).
 > Logo: gerçek kurumsal kimlik sağlanana kadar **metin logo** — "CS Global" (Primary Dark, 600 ağırlık). Rastgele logo tasarlanmaz (OD-15).
 
+> **PHASE 13.1 (geçerli standart):** Aşağıdaki §0 güncel tasarım sistemidir. §1–§17 önceki fazların kayıtlarıdır; §0 ile çelişen değerler (palet, gölge, başlık boyutları, native select/tarih) §0 ile **Superseded**.
+
+## 0. PHASE 13.1 — Tasarım sistemi (güncel)
+
+### 0.1 İlke
+"En yüksek kullanılabilirlik, en düşük görsel karmaşa": nötr soğuk gri yüzeyler, tek baskın kurumsal mavi, durum renkleri yalnızca anlam için. Kart içinde kart, dekoratif gradyan/cam efekti, her metni rozet yapmak, gereksiz gölge yok. Bilgi hiyerarşisi boşluk ve tipografiyle kurulur.
+
+### 0.2 Token'lar (`src/app/globals.css`, tek kaynak)
+| Grup | Token | Değer / kullanım |
+|---|---|---|
+| Yüzey | `--background` #f7f8fa · `--card`/`--popover` #fff · `--muted` #f2f4f7 | Sayfa zemini, kart/açılır panel, ikincil yüzey |
+| Metin | `--foreground` #101828 (17.7:1) · `--muted-foreground` #475467 (7.7:1) · `--subtle-foreground` #667085 (4.97:1) | Ana metin, açıklama, meta (tarih/boyut) |
+| Marka | `--primary` #1d4ed8 (6.7:1) · hover #1a3fb0 · `--primary-light` #eff4ff · `--primary-dark` #1e3a8a | Tek baskın vurgu; birincil düğme, etkin menü, bağlantı |
+| Durum | success #027a48/#ecfdf3 · warning #b54708/#fffaeb · destructive #b42318/#fef3f2 (metin/soft zemin ≥ 5:1) | Yalnızca anlam; rozet metni `*-strong` |
+| Kenar | `--border` #e4e7ec (dekoratif) · `--border-strong` #d0d5dd (outline düğme) · `--input` #848e9f (form alanı, 3.3:1 — WCAG 1.4.11) | |
+| Odak | `--ring` = primary | Düğme: 2px halka + ofset; alan: kenar primary + %20 hale |
+| Radius | `--radius` 8px: alan/düğme `rounded-lg`, kart `rounded-xl` (12px), rozet `rounded-md` | Aşırı yuvarlak yok |
+| Gölge | `shadow-xs` kart · `shadow-md` açılır panel · `shadow-lg` pencere | Katman ayrımı için |
+| Hareket | `--duration-fast` 120ms · `--duration-base` 160ms · `--duration-slow` 200ms · `--ease-out` | Yalnızca opacity/transform/renk; `prefers-reduced-motion` global olarak sıfırlar |
+| Katman | `--z-header` 20 · `--z-sidebar` 30 · `--z-popover` 50 · `--z-dialog` 60 · `--z-toast` 70 | |
+
+### 0.3 Tipografi (Geist, yeni font yok)
+Sayfa başlığı `text-2xl font-semibold tracking-tight` · bölüm başlığı `text-base font-semibold` (pencere başlığı `text-lg`) · gövde `text-sm` (müşteri paneli `text-base`) · etiket `text-sm font-medium` (filtre etiketi `text-xs font-medium`) · meta `text-xs text-subtle-foreground` · sayılar `tabular-nums` · hata `text-sm text-destructive-strong` + `aria-describedby`.
+
+### 0.4 Form bileşenleri (`src/components/ui/`)
+- **Ortak görünüm** `field-styles.ts`: Input, Textarea, Select tetikleyicisi ve tarih seçici aynı yükseklik (h-10), kenar, hover, odak, disabled, read-only ve hata (`aria-invalid`) durumlarını paylaşır. Placeholder etiket yerine kullanılmaz; etiket `<label htmlFor>`.
+- **Select** `select.tsx` (Radix Select, mevcut `radix-ui` paketi; CSP: sunucu/hidrasyonda stilsiz yer tutucu, liste `<style>`'ına belge nonce'u — D-160): `role="combobox"` tetikleyici, klavye (↑/↓, Home/End, harfle arama), Escape, çakışmadan kaçınan konum, mobilde ekran içinde kalan liste. `SelectField` boş değerli seçeneği ("Tümü") iç değere eşler; form gönderiminde `name` ile gizli alana **birebir** aynı değer yazılır (sözleşme değişmez). Seçenek sayısı küçük olduğundan arama alanı yok.
+- **Tarih seçici** `date-picker.tsx` (Radix Popover + ARIA grid): Türkçe ay/gün adları, Pazartesi başlangıçlı hafta, bugün (Europe/Istanbul) ve seçili gün, ay/yıl düğmeleri, ←/→/↑/↓, Home/End, PageUp/PageDown (ay), Shift+PageUp/PageDown (yıl), "Bugün"/"Temizle". Değer `yyyy-mm-dd`, görünüm `gg.aa.yyyy`; min/max desteği. Elle yazma yok (mevcut kullanım: işlem geçmişi tarih aralığı).
+- **Sayı alanı**: tarayıcı spinner'ı CSS ile gizlenir; min/max/step, klavye ↑/↓, yapıştırma ve `inputMode="numeric"` korunur. Artır/azalt düğmesi eklenmez (tek kullanım: görüntüleyicide sayfaya git).
+- **Checkbox** `.cs-checkbox`: native `input[type=checkbox]` (semantik/form aynen), yalnızca görünüm.
+- **İlerleme** `.cs-progress`: native `<progress>`; belirsiz durumda kayan vurgu.
+- **Düğme** `button.tsx`: birincil, outline, secondary, ghost, destructive, link; `loading` (devre dışı + `aria-busy` + döner ikon). Bir bölümde tek birincil eylem.
+- **İpucu** `tooltip.tsx` (Radix Tooltip): yalnızca görünür etiketi olmayan ikon düğmelerinde; erişilebilir ad `aria-label` ile.
+- **Pencere**: `dialog-overlay`/`dialog-panel` animasyonu, `max-h` + kaydırma, odak kapanı ve Escape (Radix). Kritik işlemlerde (kalıcı silme, iptal) mevcut onay akışları aynen.
+
+### 0.5 Tablo ve liste (`table-styles.ts`)
+Sade başlık satırı (`bg-muted/50`, `text-xs`), ince ayırıcı, hover, tutarlı hücre boşluğu; satır metni kırılmaz, uzun ad `truncate` + `title`. İkincil bilgi (hizmet) aynı hücrede ikinci satır. Sık eylemler (bağlantıyı kopyala, WhatsApp) ipuçlu ikon düğmeleri, "Detay" metin bağlantısı. ≥1280px tablo (bağlantı durumu sütunu ≥1536px); altında kart listesi, eylemler tek satırda üç eşit düğme (≥ 44px; görünür kısa etiket, erişilebilir ad tam). Kaydırmalı tablo sarmalayıcısı `relative` olmalıdır (hücre içi `sr-only` metinler belgeyi taşırmasın). Hücre genişlik sınırı `<td>`'ye değil iç bloğa verilir (otomatik tablo düzeni `max-width`'i uygulamaz).
+
+### 0.6 Düzen
+- **Panel kabuğu**: masaüstünde sabit beyaz sidebar (logo, menü, hesap kutusu), sade üst bar (mobilde menü + logo; her genişlikte hesap menüsü). İçerik `max-w-7xl`.
+- **Başvuru detayı**: özet şeridi + iki sütun (≥1280px): ana sütun (durum/işlemler → evraklar → geçmiş → yorumlar), yan sütun (müşteri → bağlantı → iç notlar → tehlikeli işlemler). DOM sırası ana sütundan başlar (klavye/ekran okuyucu sırası = görsel sıra).
+- **Evrak satırı**: bölünmüş liste (kart içinde kart yok): başlık + rozetler, tek satırlık aktif dosya bilgisi + Görüntüle/İndir, karar ve yükleme eylemleri tek satırda, "İnceleme/Dosya geçmişi" sade açılır başlıklar.
+- **Müşteri paneli**: mobile-first, `max-w-2xl`, büyük dokunma alanları (≥ 44px), dosya kuralları evrak listesinin başında bir kez.
+
+### 0.7 Doğrulama
+Görsel inceleme `pnpm visual:isolated` (`VISUAL_STAGE=before|after`; yalnızca izole DB + sentetik veri; bağlantı alanları maskelenir; çıktı `screenshots/phase-13.1/`, git dışı).
+
 ## 1. Renkler
 
 ### 1.1 Önerilen palet ve kontrast doğrulaması

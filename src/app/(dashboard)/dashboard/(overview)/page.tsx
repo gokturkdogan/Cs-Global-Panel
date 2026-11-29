@@ -35,7 +35,7 @@ export default async function DashboardOverviewPage() {
         description="Başvuru süreçlerinizi tek bir yerden takip edin."
         breadcrumb={[{ label: "Panel" }, { label: "Genel Bakış" }]}
         actions={
-          <Button asChild size="lg">
+          <Button asChild>
             <Link prefetch={false} href="/dashboard/applications/new">
               <Plus aria-hidden="true" />
               Yeni Başvuru

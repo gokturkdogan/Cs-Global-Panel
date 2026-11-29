@@ -15,7 +15,7 @@ export function ContactCard() {
   return (
     <section
       aria-labelledby="contact-title"
-      className="grid gap-3 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+      className="grid gap-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
     >
       <h2 id="contact-title" className="text-lg leading-7 font-semibold">
         Yardıma mı ihtiyacınız var?

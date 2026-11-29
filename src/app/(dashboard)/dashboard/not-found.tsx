@@ -7,7 +7,7 @@ import { messages } from "@/lib/messages";
 
 export default function DashboardNotFound() {
   return (
-    <div className="rounded-xl border bg-card shadow-sm">
+    <div className="rounded-xl border bg-card shadow-xs">
       <EmptyState
         icon={FileQuestion}
         title={messages.dashboard.notFoundTitle}

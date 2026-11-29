@@ -4,6 +4,7 @@ import { Copy } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { copyText } from "@/lib/clipboard";
 import { messages } from "@/lib/messages";
 import { cn } from "@/lib/utils";
@@ -18,10 +19,16 @@ export function CopyLinkButton({
   applicationId,
   applicationNumber,
   className,
+  compact = false,
+  shortLabel = false,
 }: {
   readonly applicationId: string;
   readonly applicationNumber: string;
   readonly className?: string;
+  /** Tablo satırı: yalnızca ikon (ipuçlu); erişilebilir ad aynı. */
+  readonly compact?: boolean;
+  /** Dar kartlarda kısa görünür etiket ("Kopyala"); erişilebilir ad aynı. */
+  readonly shortLabel?: boolean;
 }) {
   const [state, setState] = useState<{
     kind: "status" | "alert";
@@ -58,17 +65,32 @@ export function CopyLinkButton({
 
   return (
     <div className={cn("grid gap-1", className)}>
-      <Button
-        variant="outline"
-        size="sm"
-        className="h-9"
-        onClick={copy}
-        disabled={pending}
-        aria-label={`${applicationNumber} bağlantısını kopyala`}
-      >
-        <Copy aria-hidden="true" />
-        {pending ? "Kopyalanıyor…" : "Bağlantıyı kopyala"}
-      </Button>
+      {compact ? (
+        <Tooltip label={pending ? "Kopyalanıyor…" : "Bağlantıyı kopyala"}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground hover:text-foreground"
+            onClick={copy}
+            disabled={pending}
+            aria-label={`${applicationNumber} bağlantısını kopyala`}
+          >
+            <Copy aria-hidden="true" />
+          </Button>
+        </Tooltip>
+      ) : (
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-11 sm:h-9"
+          onClick={copy}
+          disabled={pending}
+          aria-label={`${applicationNumber} bağlantısını kopyala`}
+        >
+          <Copy aria-hidden="true" />
+          {pending ? "Kopyalanıyor…" : shortLabel ? "Kopyala" : "Bağlantıyı kopyala"}
+        </Button>
+      )}
       {state ? (
         <p
           role={state.kind}

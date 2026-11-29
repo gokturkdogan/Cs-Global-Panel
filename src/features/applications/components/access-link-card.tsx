@@ -129,11 +129,11 @@ export function AccessLinkCard({
   return (
     <section
       aria-labelledby="access-link-title"
-      className="grid content-start gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+      className="grid content-start gap-4 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
       data-testid="access-link-card"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="access-link-title" className="text-lg leading-7 font-semibold">
+        <h2 id="access-link-title" className="text-base leading-6 font-semibold">
           Müşteri erişim bağlantısı
         </h2>
         <LinkStatusBadge active={activeLink !== null} />
@@ -169,7 +169,7 @@ export function AccessLinkCard({
             {shown === null ? (
               <Button
                 variant="outline"
-                className="h-11"
+                className="h-11 xl:h-10"
                 disabled={pending}
                 onClick={() => void run(reveal)}
               >
@@ -177,12 +177,12 @@ export function AccessLinkCard({
                 Göster
               </Button>
             ) : (
-              <Button variant="outline" className="h-11" onClick={() => setRevealed(null)}>
+              <Button variant="outline" className="h-11 xl:h-10" onClick={() => setRevealed(null)}>
                 <EyeOff aria-hidden="true" />
                 Gizle
               </Button>
             )}
-            <Button className="h-11" disabled={pending} onClick={() => void copy()}>
+            <Button className="h-11 xl:h-10" disabled={pending} onClick={() => void copy()}>
               <Copy aria-hidden="true" />
               Bağlantıyı Kopyala
             </Button>
@@ -190,7 +190,7 @@ export function AccessLinkCard({
               applicationId={applicationId}
               applicationNumber={applicationNumber}
               trigger={
-                <Button variant="outline" className="h-11" disabled={pending}>
+                <Button variant="outline" className="h-11 xl:h-10" disabled={pending}>
                   <MessageCircle aria-hidden="true" />
                   WhatsApp ile Paylaş
                 </Button>
@@ -198,7 +198,7 @@ export function AccessLinkCard({
             />
             <ConfirmDialog
               trigger={
-                <Button variant="outline" className="h-11" disabled={pending}>
+                <Button variant="outline" className="h-11 xl:h-10" disabled={pending}>
                   <RefreshCw aria-hidden="true" />
                   Bağlantıyı Yenile
                 </Button>
@@ -219,7 +219,7 @@ export function AccessLinkCard({
             />
             <ConfirmDialog
               trigger={
-                <Button variant="outline" className="h-11" disabled={pending}>
+                <Button variant="outline" className="h-11 xl:h-10" disabled={pending}>
                   <Unlink aria-hidden="true" />
                   Bağlantıyı İptal Et
                 </Button>

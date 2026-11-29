@@ -20,11 +20,11 @@ export function SectionCard({
   return (
     <section
       aria-labelledby={id}
-      className={`min-w-0 rounded-xl border bg-card shadow-sm ${className ?? ""}`}
+      className={`min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs ${className ?? ""}`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b px-4 py-4 sm:px-5">
+      <div className="flex flex-wrap items-start justify-between gap-2 px-4 pt-4 pb-3 sm:px-5">
         <div className="grid gap-0.5">
-          <h2 id={id} className="text-lg leading-7 font-semibold text-foreground">
+          <h2 id={id} className="text-base leading-6 font-semibold text-foreground">
             {title}
           </h2>
           {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
@@ -34,6 +34,7 @@ export function SectionCard({
             prefetch={false}
             href={link.href}
             className="rounded-sm text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            data-variant="section-link"
           >
             {link.label}
           </Link>

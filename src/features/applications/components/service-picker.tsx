@@ -1,7 +1,10 @@
 "use client";
 
+import { Clock } from "lucide-react";
+
 import { describedBy, FormField } from "@/components/dashboard/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { SelectField } from "@/components/ui/select";
 import { MAX_PDF_SIZE_BYTES } from "@/config/constants";
 import {
   CATALOG_ROOT_LABEL,
@@ -52,7 +55,7 @@ type Props = {
   readonly path: readonly string[];
   readonly onChange: (path: string[]) => void;
   readonly error: string | undefined;
-  readonly firstFieldRef: (element: HTMLSelectElement | null) => void;
+  readonly firstFieldRef: (element: HTMLButtonElement | null) => void;
 };
 
 /**
@@ -73,46 +76,41 @@ export function ServicePicker({ path, onChange, error, firstFieldRef }: Props) {
         const fieldError = last ? error : undefined;
         return (
           <FormField key={id} id={id} label={level.label} required error={fieldError}>
-            <select
-              ref={depth === 0 ? firstFieldRef : undefined}
+            <SelectField
               id={id}
+              triggerRef={depth === 0 ? firstFieldRef : undefined}
               value={level.selected?.key ?? ""}
-              onChange={(event) =>
-                onChange(
-                  event.target.value === ""
-                    ? path.slice(0, depth)
-                    : [...path.slice(0, depth), event.target.value],
-                )
-              }
+              placeholder="Seçin"
+              onValueChange={(next) => onChange([...path.slice(0, depth), next])}
               aria-invalid={fieldError ? true : undefined}
               aria-describedby={describedBy(id, { error: fieldError })}
-              className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none aria-invalid:border-destructive md:text-sm"
-            >
-              <option value="">Seçin</option>
-              {level.options.map((node) => (
-                <option key={node.key} value={node.key}>
-                  {node.kind === "coming-soon" ? `${node.name} (yakında)` : node.name}
-                </option>
-              ))}
-            </select>
+              options={level.options.map((node) => ({
+                value: node.key,
+                label: node.kind === "coming-soon" ? `${node.name} (yakında)` : node.name,
+              }))}
+            />
           </FormField>
         );
       })}
 
       <div aria-live="polite" data-testid="service-preview" className="grid gap-3">
         {selection.kind === "coming-soon" ? (
-          <Alert role="note" data-testid="service-coming-soon">
+          <Alert variant="info" role="note" data-testid="service-coming-soon">
+            <Clock aria-hidden="true" />
             <AlertDescription>{messages.applications.serviceComingSoon}</AlertDescription>
           </Alert>
         ) : null}
         {service !== null ? (
           <>
             <h3 className="text-sm font-semibold text-foreground">
-              Müşteriden istenecek evraklar ({service.documents.length})
+              Müşteriden istenecek evraklar{" "}
+              <span className="font-normal text-subtle-foreground tabular-nums">
+                ({service.documents.length})
+              </span>
             </h3>
-            <ol className="grid gap-2">
+            <ol className="grid divide-y rounded-lg border">
               {service.documents.map((document, index) => (
-                <li key={document.title} className="grid gap-1 rounded-lg border p-3">
+                <li key={document.title} className="grid gap-1 px-3 py-2.5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <span className="text-sm font-medium wrap-anywhere">
                       <span className="mr-1.5 text-muted-foreground tabular-nums">

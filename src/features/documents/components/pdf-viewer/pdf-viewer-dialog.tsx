@@ -38,7 +38,7 @@ export function PdfViewerDialog({ url, downloadUrl, sizeBytes, title, label, siz
       <Dialog.Trigger asChild>
         <button
           type="button"
-          className={`inline-flex items-center gap-1.5 rounded-lg border bg-background font-medium text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${triggerClass}`}
+          className={`inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-card font-medium text-foreground shadow-xs transition-colors duration-(--duration-fast) hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${triggerClass}`}
           data-testid="pdf-view-button"
         >
           <Eye aria-hidden="true" className={size === "large" ? "size-5" : "size-4"} />
@@ -46,7 +46,7 @@ export function PdfViewerDialog({ url, downloadUrl, sizeBytes, title, label, siz
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="drawer-overlay fixed inset-0 z-50 bg-foreground/50" />
+        <Dialog.Overlay className="dialog-overlay fixed inset-0 z-50 bg-foreground/50" />
         <Dialog.Content
           className="fixed inset-0 z-50 flex flex-col bg-background focus:outline-none sm:inset-4 sm:rounded-xl sm:border sm:shadow-md"
           data-testid="pdf-viewer-dialog"

@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import { ArrowRight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import { formatCount } from "@/lib/format";
@@ -24,31 +24,24 @@ export function StatCard({
   href,
 }: StatCardProps) {
   return (
-    <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
-      <div className="flex items-start justify-between gap-3">
+    <div className="relative rounded-xl border bg-card p-4 shadow-xs transition-colors duration-(--duration-fast) has-[a:hover]:border-border-strong sm:p-5">
+      <div className="flex items-center gap-2">
+        <Icon aria-hidden="true" className={cn("size-4 text-subtle-foreground", iconClassName)} />
         <h2 className="text-sm font-medium text-muted-foreground">{label}</h2>
-        <span
-          aria-hidden="true"
-          className={cn(
-            "inline-flex size-9 items-center justify-center rounded-lg bg-primary-light text-primary",
-            iconClassName,
-          )}
-        >
-          <Icon className="size-5" />
-        </span>
       </div>
-      <p className="mt-2 text-3xl leading-9 font-bold text-foreground tabular-nums">
+      <p className="mt-3 text-3xl leading-9 font-semibold tracking-tight text-foreground tabular-nums">
         {formatCount(value)}
       </p>
-      <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+      <p className="mt-1 text-xs text-subtle-foreground">{description}</p>
       {href ? (
         <Link
           prefetch={false}
           href={href}
-          className="mt-2 inline-block rounded-sm text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="mt-3 inline-flex items-center gap-1 rounded-sm text-xs font-medium text-primary after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           aria-label={`${label}: başvuruları listele`}
         >
           Listele
+          <ArrowRight aria-hidden="true" className="size-3.5" />
         </Link>
       ) : null}
     </div>

@@ -4,6 +4,7 @@ import type pg from "pg";
 import { connect, resolveDatabaseUrls } from "../../scripts/db/lib";
 import { CUSTOMER_LINK_BUTTON } from "../e2e/customer-link";
 import { expect, sessionsAvailable, test } from "../e2e/fixtures";
+import { chooseOption } from "../e2e/form-controls";
 import { isIsolatedTestDatabase, ISOLATION_SKIP_REASON } from "../support/isolation";
 import { multiPagePdf } from "../support/pdf-fixtures";
 import { seedApplication, type SeededApplication } from "../support/portal-seed";
@@ -312,7 +313,7 @@ test.describe("PHASE 11 performans ölçümü (izole)", () => {
         await page.goto("/dashboard/applications");
         await heading("Başvurular")(page);
         await page.getByLabel("Başvuru ara").pressSequentially("Sentetik12", { delay: 30 });
-        await page.getByLabel("Durum").selectOption("UNDER_REVIEW");
+        await chooseOption(page, page.getByLabel("Durum"), "İncelemede");
         await page.waitForLoadState("networkidle");
         results.interaction = { inpApproxMs: (await readVitals(page)).inp };
         await page.close();

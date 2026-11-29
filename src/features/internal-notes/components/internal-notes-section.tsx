@@ -18,13 +18,13 @@ export function InternalNotesSection({
   return (
     <section
       aria-labelledby="internal-notes-title"
-      className="grid gap-3 rounded-xl border border-dashed border-primary/40 bg-card p-4 shadow-sm sm:p-5"
+      className="grid gap-3 rounded-xl border border-dashed border-primary/40 bg-card p-4 shadow-xs sm:p-5"
       data-testid="internal-notes"
     >
       <div className="grid gap-1">
         <h2
           id="internal-notes-title"
-          className="flex items-center gap-2 text-lg leading-7 font-semibold"
+          className="flex items-center gap-2 text-base leading-6 font-semibold"
         >
           <Lock aria-hidden="true" className="size-4 text-primary" />
           {messages.internalNotes.title}

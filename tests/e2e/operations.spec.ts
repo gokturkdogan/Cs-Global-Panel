@@ -7,6 +7,7 @@ import { isIsolatedTestDatabase, ISOLATION_SKIP_REASON } from "../support/isolat
 import { seedActiveFile, seedApplication } from "../support/portal-seed";
 import { openCustomerLink } from "./customer-link";
 import { expect, sessionsAvailable, test } from "./fixtures";
+import { chooseOption, pickDate } from "./form-controls";
 
 /**
  * PHASE 10 — şirket içi notlar (S16), işlem geçmişi (iki hesap), kalıcı silme (E5 + ilerleme/sürdürme).
@@ -122,15 +123,15 @@ test.describe("PHASE 10 operasyonlar (izole veritabanı)", () => {
     if (await toggle.isVisible()) await toggle.click();
     const filters = page.getByTestId("audit-filters");
     await filters.getByLabel("Başvuru numarası").fill(app.number);
-    await filters.getByLabel("İşlem türü").selectOption("INTERNAL_NOTE_ADDED");
+    await chooseOption(page, filters.getByLabel("İşlem türü"), "Şirket İçi Not Eklendi");
     await filters.getByRole("button", { name: "Filtrele", exact: true }).click();
     await expect(page).toHaveURL(/applicationId=/);
     expect(page.url()).not.toContain(app.number);
     await expect(page.getByTestId("audit-list").locator("li")).toHaveCount(1);
 
     // Geçersiz tarih aralığı.
-    await filters.getByLabel("Başlangıç tarihi").fill("2026-12-31");
-    await filters.getByLabel("Bitiş tarihi").fill("2026-01-01");
+    await pickDate(page, filters.getByLabel("Başlangıç tarihi"), "2026-12-31");
+    await pickDate(page, filters.getByLabel("Bitiş tarihi"), "2026-01-01");
     await filters.getByRole("button", { name: "Filtrele", exact: true }).click();
     await expect(filters.getByRole("alert")).toContainText("Başlangıç tarihi bitiş tarihinden");
 

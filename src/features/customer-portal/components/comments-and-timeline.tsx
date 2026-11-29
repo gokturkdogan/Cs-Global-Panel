@@ -15,7 +15,7 @@ export function CustomerComments({
   return (
     <section
       aria-labelledby="comments-title"
-      className="grid gap-3 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+      className="grid gap-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
       data-testid="portal-comments"
     >
       <h2 id="comments-title" className="flex items-center gap-2 text-lg leading-7 font-semibold">
@@ -50,7 +50,7 @@ export function CustomerTimeline({
   return (
     <section
       aria-labelledby="timeline-title"
-      className="grid gap-3 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+      className="grid gap-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
       data-testid="portal-timeline"
     >
       <h2 id="timeline-title" className="flex items-center gap-2 text-lg leading-7 font-semibold">
