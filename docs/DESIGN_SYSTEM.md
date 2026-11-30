@@ -1,5 +1,7 @@
 # Tasarım Sistemi
 
+> **2026-11-30 (D-164 Proposed):** Başvuru detayı — masaüstünde sağ yan panel `sticky` (başlığın altında, görünür yükseklikle sınırlı, kendi içinde kayar); evrak kartları alan genişliğine göre 3 / 2 / 1 sütun (container query `@lg`/`@2xl`); evrak ilerlemesi tek satır sayı + açıklamasız ince çubuk; bölüm açıklaması yok. Tıklanabilir her öğede el imleci (genel kural, `globals.css`); bileşenlerde `cursor-default` kullanılmaz. Bağlantı kartı: bağlantı sürekli görünür, Yenile/İptal Et yok (OD-34/OD-35).
+
 > Hedef: modern, sade, kurumsal, **açık tema** (dark mode kapsam dışı). Erişilebilirlik hedefi **WCAG 2.2 AA**.
 > Uygulama: Tailwind CSS v4 (CSS-first `@theme` token'ları) + shadcn/ui bileşenleri + Lucide ikonları. Token'lar `src/app/globals.css` içinde tanımlandı (PHASE 01 — §1.3, D-049).
 > Logo: gerçek kurumsal kimlik sağlanana kadar **metin logo** — "CS Global" (Primary Dark, 600 ağırlık). Rastgele logo tasarlanmaz (OD-15).

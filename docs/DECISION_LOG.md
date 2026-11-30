@@ -338,6 +338,16 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Sonuç (bilinçli kabul):** bir başvurunun hangi aşamalardan ne zaman ve kimin eliyle geçtiği, kimin müşteri adına gönderdiği ve iptal/geri alma gerekçeleri sonradan görülemez. Mevcut statü geçmişi satırları ve gerekçeler migration ile silinir (geri alınamaz; OD-27).
 - **Teknik uygulama:** D-163.
 
+### OD-34 — Müşteri bağlantısı personel detayında sürekli görünür; "geliştirme aşamasında" uyarısı yok
+- **Status:** **ACCEPTED** (Product Owner talimatı, 2026-11-30: "uyarıyı kaldır, bağlantı gizli olmasın sürekli görünsün")
+- **Karar:** Personel başvuru detayındaki "Müşteri erişim bağlantısı" kartı aktif bağlantıyı **her zaman açık** gösterir ("Göster/Gizle" yok); bağlantı sayfa sunucuda oluşturulurken çözülür. "Müşteri paneli geliştirme aşamasındadır…" uyarısı bağlantı kartından, başvuru oluşturma başarı ekranından ve WhatsApp paylaşım penceresinden kaldırılır. Listedeki "Bağlantıyı Kopyala" önceki gibi tıklayınca çözer.
+- **Sonuç (bilinçli kabul):** Bağlantı bir bearer anahtarıdır; artık personel detay sayfasının HTML/RSC yanıtında (yalnızca yetkili personel oturumu, `no-store`) yer alır ve ekranda açık durur (omuz üstü görme, ekran paylaşımı, ekran görüntüsü riski). Liste, URL, tarayıcı depolaması, log ve müşteri tarafı kuralları değişmez. Uyarının kaldırılması PB-01…PB-13 durumlarını değiştirmez; production kararı NO-GO kalır.
+
+### OD-35 — "Bağlantıyı Yenile" ve "Bağlantıyı İptal Et" şimdilik panelde yok
+- **Status:** **ACCEPTED** (Product Owner talimatı, 2026-11-30: "fonksiyonları özellikleri kalsın ama şimdilik panelden kaldıralım")
+- **Karar:** İki düğme ve onay pencereleri bağlantı kartından kaldırılır. Sunucu action'ları/servisleri (`rotateAccessLinkAction`, `revokeAccessLinkAction`, yetki ve eşzamanlılık kontrolleriyle) ve testleri korunur; aktif bağlantı yoksa "Yeni bağlantı oluştur" düğmesi kalır. Kalıcı silme bağlantıyı yine iptal eder.
+- **Sonuç:** Çalınan/yanlış kişiye giden bağlantı panelden iptal edilemez veya yenilenemez (OPERATIONS_RUNBOOK §4.1 adımı şimdilik uygulanamaz); düğmeler geri eklenene kadar tek yol kalıcı silme veya geliştirici müdahalesidir.
+
 ## B. Teknik Kararlar
 
 ### D-001 — Modüler monolit, tek Next.js uygulaması
@@ -1137,6 +1147,10 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 ### D-163 — OD-33 teknik uygulaması (statü geçmişi kaldırma)
 - **Date:** 2026-11-30 · **Status:** **Proposed** (Product Owner onayı bekliyor) · OD-33
 - **Decision:** (1) Migration 0015 (tek transaction): `applications.cancelled_from_status` (nullable) eklenir → mevcut `CANCELLED` başvurular için son "→ CANCELLED" geçmiş kaydının `from_status`'u kopyalanır → CHECK `cancelled_from_status IS NULL OR (status = 'CANCELLED' AND değer ∈ CANCELLABLE_STATUSES)` → `DROP TABLE "application_status_history"` (CASCADE yok). (2) `changeApplicationStatus` yalnızca başvuru satırını günceller (T7'de `cancelled_from_status = önceki statü`, T8'de `NULL`); T8 hedefi kilit altında okunan satırdan. Kayıt bulunamazsa (ör. veri tutarsızlığı) T8 eskisi gibi `INTERNAL` ile reddedilir (keyfî hedef yok). (3) `reason` alanı `transitionSchema` / `revertForRevisionSchema`'dan, `TRANSITIONS[*].reasonRequired` ve `AvailableAction.reasonRequired` domain'den, `REASON_REQUIRED_TRANSITION_CODES`, `WORKFLOW_TEXT_LIMITS.reasonMax`, ilgili mesajlar, `TRANSITION_HISTORY_LABELS` ve iş akışı panelindeki gerekçe alanları kaldırıldı; şemalar `.strict()` kaldığından `reason` gönderen istek artık doğrulamada reddedilir. (4) Başvuru oluşturma `CREATE` geçmiş satırı yazmaz. (5) Testler: geçmiş satırına dayanan doğrulamalar başvuru satırıyla (sürüm tam bir artar, `submitted_at`, `status`, `updated_by_user_id`, `cancelled_from_status`) değiştirildi; geçmiş tablosu kısıt testi `cancelled_from_status` kısıt testiyle değiştirildi; "gerekçe zorunlu" doğrulamaları özellikle birlikte kaldırıldı; E2E'de geçmiş bölümü ve zaman çizelgesinin yokluğu doğrulanır.
+
+### D-164 — OD-34/OD-35 uygulaması ve başvuru detayı düzeni
+- **Date:** 2026-11-30 · **Status:** **Proposed** (Product Owner onayı bekliyor) · OD-34, OD-35
+- **Decision:** (1) `revealAccessLink` salt okunur oldu (transaction/kilit yok; başvuru silinmiyorsa aktif token'ı okuyup çözer) — detay sayfası her açılışta çağırır; anahtar yapılandırması eksik veya çözme başarısızsa sayfa çalışır, kart "Bağlantı şu anda gösterilemiyor" der (hata yalnızca kodla loglanır). (2) Bağlantı kartından Göster/Gizle, Yenile ve İptal Et düğmeleri kaldırıldı; action'lar dokunulmadı. (3) Başvuru detayı: masaüstünde (≥1280 px) sağ yan panel (müşteri bilgileri, bağlantı, iç notlar, tehlikeli işlemler) başlığın altında `sticky`, yükseklik görünür alanla sınırlı ve kendi içinde kayar; evrak kartları alan genişliğine göre (container query) 3 / 2 / 1 sütun; evrak bölüm açıklaması ve ilerleme alanındaki halka, açıklama listesi ve statü rozet özeti kaldırıldı (tek satır sayı + ince çubuk). (4) Tıklanabilir her öğede el imleci (genel CSS kuralı; pasif öğelerde "izin yok"); Select ve hesap menüsündeki `cursor-default` kaldırıldı.
 
 ## C. Faz Onayları
 

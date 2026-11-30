@@ -17,7 +17,7 @@ import { fieldBase, fieldControl } from "./field-styles";
  */
 
 const TRIGGER_LAYOUT =
-  "flex cursor-default items-center justify-between gap-2 text-left data-placeholder:text-subtle-foreground data-[state=open]:border-ring data-[state=open]:ring-3 data-[state=open]:ring-ring/20 [&>span]:min-w-0 [&>span]:truncate";
+  "flex cursor-pointer items-center justify-between gap-2 text-left data-placeholder:text-subtle-foreground data-[state=open]:border-ring data-[state=open]:ring-3 data-[state=open]:ring-ring/20 [&>span]:min-w-0 [&>span]:truncate";
 
 function SelectTrigger({
   className,
@@ -84,7 +84,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-9 cursor-default items-center rounded-md py-2 pr-8 pl-2.5 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted data-[state=checked]:font-medium",
+        "relative flex min-h-9 cursor-pointer items-center rounded-md py-2 pr-8 pl-2.5 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted data-[state=checked]:font-medium",
         className,
       )}
       {...props}

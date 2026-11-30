@@ -69,13 +69,8 @@ export function InternalNoteForm({ applicationId }: { readonly applicationId: st
         id={`${id}-body`}
         value={body}
         maxLength={WORKFLOW_TEXT_LIMITS.internalNoteMax}
-        aria-describedby={`${id}-hint`}
         onChange={(event) => setBody(event.target.value)}
       />
-      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        {messages.internalNotes.sensitiveHint} ({body.length}/{WORKFLOW_TEXT_LIMITS.internalNoteMax}
-        )
-      </p>
       <div>
         <Button type="submit" disabled={pending}>
           {pending ? messages.internalNotes.adding : messages.internalNotes.add}

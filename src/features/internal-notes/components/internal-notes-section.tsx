@@ -36,15 +36,13 @@ export function InternalNotesSection({
         </h2>
         <p className="text-sm text-muted-foreground">{messages.internalNotes.description}</p>
       </div>
-      {notes.items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{messages.internalNotes.empty}</p>
-      ) : (
+      {notes.items.length > 0 ? (
         <ol className="grid gap-2" data-testid="internal-note-list">
           {notes.items.map((note) => (
             <NoteItem key={note.id} note={note} />
           ))}
         </ol>
-      )}
+      ) : null}
       {notes.nextCursor !== null ? (
         <>
           <p className="text-xs text-muted-foreground">

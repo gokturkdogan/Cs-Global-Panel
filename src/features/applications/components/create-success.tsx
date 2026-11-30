@@ -1,10 +1,10 @@
 "use client";
 
-import { CircleCheck, Copy, MessageCircle, Plus } from "lucide-react";
+import { CircleCheck, Copy, Plus } from "lucide-react";
+import { WhatsAppIcon, WHATSAPP_BUTTON } from "@/components/icons/whatsapp-icon";
 import Link from "next/link";
 import { useState } from "react";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { copyText } from "@/lib/clipboard";
 import { messages } from "@/lib/messages";
@@ -72,9 +72,6 @@ export function CreateSuccess({
             className="h-10 w-full rounded-lg border border-input bg-muted/40 px-3 text-sm"
             data-sensitive="access-link"
           />
-          <Alert variant="destructive" role="note">
-            <AlertDescription>{messages.applications.portalLimitedNotice}</AlertDescription>
-          </Alert>
         </div>
       ) : null}
 
@@ -99,8 +96,8 @@ export function CreateSuccess({
               applicationId={result.applicationId}
               applicationNumber={result.applicationNumber}
               trigger={
-                <Button variant="outline" className="h-11">
-                  <MessageCircle aria-hidden="true" />
+                <Button className={`h-11 ${WHATSAPP_BUTTON}`}>
+                  <WhatsAppIcon />
                   WhatsApp ile Paylaş
                 </Button>
               }

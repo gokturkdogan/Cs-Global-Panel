@@ -1,5 +1,6 @@
-import { MessageCircle, Phone } from "lucide-react";
+import { Phone } from "lucide-react";
 
+import { WhatsAppIcon, WHATSAPP_BUTTON } from "@/components/icons/whatsapp-icon";
 import { Button } from "@/components/ui/button";
 import { company } from "@/config/company";
 import { messages } from "@/lib/messages";
@@ -38,19 +39,19 @@ export function ContactCard() {
           </Button>
         )}
         {whatsapp ? (
-          <Button asChild size="lg">
+          <Button asChild size="lg" className={WHATSAPP_BUTTON}>
             <a
               href={`https://wa.me/${whatsapp.slice(1)}`}
               target="_blank"
               rel="noopener noreferrer"
             >
-              <MessageCircle aria-hidden="true" />
+              <WhatsAppIcon />
               WhatsApp ile yazın
             </a>
           </Button>
         ) : (
           <Button size="lg" disabled aria-describedby="contact-soon">
-            <MessageCircle aria-hidden="true" />
+            <WhatsAppIcon />
             WhatsApp ile yazın
           </Button>
         )}

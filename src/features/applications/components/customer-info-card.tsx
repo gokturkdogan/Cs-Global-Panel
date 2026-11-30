@@ -110,10 +110,10 @@ export function CustomerInfoCard({ applicationId, version, customer }: Props) {
       aria-labelledby="customer-title"
       className="grid content-start gap-4 rounded-2xl border bg-card p-5 shadow-sm"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <h2
           id="customer-title"
-          className="flex items-center gap-2.5 text-base leading-6 font-semibold"
+          className="flex min-w-0 items-center gap-2.5 text-base leading-6 font-semibold"
         >
           <span
             aria-hidden="true"
@@ -125,15 +125,16 @@ export function CustomerInfoCard({ applicationId, version, customer }: Props) {
         </h2>
         {!editing ? (
           <Button
-            variant="outline"
-            className="h-10"
+            variant="ghost"
+            size="sm"
+            className="h-7 shrink-0 px-2 text-xs"
             onClick={() => {
               setValues(customer);
               setEditing(true);
               setFeedback(null);
             }}
           >
-            <Pencil aria-hidden="true" />
+            <Pencil aria-hidden="true" className="size-3" />
             Düzenle
           </Button>
         ) : null}

@@ -37,7 +37,7 @@ export function AccountMenu({ username }: { readonly username: string }) {
             <DropdownMenu.Item asChild onSelect={(event) => event.preventDefault()}>
               <button
                 type="submit"
-                className="flex min-h-11 w-full cursor-default items-center gap-2 rounded-md px-2 text-sm outline-none select-none data-highlighted:bg-muted"
+                className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-sm outline-none select-none data-highlighted:bg-muted"
               >
                 <LogOut aria-hidden="true" className="size-4" />
                 Çıkış Yap

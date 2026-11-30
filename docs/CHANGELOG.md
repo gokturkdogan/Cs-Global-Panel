@@ -2,6 +2,14 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [Detay sayfası düzeni ve bağlantı kartı — OD-34, OD-35] — 2026-11-30 (Product Owner onayı bekliyor)
+- Evrak bölümündeki açıklama metni kaldırıldı; evrak ilerlemesi sadeleşti (tek satır: yüklenen/zorunlu, onaylanan, varsa düzeltmede + ince çubuk; halka, açıklama listesi ve statü rozet özeti yok).
+- Evrak kartları ızgarada: alan genişliğine göre satır başına 3 / 2 / 1.
+- Sağ yan panel (müşteri bilgileri, bağlantı, iç notlar, tehlikeli işlemler) masaüstünde kaydırmayı takip eder (`sticky`, kendi içinde kayar).
+- Bağlantı kartı: bağlantı sürekli görünür (Göster/Gizle yok); "geliştirme aşamasında" uyarısı kart, başarı ekranı ve WhatsApp penceresinden kaldırıldı; Bağlantıyı Yenile / İptal Et düğmeleri panelden kaldırıldı (sunucu action'ları korunur).
+- Tıklanabilir tüm öğelerde el imleci.
+- Özet kutusunda "Hizmet (başvuru anındaki ad)" → "Hizmet".
+
 ## [OD-33 — Başvuru statü geçmişi kaldırıldı] — 2026-11-30 (Product Owner onayı bekliyor)
 - Product Owner talimatı (OD-33): personel başvuru detayındaki "Başvuru geçmişi" bölümü ve müşteri portalındaki süreç zaman çizelgesi kaldırıldı; `application_status_history` yazımı ve okumaları kaldırıldı.
 - Geçişlerde (T7–T12) personel gerekçesi artık istenmez (yalnızca geçmişte saklanıyordu); onay pencereleri ve T12 müşteri açıklamaları aynen.

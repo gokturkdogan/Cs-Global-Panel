@@ -63,7 +63,7 @@ export async function requireStaff() { const s = await getCurrentStaff(); if (!s
 - **Tekrar görüntüleme:** `AES-256-GCM` (authenticated encryption), 96-bit rastgele IV, 128-bit tag, biçim `v1:<keyId>:<iv>:<ct>:<tag>` (base64url parçalar). **AAD (PHASE 06, D-080): `cs-access-token:v1:<applicationId>:<tokenId>`** — şifreli kopya başka başvuruya veya token satırına taşınırsa çözülmez.
 - **Anahtarlar:** `ACCESS_TOKEN_HMAC_KEY`, `ACCESS_TOKEN_ENCRYPTION_KEYS` (JSON `{"k1":"<base64 32B>"}`), `ACCESS_TOKEN_ENCRYPTION_ACTIVE_KEY_ID` — yalnızca sunucu env'inde, ortam başına ayrı değer, DB'de değil, repoda değil.
 - **Rotasyon:** yeni şifreleme anahtarı ekle → aktif ID değiştir → yeniden şifreleme script'i → eskiyi kaldır. HMAC anahtarı rotasyonu tüm bağlantıların yenilenmesini gerektirir (yalnızca sızıntıda).
-- Düz token: DB'de yok; uygulama logu, hata mesajı, analytics'te yok. Yalnızca yetkili personel isteğinde sunucuda çözülür ve yanıt olarak döner (OD-32: gösterme kaydedilmez).
+- Düz token: DB'de yok; uygulama logu, hata mesajı, analytics'te yok. Yalnızca yetkili personel isteğinde sunucuda çözülür ve yanıt olarak döner (OD-32: gösterme kaydedilmez). **OD-34:** personel başvuru detayı açılırken çözülür ve sayfada (HTML/RSC, `no-store`, yalnızca personel oturumu) sürekli görünür — ekran paylaşımı/omuz üstü görme riski bilinçli kabul edildi. **OD-35:** iptal/yenileme düğmeleri panelde yok (action'lar korunur) — çalınan bağlantı panelden iptal edilemez.
 
 ### 3.3 Yaşam döngüsü
 | Olay | Etki |

@@ -104,6 +104,10 @@
   /* Yolculuk illüstrasyonlarında ikincil vurgu (yalnızca dekoratif). */
   --teal: #14b8a6;
   --teal-soft: #e6faf7;
+  /* WhatsApp marka yeşili (yalnızca WhatsApp eylemleri). */
+  --whatsapp: #25d366;
+  --whatsapp-hover: #1fbd5a;
+  --whatsapp-foreground: #ffffff;
 
   /* Dekoratif ayırıcı/kart kenarı. Form alanı sınırı için `--input` (3:1+) kullanılır. */
   --border: #e3e8f0;
@@ -186,6 +190,9 @@
   --color-processing-soft: var(--processing-soft);
   --color-teal: var(--teal);
   --color-teal-soft: var(--teal-soft);
+  --color-whatsapp: var(--whatsapp);
+  --color-whatsapp-hover: var(--whatsapp-hover);
+  --color-whatsapp-foreground: var(--whatsapp-foreground);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
@@ -216,6 +223,38 @@
 
   body {
     @apply min-h-dvh;
+  }
+
+  /*
+   * Tıklanabilir her öğe el imleci gösterir (Tailwind v4 preflight düğmeleri `default` bırakır); pasif
+   * olanlar "izin yok". Yardımcı sınıflar bu kuralı ezebilir — bileşenlerde `cursor-default` kullanılmaz.
+   */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  summary,
+  label[for],
+  label:has(> input:not(:disabled)),
+  select:not(:disabled),
+  input:is([type="checkbox"], [type="radio"], [type="file"], [type="submit"], [type="button"]):not(
+      :disabled
+    ),
+  :is(
+    [role="menuitem"],
+    [role="menuitemradio"],
+    [role="option"],
+    [role="tab"],
+    [role="switch"]
+  ):not([data-disabled], [aria-disabled="true"]),
+  [role="combobox"]:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  [aria-disabled="true"],
+  :is([role="menuitem"], [role="option"])[data-disabled] {
+    cursor: not-allowed;
   }
 
   /* Tek ikon dili (DESIGN_SYSTEM §0.5): kütüphane ve özel SVG ikonları aynı 1.75 çizgi kalınlığında. */

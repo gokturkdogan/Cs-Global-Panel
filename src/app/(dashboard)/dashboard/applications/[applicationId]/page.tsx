@@ -1,11 +1,10 @@
-import { FolderCheck, Info, MessageSquareText, Route } from "lucide-react";
+import { FolderCheck, Info, MessageSquareText, Route, Star } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { ErrorState } from "@/components/dashboard/error-state";
 import { PageHeader } from "@/components/dashboard/page-header";
-import { MAX_PDF_SIZE_BYTES } from "@/config/constants";
 import { AccessLinkCard } from "@/features/applications/components/access-link-card";
 import { ApplicationStatusBadge } from "@/features/applications/components/application-status-badge";
 import { CustomerInfoCard } from "@/features/applications/components/customer-info-card";
@@ -15,7 +14,7 @@ import {
   APPLICATION_STATUS_STAFF_HINT,
 } from "@/features/applications/domain/status-labels";
 import { getApplicationDetail, type ApplicationDetail } from "@/features/applications/queries";
-import { DeletionDangerZone } from "@/features/deletion/components/deletion-danger-zone";
+import { revealAccessLink } from "@/features/applications/service";
 import { DeletionProgressCard } from "@/features/deletion/components/deletion-progress-card";
 import { getDeletionProgress, type DeletionProgress } from "@/features/deletion/queries";
 import { StaffDocumentCard } from "@/features/documents/components/staff-document-card";
@@ -47,16 +46,31 @@ import { formatDateTime } from "@/lib/format";
 import { requireStaff } from "@/server/auth/staff";
 import { getDb } from "@/server/db/client";
 import { pgErrorCode } from "@/server/db/errors";
+import { getAccessTokenEnv, type AccessTokenEnv } from "@/server/env";
 
 export const metadata: Metadata = { title: "Başvuru Detayı | CS Global" };
 
 type PageProps = { params: Promise<{ applicationId: string }> };
-const MAX_PDF_MB = MAX_PDF_SIZE_BYTES / (1024 * 1024);
 
 /**
  * Başvuru detayı. Geçersiz/bilinmeyen kimlik → 404. Silme sürecindeki başvuru (BR-153): yalnızca silme
  * ilerlemesi gösterilir — müşteri bilgileri, evraklar, notlar ve normal aksiyonlar okunmaz/sunulmaz.
  */
+/**
+ * OD-34: aktif müşteri bağlantısı detayda sürekli görünür — sunucuda çözülür (salt okunur). Anahtar
+ * yapılandırması eksik veya çözme başarısızsa sayfa çalışmaya devam eder (bağlantı yerine kısa bilgi).
+ */
+async function readAccessLink(applicationId: string): Promise<string | null> {
+  let env: AccessTokenEnv;
+  try {
+    env = getAccessTokenEnv();
+  } catch {
+    return null;
+  }
+  const result = await revealAccessLink(getDb(), applicationId, env);
+  return result.ok ? result.data.accessLink : null;
+}
+
 export default async function ApplicationDetailPage({ params }: PageProps) {
   await requireStaff();
   const { applicationId } = await params;
@@ -67,6 +81,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
   let workflow: WorkflowDetail | null = null;
   let notes: InternalNoteList = { items: [], total: 0, nextCursor: null };
   let deletion: DeletionProgress | null = null;
+  let accessLink: string | null = null;
   try {
     application = await getApplicationDetail(getDb(), applicationId);
     if (application === null) {
@@ -76,6 +91,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
       fileVersions = await getApplicationFileVersions(getDb(), applicationId);
       workflow = await getWorkflowDetail(getDb(), applicationId);
       notes = await listInternalNotes(getDb(), applicationId);
+      if (application.activeLink !== null) accessLink = await readAccessLink(applicationId);
     }
   } catch (error) {
     console.error("[applications] Detay okunamadı", { code: pgErrorCode(error) ?? "unknown" });
@@ -135,161 +151,158 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
         ]}
       />
 
-      <section
-        aria-labelledby="application-title"
-        className="cs-tint-surface cs-enter grid gap-5 rounded-2xl border p-5 shadow-sm sm:p-6"
-      >
-        <div className="flex min-w-0 flex-wrap items-start gap-4">
-          <StatusTile
-            icon={APPLICATION_STATUS_ICON[application.status]}
-            tone={statusPresentation.tone}
-            className="size-14 rounded-2xl [&>svg]:size-7"
-          />
-          <div className="grid min-w-0 flex-1 gap-1">
-            <p className="text-xs font-semibold tracking-[0.08em] text-subtle-foreground uppercase">
-              Başvuru
-            </p>
-            <h1
-              id="application-title"
-              className="text-lg leading-7 font-semibold tracking-tight wrap-anywhere text-foreground tabular-nums sm:text-[1.75rem] sm:leading-9 sm:whitespace-nowrap"
-            >
-              {application.applicationNumber}
-            </h1>
-            <p className="text-base wrap-anywhere text-muted-foreground">
-              <span className="font-medium text-foreground">{customerName}</span> ·{" "}
-              {application.serviceName}
-            </p>
-          </div>
-          <span className="hidden sm:inline-flex">
-            <ApplicationStatusBadge status={application.status} />
-          </span>
-        </div>
-        <dl
-          className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border ring-1 ring-border lg:grid-cols-[max-content_repeat(4,minmax(0,1fr))]"
-          data-testid="application-summary"
-        >
-          <div className="hidden gap-1 bg-card px-4 py-3 sm:grid">
-            <dt className="text-xs text-subtle-foreground">Başvuru numarası</dt>
-            {/* PHASE 11: numara tire noktasında bölünmez (tek satır, tabular). */}
-            <dd className="font-semibold whitespace-nowrap tabular-nums">
-              {application.applicationNumber}
-            </dd>
-          </div>
-          <div className="col-span-2 grid gap-1 bg-card px-4 py-3 sm:col-span-1">
-            <dt className="text-xs text-subtle-foreground">Durum</dt>
-            <dd className={`font-semibold ${TONE[statusPresentation.tone].text}`}>
-              {statusPresentation.label}
-            </dd>
-          </div>
-          <div className="col-span-2 grid gap-1 bg-card px-4 py-3 sm:col-span-1">
-            <dt className="text-xs text-subtle-foreground">Hizmet (başvuru anındaki ad)</dt>
-            <dd className="font-medium wrap-anywhere">{application.serviceName}</dd>
-          </div>
-          <div className="grid gap-1 bg-card px-4 py-3">
-            <dt className="text-xs text-subtle-foreground">Oluşturulma</dt>
-            <dd className="tabular-nums">
-              <time dateTime={application.createdAt}>{formatDateTime(application.createdAt)}</time>
-            </dd>
-          </div>
-          <div className="grid gap-1 bg-card px-4 py-3 sm:col-span-2 lg:col-span-1">
-            <dt className="text-xs text-subtle-foreground">Son güncelleme</dt>
-            <dd className="tabular-nums">
-              <time dateTime={application.updatedAt}>{formatDateTime(application.updatedAt)}</time>
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      <section
-        aria-labelledby="workflow-title"
-        className="grid gap-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="inline-flex size-9 items-center justify-center rounded-xl bg-primary-light text-primary"
-            >
-              <Route className="size-[1.125rem]" />
-            </span>
-            <h2 id="workflow-title" className="text-base leading-6 font-semibold tracking-tight">
-              Başvuru süreci ve işlemler
-            </h2>
-          </div>
-          <ApplicationStatusBadge status={application.status} />
-        </div>
-        {application.status === "CANCELLED" ? (
-          <JourneyCancelled>
-            <p className="font-medium">Başvuru iptal edildi.</p>
-            <p className="text-sm text-muted-foreground">
-              {APPLICATION_STATUS_STAFF_HINT.CANCELLED}
-            </p>
-          </JourneyCancelled>
-        ) : (
-          <>
-            <JourneyMeter status={application.status} />
-            <JourneyTrack status={application.status} layout="staff" />
-            <p className="flex items-start gap-2 rounded-xl bg-muted/60 px-4 py-3 text-sm text-foreground">
-              <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
-              {APPLICATION_STATUS_STAFF_HINT[application.status]}
-            </p>
-          </>
-        )}
-        <div className="grid gap-3 border-t pt-5">
-          <h3 className="text-sm font-semibold text-foreground">Kullanılabilir işlemler</h3>
-          {actions.length > 0 ? (
-            <WorkflowPanel
-              applicationId={application.id}
-              version={application.version}
-              actions={actions}
-              approvedDocuments={approvedDocuments}
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">Bu durumda yapılabilecek işlem yok.</p>
-          )}
-        </div>
-      </section>
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
+      {/* Masaüstü: solda içerik, sağda başlığın altında sabit kalan yan panel (kendi içinde kayar). */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
         <div className="grid min-w-0 gap-6">
           <section
-            aria-labelledby="documents-title"
+            aria-labelledby="application-title"
+            className="cs-tint-surface cs-enter grid gap-5 rounded-2xl border p-5 shadow-sm sm:p-6"
+          >
+            <div className="flex min-w-0 flex-wrap items-start gap-4">
+              <StatusTile
+                icon={APPLICATION_STATUS_ICON[application.status]}
+                tone={statusPresentation.tone}
+                className="size-14 rounded-2xl [&>svg]:size-7"
+              />
+              <div className="grid min-w-0 flex-1 gap-1">
+                <p className="text-xs font-semibold tracking-[0.08em] text-subtle-foreground uppercase">
+                  Başvuru
+                </p>
+                <h1
+                  id="application-title"
+                  className="text-lg leading-7 font-semibold tracking-tight wrap-anywhere text-foreground tabular-nums sm:text-[1.75rem] sm:leading-9 sm:whitespace-nowrap"
+                >
+                  {application.applicationNumber}
+                </h1>
+                <p className="text-base wrap-anywhere text-muted-foreground">
+                  <span className="font-medium text-foreground">{customerName}</span> ·{" "}
+                  {application.serviceName}
+                </p>
+              </div>
+              <span className="hidden sm:inline-flex">
+                <ApplicationStatusBadge status={application.status} />
+              </span>
+            </div>
+            <dl
+              className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border ring-1 ring-border lg:grid-cols-[max-content_repeat(4,minmax(0,1fr))]"
+              data-testid="application-summary"
+            >
+              <div className="hidden gap-1 bg-card px-4 py-3 sm:grid">
+                <dt className="text-xs text-subtle-foreground">Başvuru numarası</dt>
+                {/* PHASE 11: numara tire noktasında bölünmez (tek satır, tabular). */}
+                <dd className="font-semibold whitespace-nowrap tabular-nums">
+                  {application.applicationNumber}
+                </dd>
+              </div>
+              <div className="col-span-2 grid gap-1 bg-card px-4 py-3 sm:col-span-1">
+                <dt className="text-xs text-subtle-foreground">Durum</dt>
+                <dd className={`font-semibold ${TONE[statusPresentation.tone].text}`}>
+                  {statusPresentation.label}
+                </dd>
+              </div>
+              <div className="col-span-2 grid gap-1 bg-card px-4 py-3 sm:col-span-1">
+                <dt className="text-xs text-subtle-foreground">Hizmet</dt>
+                <dd className="font-medium wrap-anywhere">{application.serviceName}</dd>
+              </div>
+              <div className="grid gap-1 bg-card px-4 py-3">
+                <dt className="text-xs text-subtle-foreground">Oluşturulma</dt>
+                <dd className="tabular-nums">
+                  <time dateTime={application.createdAt}>
+                    {formatDateTime(application.createdAt)}
+                  </time>
+                </dd>
+              </div>
+              <div className="grid gap-1 bg-card px-4 py-3 sm:col-span-2 lg:col-span-1">
+                <dt className="text-xs text-subtle-foreground">Son güncelleme</dt>
+                <dd className="tabular-nums">
+                  <time dateTime={application.updatedAt}>
+                    {formatDateTime(application.updatedAt)}
+                  </time>
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section
+            aria-labelledby="workflow-title"
             className="grid gap-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
           >
-            <div className="flex items-start gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex size-9 items-center justify-center rounded-xl bg-primary-light text-primary"
+                >
+                  <Route className="size-[1.125rem]" />
+                </span>
+                <h2
+                  id="workflow-title"
+                  className="text-base leading-6 font-semibold tracking-tight"
+                >
+                  Başvuru süreci ve işlemler
+                </h2>
+              </div>
+              <ApplicationStatusBadge status={application.status} />
+            </div>
+            {application.status === "CANCELLED" ? (
+              <JourneyCancelled>
+                <p className="font-medium">Başvuru iptal edildi.</p>
+                <p className="text-sm text-muted-foreground">
+                  {APPLICATION_STATUS_STAFF_HINT.CANCELLED}
+                </p>
+              </JourneyCancelled>
+            ) : (
+              <>
+                <JourneyMeter status={application.status} />
+                <JourneyTrack status={application.status} layout="staff" />
+                <p className="flex items-start gap-2 rounded-xl bg-muted/60 px-4 py-3 text-sm text-foreground">
+                  <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+                  {APPLICATION_STATUS_STAFF_HINT[application.status]}
+                </p>
+              </>
+            )}
+            <div className="grid gap-3 border-t pt-5">
+              <h3 className="text-sm font-semibold text-foreground">Kullanılabilir işlemler</h3>
+              {actions.length > 0 ? (
+                <WorkflowPanel
+                  applicationId={application.id}
+                  version={application.version}
+                  actions={actions}
+                  approvedDocuments={approvedDocuments}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">Bu durumda yapılabilecek işlem yok.</p>
+              )}
+            </div>
+          </section>
+
+          <section
+            aria-labelledby="documents-title"
+            className="@container grid gap-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
+          >
+            <div className="flex items-center gap-3">
               <span
                 aria-hidden="true"
                 className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-success-soft text-success-strong"
               >
                 <FolderCheck className="size-[1.125rem]" />
               </span>
-              <div className="grid gap-1">
-                <h2
-                  id="documents-title"
-                  className="text-base leading-6 font-semibold tracking-tight"
-                >
-                  Evrak gereksinimleri
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Başvuru anında kopyalanan liste (hizmet kataloğundaki sonraki değişikliklerden
-                  etkilenmez). Yalnızca PDF, dosya başına en fazla {MAX_PDF_MB} MB, evrak başına tek
-                  aktif dosya; önceki versiyonlar geçmişte korunur. Evrak kararları (onay/düzeltme)
-                  yalnızca &ldquo;İncelemede&rdquo; durumunda ve ekranda görünen dosya versiyonu
-                  için verilir.
-                </p>
-              </div>
+              <h2 id="documents-title" className="text-base leading-6 font-semibold tracking-tight">
+                Evrak gereksinimleri
+              </h2>
             </div>
             <StaffDocumentProgress requirements={application.requirements} />
             <UploadQueueProvider>
               <UploadQueueSummary />
+              {application.requirements.some((r) => r.isRequired) && <RequiredLegend />}
+              {/* Alan genişliğine göre satır başına 3 / 2 / 1 evrak (masaüstünde 3 — alan kazanımı). */}
               <ol
-                className="-mx-5 -mb-5 divide-y border-t sm:-mx-6 sm:-mb-6"
+                className="grid gap-4 @lg:grid-cols-2 @2xl:grid-cols-3"
                 data-testid="application-requirements"
               >
-                {application.requirements.map((requirement, index) => (
+                {application.requirements.map((requirement) => (
                   <StaffDocumentCard
                     key={requirement.id}
-                    index={index}
                     requirement={requirement}
                     applicationStatus={application.status}
                     versions={fileVersions.get(requirement.id) ?? []}
@@ -339,7 +352,11 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             <CommentForm applicationId={application.id} />
           </section>
         </div>
-        <aside aria-label="Müşteri ve yönetim" className="grid min-w-0 gap-6">
+        <aside
+          aria-label="Müşteri ve yönetim"
+          className="grid min-w-0 gap-6 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto xl:overscroll-contain xl:p-1 xl:-m-1"
+          data-testid="detail-side-panel"
+        >
           <CustomerInfoCard
             applicationId={application.id}
             version={application.version}
@@ -353,19 +370,28 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
           <AccessLinkCard
             applicationId={application.id}
             applicationNumber={application.applicationNumber}
-            customerName={customerName}
             activeLink={application.activeLink}
+            initialLink={accessLink}
             lastRevokedAt={application.lastRevokedAt}
           />
           <InternalNotesSection applicationId={application.id} notes={notes} />
-
-          <DeletionDangerZone
-            applicationId={application.id}
-            applicationNumber={application.applicationNumber}
-            version={application.version}
-          />
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Zorunlu evrak lejantı — yalnızca listede en az bir zorunlu evrak varsa gösterilir. */
+function RequiredLegend() {
+  return (
+    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <span
+        aria-hidden="true"
+        className="inline-flex size-5 items-center justify-center rounded-full bg-primary/10"
+      >
+        <Star className="size-3 fill-primary text-primary" />
+      </span>
+      Yıldızlı olanlar zorunludur
+    </p>
   );
 }

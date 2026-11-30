@@ -24,13 +24,19 @@ const phase = process.env.VISUAL_PHASE ?? "phase-13.2";
 const SERVICE_KEY = "vize-danismanlik/amerika-vizesi/emekli";
 const documents = findCatalogService(SERVICE_KEY)!.documents;
 
-async function shot(page: Page, testInfo: TestInfo, name: string, mask: Locator[] = []) {
+async function shot(
+  page: Page,
+  testInfo: TestInfo,
+  name: string,
+  mask: Locator[] = [],
+  fullPage = true,
+) {
   const dir = `screenshots/${phase}/${stage}/${testInfo.project.name.replace(/\s+/g, "-").toLowerCase()}`;
   mkdirSync(dir, { recursive: true });
   await page.waitForLoadState("networkidle");
   await page.screenshot({
     path: `${dir}/${name}.png`,
-    fullPage: true,
+    fullPage,
     animations: "disabled",
     mask: [page.locator("#created-link"), page.locator("#access-link-value"), ...mask],
   });
@@ -210,9 +216,13 @@ test.describe("görsel inceleme (izole)", () => {
     }
     await page.goto(`/dashboard/applications/${rich.applicationId}`);
     await shot(page, testInfo, "09-application-detail");
+    // Kaydırılmış görünür alan: masaüstünde yan panel başlığın altında sabit kalır.
+    await page.evaluate(() => window.scrollTo(0, 1400));
+    await shot(page, testInfo, "09b-application-detail-scrolled", [], false);
+    await page.evaluate(() => window.scrollTo(0, 0));
 
     // Onay penceresi (iptal edilir).
-    await page.getByRole("button", { name: "Bağlantıyı İptal Et" }).click();
+    await page.getByRole("button", { name: "Başvuruyu İptal Et" }).click();
     await expect(page.getByRole("alertdialog")).toBeVisible();
     await shot(page, testInfo, "10-confirm-dialog");
     await page.keyboard.press("Escape");

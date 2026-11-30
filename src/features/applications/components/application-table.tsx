@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronRight, Link2, Link2Off, MessageCircle } from "lucide-react";
+import { ChevronRight, Link2, Link2Off } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import Link from "next/link";
 
 import { InitialsAvatar } from "@/components/shared/initials-avatar";
@@ -34,7 +35,7 @@ function WhatsAppAction({
             className="text-muted-foreground hover:text-foreground"
             aria-label={`${item.applicationNumber} için WhatsApp ile paylaş`}
           >
-            <MessageCircle aria-hidden="true" />
+            <WhatsAppIcon />
           </Button>
         ) : (
           <Button
@@ -43,7 +44,7 @@ function WhatsAppAction({
             className="h-11 sm:h-9"
             aria-label={`${item.applicationNumber} için WhatsApp ile paylaş`}
           >
-            <MessageCircle aria-hidden="true" />
+            <WhatsAppIcon />
             WhatsApp
           </Button>
         )

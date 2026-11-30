@@ -1,10 +1,10 @@
 "use client";
 
-import { Copy, MessageCircle, X } from "lucide-react";
+import { Copy, X } from "lucide-react";
+import { WhatsAppIcon, WHATSAPP_BUTTON } from "@/components/icons/whatsapp-icon";
 import { Dialog } from "radix-ui";
 import { useRef, useState, type ReactNode } from "react";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { copyText } from "@/lib/clipboard";
@@ -79,13 +79,10 @@ export function WhatsAppShareDialog({ applicationId, applicationNumber, trigger,
             Mesaj otomatik gönderilmez. WhatsApp açılır; alıcıyı kontrol edip göndermeyi siz
             yaparsınız.
           </Dialog.Description>
-          <Alert variant="destructive" role="note">
-            <AlertDescription>{messages.applications.portalLimitedNotice}</AlertDescription>
-          </Alert>
 
           {share === null ? (
             <Button onClick={prepare} disabled={pending} className="h-11">
-              <MessageCircle aria-hidden="true" />
+              <WhatsAppIcon />
               {pending ? "Hazırlanıyor…" : "Mesajı hazırla"}
             </Button>
           ) : (
@@ -113,9 +110,9 @@ export function WhatsAppShareDialog({ applicationId, applicationNumber, trigger,
                 {share.message}
               </pre>
               <div className="flex flex-col gap-2 sm:flex-row">
-                <Button asChild className="h-11">
+                <Button asChild className={`h-11 ${WHATSAPP_BUTTON}`}>
                   <a href={share.whatsappUrl} target="_blank" rel="noopener noreferrer">
-                    <MessageCircle aria-hidden="true" />
+                    <WhatsAppIcon />
                     WhatsApp&apos;ta aç
                   </a>
                 </Button>

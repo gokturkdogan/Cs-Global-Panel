@@ -10,7 +10,7 @@ import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
 import { DASHBOARD_NAV_ITEMS, isNavItemActive } from "@/config/navigation";
 import { APPLICATION_STATUSES } from "@/config/statuses";
 import { ApplicationStatusBadge } from "@/features/applications/components/application-status-badge";
-import { RequirementSummary } from "@/features/applications/components/requirement-summary";
+import { StaffDocumentProgress } from "@/features/applications/components/requirement-summary";
 import { APPLICATION_STATUS_PRESENTATION } from "@/features/applications/domain/status-labels";
 import { RecentApplications } from "@/features/dashboard/components/recent-applications";
 import { ReviewQueue } from "@/features/dashboard/components/review-queue";
@@ -149,20 +149,34 @@ describe("durum bileşenleri", () => {
   });
 });
 
-describe("evrak statü özeti (PHASE 11.1)", () => {
-  it("sayılar doğru; sıfır statü gösterilmez; erişilebilir özet etiketi", () => {
-    const html = renderToStaticMarkup(
-      <RequirementSummary
-        statuses={["APPROVED", "APPROVED", "PENDING_REVIEW", "NOT_UPLOADED", "REVISION_REQUIRED"]}
-      />,
-    );
-    expect(html).toContain(
-      'aria-label="5 evrak: 1 Yüklenmedi, 1 İnceleme Bekliyor, 2 Onaylandı, 1 Düzeltme Gerekli"',
-    );
-    expect(html).toContain("5 evrak");
-    expect(html).not.toContain('data-document-status="UPLOADED"');
+describe("personel evrak ilerlemesi (sade özet)", () => {
+  const reqs = [
+    { isRequired: true, status: "APPROVED" },
+    { isRequired: true, status: "PENDING_REVIEW" },
+    { isRequired: true, status: "REVISION_REQUIRED" },
+    { isRequired: true, status: "NOT_UPLOADED" },
+    { isRequired: false, status: "NOT_UPLOADED" },
+  ] as const;
+  it("tek satır özet: yüklenen/zorunlu, onaylanan ve düzeltmede; açıklama listesi ve statü rozeti yok", () => {
+    const html = renderToStaticMarkup(<StaffDocumentProgress requirements={reqs} />);
+    const text = html.replace(/<[^>]+>/g, "");
+    expect(text).toContain("2 / 4 zorunlu evrak yüklendi");
+    expect(text).toContain("1 onaylandı");
+    expect(text).toContain("1 düzeltmede");
+    expect(html).not.toContain("<ul");
+    expect(html).not.toContain("data-document-status");
+    expect(html).not.toContain("style=");
   });
-  it("evrak yoksa hiçbir şey çizilmez", () => {
-    expect(renderToStaticMarkup(<RequirementSummary statuses={[]} />)).toBe("");
+  it("düzeltme yoksa gösterilmez; zorunlu evrak yoksa kısa bilgi; evrak yoksa hiçbir şey", () => {
+    const ok = renderToStaticMarkup(
+      <StaffDocumentProgress requirements={[{ isRequired: true, status: "APPROVED" }]} />,
+    );
+    expect(ok).not.toContain("düzeltmede");
+    expect(
+      renderToStaticMarkup(
+        <StaffDocumentProgress requirements={[{ isRequired: false, status: "NOT_UPLOADED" }]} />,
+      ),
+    ).toContain("Zorunlu evrak bulunmuyor.");
+    expect(renderToStaticMarkup(<StaffDocumentProgress requirements={[]} />)).toBe("");
   });
 });

@@ -353,26 +353,33 @@ export type RevealedLink =
   | { readonly accessLink: string; readonly accessTokenId: string }
   | { readonly accessLink: null; readonly accessTokenId: null };
 
-/** Bağlantıyı sunucuda çözer; yalnızca personelin açık aksiyonuyla çağrılır (listeye/URL'ye konmaz). */
+/**
+ * Aktif bağlantıyı sunucuda çözer (OD-34: personel detayında sürekli görünür; listede kopyalama).
+ * Salt okunur — kilit/transaction yok. Bağlantı listeye/URL'ye/tarayıcı depolamasına konmaz; log'a yazılmaz.
+ */
 export function revealAccessLink(
-  db: Runner,
+  db: Reader,
   applicationId: string,
   env: AccessTokenEnv,
 ): Promise<ActionResult<RevealedLink>> {
-  return guarded<RevealedLink>("bağlantı görüntüleme", () =>
-    db.transaction(async (tx) => {
-      const application = await lockApplication(tx, applicationId);
-      if (application === undefined) return notFound();
-      const token = await activeToken(tx, applicationId, false);
-      if (token === undefined) return ok({ accessLink: null, accessTokenId: null });
-      const raw = decryptAccessToken(
-        token.ciphertext,
-        { applicationId, tokenId: token.id },
-        env.encryptionKeys,
-      );
-      return ok({ accessLink: buildAccessLink(env.appUrl, raw), accessTokenId: token.id });
-    }),
-  );
+  return guarded<RevealedLink>("bağlantı görüntüleme", async () => {
+    const [row] = await db
+      .select({ id: tokens.id, ciphertext: tokens.tokenCiphertext })
+      .from(applications)
+      .leftJoin(tokens, and(eq(tokens.applicationId, applications.id), isNull(tokens.revokedAt)))
+      .where(and(eq(applications.id, applicationId), isNull(applications.deletionRequestedAt)))
+      .limit(1);
+    if (row === undefined) return notFound();
+    if (row.id === null || row.ciphertext === null) {
+      return ok({ accessLink: null, accessTokenId: null });
+    }
+    const raw = decryptAccessToken(
+      row.ciphertext,
+      { applicationId, tokenId: row.id },
+      env.encryptionKeys,
+    );
+    return ok({ accessLink: buildAccessLink(env.appUrl, raw), accessTokenId: row.id });
+  });
 }
 
 export type WhatsAppShare = {

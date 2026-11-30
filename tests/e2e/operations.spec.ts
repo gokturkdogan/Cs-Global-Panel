@@ -32,6 +32,41 @@ async function newPage(browser: Browser, testInfo: TestInfo) {
   return { context, page: await context.newPage() };
 }
 
+/**
+ * "Tehlikeli İşlemler" kartı panelde yok (bileşen ve action'lar korunur). Silme talebi, `requestApplicationDeletion`
+ * servisinin yazdığı kayıtlarla aynı biçimde izole veritabanına yazılır; ilerleme, kuyruk, sürdürme ve
+ * tamamlanma arayüzden doğrulanır. Numara onayı/gerekçe doğrulaması integration testlerindedir.
+ */
+async function requestDeletionInDb(
+  db: { query: (sql: string, params?: unknown[]) => Promise<unknown> },
+  applicationId: string,
+  userId: string,
+) {
+  await db.query("BEGIN");
+  try {
+    await db.query(
+      "UPDATE applications SET deletion_requested_at = now(), deletion_requested_by_user_id = $2, updated_by_user_id = $2, version = version + 1 WHERE id = $1",
+      [applicationId, userId],
+    );
+    await db.query(
+      "INSERT INTO application_deletions (application_id, reason, requested_by_user_id, settle_after) VALUES ($1, 'Test silme gerekçesi', $2, now())",
+      [applicationId, userId],
+    );
+    await db.query(
+      "UPDATE storage_write_attempts SET state = 'FENCED', outcome = 'FENCED_BY_DELETION', settled_at = now() WHERE application_id = $1 AND state = 'ADMITTED'",
+      [applicationId],
+    );
+    await db.query(
+      "UPDATE application_access_tokens SET revoked_at = now(), revoke_reason = 'APPLICATION_DELETION', revoked_by_user_id = $2 WHERE application_id = $1 AND revoked_at IS NULL",
+      [applicationId, userId],
+    );
+    await db.query("COMMIT");
+  } catch (error) {
+    await db.query("ROLLBACK");
+    throw error;
+  }
+}
+
 async function addNote(page: Page, text: string) {
   const form = page.getByTestId("internal-note-form");
   await form.getByRole("textbox").fill(text);
@@ -58,11 +93,9 @@ test.describe("PHASE 10 operasyonlar (izole veritabanı)", () => {
 
     await page.goto(`/dashboard/applications/${app.applicationId}`);
     await expect(page.getByTestId("internal-notes")).toContainText(
-      "Bu notlar yalnızca şirket personeli tarafından görülebilir.",
+      "Yalnızca şirket personeli tarafından görülebilir.",
     );
-    await expect(page.getByTestId("internal-notes")).toContainText(
-      "Bu başvuruya henüz şirket içi not eklenmemiş.",
-    );
+    await expect(page.getByTestId("internal-notes")).not.toContainText("henüz şirket içi not");
     await addNote(page, `${sentinel}\nGüncel iş sözleşmesi bekleniyor.`);
     await shot(page, testInfo, "staff-internal-notes");
 
@@ -87,6 +120,44 @@ test.describe("PHASE 10 operasyonlar (izole veritabanı)", () => {
     expect(await customer.page.content()).not.toContain(sentinel);
     await expect(customer.page.getByText("Şirket İçi Notlar")).toHaveCount(0);
     await customer.context.close();
+  });
+
+  test("başvuru detayı: masaüstünde yan panel kaydırmada görünür kalır; evraklar satır başına 3", async ({
+    page,
+    runtimeDb,
+    signInAs,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "Desktop Chrome", "masaüstü düzeni (tek projede yeterli)");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const admin = await signInAs("admin");
+    const app = await seedApplication(runtimeDb, admin.userId, {
+      documents: [
+        { title: "Pasaport" },
+        { title: "Kimlik" },
+        { title: "Banka" },
+        { title: "Tapu" },
+      ],
+    });
+    await page.goto(`/dashboard/applications/${app.applicationId}`);
+    const items = page.getByTestId("application-requirements").locator(":scope > li");
+    await expect(items).toHaveCount(4);
+    const tops = await Promise.all(
+      [0, 1, 2, 3].map(async (i) => Math.round((await items.nth(i).boundingBox())!.y)),
+    );
+    expect(tops[0]).toBe(tops[1]);
+    expect(tops[1]).toBe(tops[2]);
+    expect(tops[3]).toBeGreaterThan(tops[0]!);
+
+    const panel = page.getByTestId("detail-side-panel");
+    await expect(panel.getByRole("heading", { name: "Müşteri bilgileri" })).toBeVisible();
+    // Orta konuma kaydır (tam alta değil — ızgara kapsayıcı bittiğinde sticky konum kayar).
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await page.waitForTimeout(100);
+    const box = (await panel.boundingBox())!;
+    // Sticky: başlık (64 px) + gap = ~80 px; en fazla 120 px (küçük yuvarlama payı).
+    expect(box.y).toBeGreaterThanOrEqual(60);
+    expect(box.y).toBeLessThan(120);
+    await expect(panel.getByRole("heading", { name: "Müşteri bilgileri" })).toBeInViewport();
   });
 
   test("OD-32: İşlem Geçmişi yok — menüde yok, adres panel içi 404, başvuru detayında bağlantı yok (iki hesap)", async ({
@@ -121,7 +192,7 @@ test.describe("PHASE 10 operasyonlar (izole veritabanı)", () => {
     await employee.context.close();
   });
 
-  test("E5: EMPLOYEE başvuruyu numara yazarak kalıcı siler → listede yok; bağlantı ve dosya URL'leri geçersiz", async ({
+  test("E5: Tehlikeli İşlemler panelde yok; talep edilmiş silmeyi EMPLOYEE sürdürür → listede yok; bağlantı ve dosya URL'leri geçersiz", async ({
     page,
     request,
     baseURL,
@@ -151,27 +222,11 @@ test.describe("PHASE 10 operasyonlar (izole veritabanı)", () => {
     );
 
     await page.goto(`/dashboard/applications/${app.applicationId}`);
-    const zone = page.getByTestId("danger-zone");
-    await expect(zone).toContainText("Tehlikeli İşlemler");
-    await zone.getByRole("button", { name: "Başvuruyu Kalıcı Olarak Sil" }).click();
-    const dialog = page.getByRole("alertdialog");
-    await expect(dialog).toContainText(app.number);
-    await expect(dialog).toContainText("Bu işlem geri alınamaz.");
-    await expect(dialog).toContainText("Saklama yükümlülüklerinizi kontrol ediniz.");
-    await dialog.getByLabel("Silme gerekçesi (personel içi)").fill("Saklama yükümlülüğü sona erdi");
-    await dialog.getByLabel(/Onaylamak için başvuru numarasını yazınız/).fill("CS-2000-000001");
-    await dialog.getByRole("button", { name: "Kalıcı Silmeyi Başlat" }).click();
-    await expect(dialog.getByRole("alert")).toContainText("eşleşmiyor");
-    expect(
-      (
-        await runtimeDb.query("SELECT deletion_requested_at FROM applications WHERE id = $1", [
-          app.applicationId,
-        ])
-      ).rows[0]!.deletion_requested_at,
-    ).toBeNull();
-    await shot(page, testInfo, "delete-dialog");
-    await dialog.getByLabel(/Onaylamak için başvuru numarasını yazınız/).fill(app.number);
-    await dialog.getByRole("button", { name: "Kalıcı Silmeyi Başlat" }).click();
+    await expect(page.getByTestId("danger-zone")).toHaveCount(0);
+    await expect(page.getByText("Tehlikeli İşlemler")).toHaveCount(0);
+    await requestDeletionInDb(runtimeDb, app.applicationId, employee.userId);
+    await page.reload();
+    await page.getByTestId("resume-deletion").click();
 
     await expect(page).toHaveURL(/\/dashboard\/applications\?deleted=1/, { timeout: 20_000 });
     await expect(
@@ -229,13 +284,10 @@ test.describe("PHASE 10 operasyonlar (izole veritabanı)", () => {
       [app.applicationId, pendingFileId, pendingKey],
     );
 
+    await requestDeletionInDb(runtimeDb, app.applicationId, admin.userId);
     await page.goto(`/dashboard/applications/${app.applicationId}`);
-    await page.getByRole("button", { name: "Başvuruyu Kalıcı Olarak Sil" }).click();
-    const dialog = page.getByRole("alertdialog");
-    await dialog.getByLabel("Silme gerekçesi (personel içi)").fill("Test silme gerekçesi");
-    await dialog.getByLabel(/Onaylamak için başvuru numarasını yazınız/).fill(app.number);
-    await dialog.getByRole("button", { name: "Kalıcı Silmeyi Başlat" }).click();
-    await expect(dialog).toBeHidden({ timeout: 20_000 });
+    await page.getByTestId("resume-deletion").click();
+    await expect(page.getByTestId("resume-deletion")).toBeEnabled({ timeout: 15_000 });
 
     const progress = page.getByTestId("deletion-progress");
     await expect(progress).toContainText("Kalıcı Silme Devam Ediyor");

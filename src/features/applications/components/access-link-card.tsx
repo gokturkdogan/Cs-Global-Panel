@@ -1,39 +1,41 @@
 "use client";
 
-import { Copy, Eye, EyeOff, KeyRound, Link2, MessageCircle, RefreshCw, Unlink } from "lucide-react";
+import { Copy, KeyRound, Link2 } from "lucide-react";
+import { WhatsAppIcon, WHATSAPP_BUTTON } from "@/components/icons/whatsapp-icon";
 import { useRef, useState } from "react";
 
-import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { copyText } from "@/lib/clipboard";
 import { formatDateTime } from "@/lib/format";
 import { messages } from "@/lib/messages";
 
-import { revealAccessLinkAction, revokeAccessLinkAction, rotateAccessLinkAction } from "../actions";
+import { revealAccessLinkAction, rotateAccessLinkAction } from "../actions";
 import { LinkStatusBadge } from "./link-status-badge";
 import { WhatsAppShareDialog } from "./whatsapp-share-dialog";
 
 type Props = {
   readonly applicationId: string;
   readonly applicationNumber: string;
-  readonly customerName: string;
   readonly activeLink: { readonly tokenId: string; readonly createdAt: string } | null;
+  /** Sunucuda çözülmüş aktif bağlantı (OD-34: sürekli görünür); çözülemezse `null`. */
+  readonly initialLink: string | null;
   readonly lastRevokedAt: string | null;
 };
 
 type Notice = { readonly kind: "status" | "alert"; readonly text: string };
 
 /**
- * Müşteri bağlantısı yönetimi (BR-100…BR-107). Bağlantı varsayılan olarak gizlidir; "Göster" veya
- * "Kopyala" ile yalnızca o anda sunucudan çözülür. İptal/yenileme onaylıdır ve
- * istemcinin gördüğü aktif token kimliğiyle yapılır (eski onay yeni bağlantıyı etkileyemez).
+ * Müşteri bağlantısı yönetimi (BR-100…BR-107). OD-34: aktif bağlantı personel detayında sürekli görünür
+ * (sunucuda çözülür, sayfa `no-store`). OD-35: "Bağlantıyı Yenile" ve "Bağlantıyı İptal Et" düğmeleri şimdilik
+ * panelde yok — sunucu action'ları ve servisleri (`rotateAccessLinkAction`, `revokeAccessLinkAction`) korunur.
+ * Aktif bağlantı yoksa "Yeni bağlantı oluştur" (yenileme action'ı) kalır.
  */
 export function AccessLinkCard({
   applicationId,
   applicationNumber,
-  customerName,
   activeLink,
+  initialLink,
   lastRevokedAt,
 }: Props) {
   const [revealed, setRevealed] = useState<{ link: string; tokenId: string } | null>(null);
@@ -43,9 +45,11 @@ export function AccessLinkCard({
 
   // Sunucudaki aktif bağlantı değiştiyse (başka sekme/hesap) çözülmüş eski bağlantı gösterilmez.
   const shown =
-    revealed !== null && activeLink !== null && revealed.tokenId === activeLink.tokenId
-      ? revealed.link
-      : null;
+    activeLink === null
+      ? null
+      : revealed !== null && revealed.tokenId === activeLink.tokenId
+        ? revealed.link
+        : initialLink;
 
   async function run<T>(work: () => Promise<T>): Promise<T | undefined> {
     if (busy.current) return undefined;
@@ -105,27 +109,6 @@ export function AccessLinkCard({
     return true;
   }
 
-  async function revoke(): Promise<boolean> {
-    if (activeLink === null) return false;
-    const result = await revokeAccessLinkAction({
-      applicationId,
-      expectedActiveTokenId: activeLink.tokenId,
-    });
-    if (!result.ok) {
-      setNotice({ kind: "alert", text: result.error.message });
-      return false;
-    }
-    setRevealed(null);
-    setNotice({ kind: "status", text: messages.applications.linkRevoked });
-    return true;
-  }
-
-  const target = (
-    <p>
-      Başvuru <strong className="text-foreground">{applicationNumber}</strong> · {customerName}
-    </p>
-  );
-
   return (
     <section
       aria-labelledby="access-link-title"
@@ -145,22 +128,14 @@ export function AccessLinkCard({
           </span>
           Müşteri erişim bağlantısı
         </h2>
-        <LinkStatusBadge active={activeLink !== null} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="destructive">Yalnızca müşteriyle paylaşın</Badge>
+          <LinkStatusBadge active={activeLink !== null} />
+        </div>
       </div>
-      <Alert variant="destructive" role="note">
-        <AlertDescription>{messages.applications.portalLimitedNotice}</AlertDescription>
-      </Alert>
-      <p className="text-sm text-muted-foreground">
-        Bağlantı bir erişim anahtarıdır: bağlantıya sahip olan herkes başvuruya erişebilir. Yalnızca
-        müşteriyle paylaşın.
-      </p>
 
       {activeLink !== null ? (
         <>
-          <p className="text-xs text-muted-foreground tabular-nums">
-            Oluşturulma:{" "}
-            <time dateTime={activeLink.createdAt}>{formatDateTime(activeLink.createdAt)}</time>
-          </p>
           <div className="grid gap-1">
             <label htmlFor="access-link-value" className="text-sm font-medium">
               Bağlantı
@@ -168,84 +143,35 @@ export function AccessLinkCard({
             <input
               id="access-link-value"
               readOnly
-              value={shown ?? "•••••••••••••••• (gizli)"}
+              value={shown ?? "Bağlantı şu anda gösterilemiyor"}
               onFocus={(event) => event.currentTarget.select()}
               className="h-10 w-full rounded-lg border border-input bg-muted/40 px-3 text-sm"
               data-sensitive="access-link"
             />
           </div>
-          <div className="grid gap-2 sm:flex sm:flex-wrap">
-            {shown === null ? (
-              <Button
-                variant="outline"
-                className="h-11 xl:h-10"
-                disabled={pending}
-                onClick={() => void run(reveal)}
-              >
-                <Eye aria-hidden="true" />
-                Göster
-              </Button>
-            ) : (
-              <Button variant="outline" className="h-11 xl:h-10" onClick={() => setRevealed(null)}>
-                <EyeOff aria-hidden="true" />
-                Gizle
-              </Button>
-            )}
-            <Button className="h-11 xl:h-10" disabled={pending} onClick={() => void copy()}>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              className="h-11 xl:h-10"
+              disabled={pending}
+              onClick={() => void copy()}
+              aria-label="Bağlantıyı kopyala"
+            >
               <Copy aria-hidden="true" />
-              Bağlantıyı Kopyala
+              Kopyala
             </Button>
             <WhatsAppShareDialog
               applicationId={applicationId}
               applicationNumber={applicationNumber}
               trigger={
-                <Button variant="outline" className="h-11 xl:h-10" disabled={pending}>
-                  <MessageCircle aria-hidden="true" />
-                  WhatsApp ile Paylaş
+                <Button
+                  className={`h-11 xl:h-10 ${WHATSAPP_BUTTON}`}
+                  disabled={pending}
+                  aria-label="WhatsApp ile paylaş"
+                >
+                  <WhatsAppIcon />
+                  WhatsApp
                 </Button>
               }
-            />
-            <ConfirmDialog
-              trigger={
-                <Button variant="outline" className="h-11 xl:h-10" disabled={pending}>
-                  <RefreshCw aria-hidden="true" />
-                  Bağlantıyı Yenile
-                </Button>
-              }
-              title="Bağlantı yenilensin mi?"
-              description={
-                <>
-                  {target}
-                  <p>
-                    Mevcut bağlantı hemen geçersiz olur ve yeni bağlantı oluşturulur. Yeni
-                    bağlantıyı müşteriye yeniden göndermeniz gerekir. Başvuru ve evrak bilgileri
-                    değişmez.
-                  </p>
-                </>
-              }
-              confirmLabel="Yenile"
-              onConfirm={rotate}
-            />
-            <ConfirmDialog
-              trigger={
-                <Button variant="outline" className="h-11 xl:h-10" disabled={pending}>
-                  <Unlink aria-hidden="true" />
-                  Bağlantıyı İptal Et
-                </Button>
-              }
-              title="Bağlantı iptal edilsin mi?"
-              description={
-                <>
-                  {target}
-                  <p>
-                    İptal edilen bağlantı tekrar kullanılamaz. Başvuru ve müşteri bilgileri
-                    silinmez; daha sonra yeni bağlantı oluşturabilirsiniz.
-                  </p>
-                </>
-              }
-              confirmLabel="İptal Et"
-              destructive
-              onConfirm={revoke}
             />
           </div>
         </>

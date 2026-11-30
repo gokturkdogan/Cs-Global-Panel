@@ -289,9 +289,8 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     const link = await page.locator("#created-link").inputValue();
     expect(link).toMatch(new RegExp(`^${new URL(baseURL!).origin}/b/[A-Za-z0-9_-]{43}$`));
     expect(page.url()).toMatch(/\/dashboard\/applications\/new$/); // bağlantı URL'de değil
-    await expect(
-      page.getByText("Müşteri paneli geliştirme aşamasındadır", { exact: false }).first(),
-    ).toBeVisible();
+    // OD-34: "geliştirme aşamasında" uyarısı kaldırıldı.
+    await expect(page.getByText("Müşteri paneli geliştirme aşamasındadır")).toHaveCount(0);
     await screenshot(page, testInfo, "application-success-desktop", ["Desktop Chrome"]);
 
     const mine = await runtimeDb.query("SELECT 1 FROM applications WHERE customer_email = $1", [
@@ -421,11 +420,12 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     await popup.close();
   });
 
-  test("detay: snapshot, geçmiş, müşteri düzenleme (iletişim uyarısı), bağlantı göster/yenile/iptal/yeniden oluştur", async ({
+  test("detay: snapshot, müşteri düzenleme (iletişim uyarısı), bağlantı sürekli görünür; yenile/iptal düğmesi yok; iptal edilmişse yeniden oluştur", async ({
     page,
+    runtimeDb,
     signInAs,
   }, testInfo) => {
-    await signInAs("admin");
+    const session = await signInAs("admin");
     const created = await createViaUi(page);
     await openDetail(page);
     await expect(page.getByTestId("application-summary")).toContainText("Evrak Bekleniyor");
@@ -441,34 +441,27 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     await screenshot(page, testInfo, "application-detail-desktop", ["Desktop Chrome"]);
     await screenshot(page, testInfo, "application-detail-mobile", ["Mobile Chrome"]);
 
-    // Bağlantı: gizli → göster → yenile (onay) → iptal (Escape iptali, sonra onay) → yeniden oluştur.
+    // Bağlantı (OD-34: sürekli görünür). OD-35: Yenile / İptal Et düğmeleri panelde yok (action'lar korunur —
+    // integration `applications.test.ts`). İptal edilmiş bağlantı için "Yeni bağlantı oluştur" kalır.
     const card = page.getByTestId("access-link-card");
-    await expect(card.locator("#access-link-value")).toHaveValue(/gizli/);
-    await card.getByRole("button", { name: "Göster" }).click();
     await expect(card.locator("#access-link-value")).toHaveValue(created.link);
+    await expect(card.getByRole("button", { name: "Göster" })).toHaveCount(0);
+    await expect(card.getByText("Müşteri paneli geliştirme aşamasındadır")).toHaveCount(0);
     await screenshot(page, testInfo, "link-management-desktop", ["Desktop Chrome"]);
 
-    await card.getByRole("button", { name: "Bağlantıyı Yenile" }).click();
-    const rotateDialog = page.getByRole("alertdialog", { name: "Bağlantı yenilensin mi?" });
-    await expect(rotateDialog).toContainText(created.number);
-    await rotateDialog.getByRole("button", { name: "Yenile" }).click();
-    await expect(
-      card.getByText("Yeni bağlantı oluşturuldu. Eski bağlantı artık geçersiz."),
-    ).toBeVisible();
-    await expect(card.locator("#access-link-value")).not.toHaveValue(created.link);
-    await expect(card.locator("#access-link-value")).toHaveValue(/\/b\/[A-Za-z0-9_-]{43}$/);
-
-    await card.getByRole("button", { name: "Bağlantıyı İptal Et" }).click();
-    const revokeDialog = page.getByRole("alertdialog", { name: "Bağlantı iptal edilsin mi?" });
-    await expect(revokeDialog).toContainText("İptal edilen bağlantı tekrar kullanılamaz.");
-    await page.keyboard.press("Escape");
-    await expect(revokeDialog).toBeHidden();
-    await expect(card.getByText("Bağlantı aktif")).toBeVisible();
-    await card.getByRole("button", { name: "Bağlantıyı İptal Et" }).click();
-    await revokeDialog.getByRole("button", { name: "İptal Et" }).click();
+    await expect(card.getByRole("button", { name: "Bağlantıyı Yenile" })).toHaveCount(0);
+    await expect(card.getByRole("button", { name: "Bağlantıyı İptal Et" })).toHaveCount(0);
+    const appId = new URL(page.url()).pathname.split("/").at(-1)!;
+    await runtimeDb.query(
+      "UPDATE application_access_tokens SET revoked_at = now(), revoke_reason = 'REVOKED', revoked_by_user_id = $2 WHERE application_id = $1 AND revoked_at IS NULL",
+      [appId, session.userId],
+    );
+    await page.reload();
     await expect(card.getByText("Bağlantı yok")).toBeVisible();
     await card.getByRole("button", { name: "Yeni bağlantı oluştur" }).click();
     await expect(card.getByText("Bağlantı aktif")).toBeVisible();
+    await expect(card.locator("#access-link-value")).toHaveValue(/\/b\/[A-Za-z0-9_-]{43}$/);
+    await expect(card.locator("#access-link-value")).not.toHaveValue(created.link);
 
     // Müşteri düzenleme: telefon değişince uyarı.
     await page.getByRole("button", { name: "Düzenle" }).click();
@@ -479,7 +472,7 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     await expect(page.getByTestId("customer-info")).toContainText("+49 1512 3456789");
   });
 
-  test("eşzamanlılık: eski müşteri formu ve eski bağlantı onayı reddedilir (iki hesap eşit)", async ({
+  test("eşzamanlılık: eski müşteri formu reddedilir (iki hesap eşit)", async ({
     browser,
     signInAs,
   }) => {
@@ -493,19 +486,6 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
       await createViaUi(adminPage);
       await openDetail(adminPage);
       await employeePage.goto(adminPage.url());
-
-      // Çalışan bağlantıyı yeniler; yönetici eski sayfadan iptal etmeye çalışır → çakışma.
-      await employeePage.getByRole("button", { name: "Bağlantıyı Yenile" }).click();
-      await employeePage.getByRole("alertdialog").getByRole("button", { name: "Yenile" }).click();
-      await expect(
-        employeePage.getByText("Yeni bağlantı oluşturuldu.", { exact: false }),
-      ).toBeVisible();
-      await adminPage.getByRole("button", { name: "Bağlantıyı İptal Et" }).click();
-      await adminPage.getByRole("alertdialog").getByRole("button", { name: "İptal Et" }).click();
-      await expect(
-        adminPage.getByText("Bu kayıt başka bir işlem tarafından güncellendi.", { exact: false }),
-      ).toBeVisible();
-      await adminPage.getByRole("alertdialog").getByRole("button", { name: "Vazgeç" }).click();
 
       // Çalışan müşteri adını değiştirir; yönetici eski formla kaydeder → çakışma + yenile.
       await employeePage.getByRole("button", { name: "Düzenle" }).click();

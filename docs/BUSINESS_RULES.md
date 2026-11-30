@@ -31,6 +31,8 @@
 
 > **OD-32 (Product Owner, 2026-11-30):** Uygulama **ayrı bir işlem kaydı (audit log) tutmaz**; "İşlem Geçmişi" ekranı ve `audit_logs` tablosu kaldırıldı. Aşağıdaki kurallarda audit'e yapılan atıflar (BR-48, BR-72a, BR-105, BR-106, BR-150, BR-154 ve uygulama notları) **Superseded by OD-32** olarak işaretlidir. İş kayıtları (statü geçmişi, evrak kararları, yorumlar, iç notlar, dosya versiyonları, bağlantı iptal bilgisi) değişmeden korunur.
 
+> **OD-34 / OD-35 (Product Owner, 2026-11-30):** Personel detayında aktif müşteri bağlantısı sürekli görünür ("Göster" adımı yok) ve "geliştirme aşamasında" uyarısı gösterilmez. BR-106'daki iptal/yenileme yetkisi sunucuda korunur ancak düğmeler şimdilik panelde yoktur.
+
 > **OD-33 (Product Owner, 2026-11-30):** Başvuru **statü geçmişi tutulmaz** ("Başvuru geçmişi" bölümü ve müşteri süreç zaman çizelgesi kaldırıldı) ve geçişlerde **personel gerekçesi toplanmaz** (T7–T12; onay pencereleri kalır). Aşağıda statü geçmişine, zaman çizelgesine veya "gerekçeli" geçişe yapılan atıflar bu kapsamda **Superseded by OD-33**. T12 müşteri açıklaması (BR-56) ve evrak kararları geçerlidir; iptal edilen başvurunun yeniden açılma hedefi başvuru kaydında saklanır.
 
 - **BR-20** Hizmetler kodda tanımlanmaz; personel (iki hesap eşit — OD-24) panelden yönetir.

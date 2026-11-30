@@ -38,8 +38,6 @@ export const messages = {
     linkCopied: "Bağlantı panoya kopyalandı.",
     messageCopied: "Mesaj panoya kopyalandı.",
     copyFailed: "Panoya kopyalanamadı. Metni seçip elle kopyalayın.",
-    portalLimitedNotice:
-      "Müşteri paneli geliştirme aşamasındadır. Platform gerçek müşteri kullanımına hazır değildir; gerçek müşterilerle paylaşmayın ve gerçek belge yükletmeyin.",
     contactChangedWarning:
       "İletişim bilgisi değişti. Mevcut bağlantı önceki alıcıda kalmış olabilir ve hâlâ geçerlidir; gerekirse bağlantıyı yenileyin.",
     emptyTitle: "Henüz başvuru bulunmuyor.",
@@ -234,11 +232,7 @@ export const messages = {
   },
   internalNotes: {
     title: "Şirket İçi Notlar",
-    description:
-      "Bu notlar yalnızca şirket personeli tarafından görülebilir. Müşteri panelinde gösterilmez.",
-    sensitiveHint:
-      "Notlara şifre, kart bilgisi veya gereksiz hassas kişisel veri yazmayınız. Notlar düzenlenemez ve silinemez.",
-    empty: "Bu başvuruya henüz şirket içi not eklenmemiş.",
+    description: "Yalnızca şirket personeli tarafından görülebilir.",
     label: "Yeni not",
     add: "Not Ekle",
     adding: "Ekleniyor…",

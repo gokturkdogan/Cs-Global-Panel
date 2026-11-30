@@ -1,9 +1,8 @@
-import { ChevronRight, Download, FileText, FileUp, History } from "lucide-react";
+import { ChevronRight, Download, FileText, FileUp, History, Star } from "lucide-react";
 
 import type { ApplicationStatus, DocumentStatus } from "@/config/statuses";
 import { DocumentKindIcon } from "@/features/applications/components/document-kind-icon";
 import { DocumentStatusBadge } from "@/features/applications/components/document-status-badge";
-import { RequiredBadge } from "@/features/documents/components/required-badge";
 import { formatDateTime } from "@/lib/format";
 import { messages } from "@/lib/messages";
 
@@ -24,13 +23,11 @@ import { PdfViewerDialog } from "./pdf-viewer/pdf-viewer-dialog";
  * Kalıcı silme, onay/ret/düzeltme ve yorum aksiyonları bu fazda yoktur (PHASE 09/10).
  */
 export function StaffDocumentCard({
-  index,
   requirement,
   applicationStatus,
   versions,
   reviews,
 }: {
-  readonly index: number;
   readonly requirement: {
     readonly id: string;
     readonly title: string;
@@ -50,23 +47,29 @@ export function StaffDocumentCard({
 
   return (
     <li
-      className={`grid min-w-0 gap-3 px-5 py-5 transition-colors duration-(--duration-fast) hover:bg-muted/25 sm:px-6 ${requirement.status === "REVISION_REQUIRED" ? "bg-warning-soft/40" : ""}`}
+      className={`relative grid min-w-0 content-start gap-3 rounded-xl border p-4 transition-colors duration-(--duration-fast) hover:border-border-strong ${requirement.status === "REVISION_REQUIRED" ? "border-warning/40 bg-warning-soft/40" : "bg-card"}`}
       data-testid="staff-document"
       data-document-status={requirement.status}
     >
+      {requirement.isRequired && (
+        <span
+          aria-label="Zorunlu evrak"
+          className="absolute top-3 right-3 inline-flex size-5 items-center justify-center rounded-full bg-primary/10"
+        >
+          <Star aria-hidden="true" className="size-3 fill-primary text-primary" />
+        </span>
+      )}
       <div className="flex min-w-0 items-start gap-3">
         <DocumentKindIcon title={requirement.title} />
-        <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-1.5 pt-0.5">
-          <h3 className="min-w-0 text-[0.9375rem] leading-6 font-semibold wrap-anywhere">
-            <span className="mr-2 font-normal text-subtle-foreground tabular-nums">
-              {index + 1}.
-            </span>
+        <div className="grid min-w-0 flex-1 gap-1.5 pt-0.5">
+          <h3 className="min-w-0 pr-7 text-[0.9375rem] leading-6 font-semibold wrap-anywhere">
             {requirement.title}
           </h3>
-          <div className="flex flex-wrap gap-1.5">
-            <DocumentStatusBadge status={requirement.status} />
-            <RequiredBadge isRequired={requirement.isRequired} />
-          </div>
+          {requirement.status !== "NOT_UPLOADED" && (
+            <div className="flex flex-wrap gap-1.5">
+              <DocumentStatusBadge status={requirement.status} />
+            </div>
+          )}
         </div>
       </div>
       {requirement.instructions ? (
@@ -85,7 +88,7 @@ export function StaffDocumentCard({
           className="grid gap-2 rounded-xl border bg-card px-3 py-3 shadow-xs"
           data-testid="staff-active-file"
         >
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="grid gap-2">
             <p className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
               <span
                 aria-hidden="true"
@@ -112,7 +115,7 @@ export function StaffDocumentCard({
               />
             </div>
           </div>
-          <dl className="flex flex-wrap gap-x-4 gap-y-1 pl-10.5 text-xs text-subtle-foreground">
+          <dl className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-subtle-foreground">
             <div className="flex gap-1">
               <dt>Versiyon:</dt>
               <dd className="tabular-nums">v{active.versionNumber}</dd>
@@ -132,7 +135,7 @@ export function StaffDocumentCard({
               </dd>
             </div>
           </dl>
-          <p className="pl-10.5 text-xs text-subtle-foreground">{messages.files.structuralNote}</p>
+          <p className="text-xs text-subtle-foreground">{messages.files.structuralNote}</p>
         </div>
       ) : (
         <p className="flex items-center gap-2 text-sm text-subtle-foreground">

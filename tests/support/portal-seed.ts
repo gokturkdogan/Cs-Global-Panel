@@ -2,8 +2,8 @@
  * E2E müşteri portalı tohumlama (YALNIZCA izole veritabanı — D-077/D-094). Sentetik başvuru +
  * snapshot evrakları + aktif token satırı oluşturur. Token test sürecinde üretilir, yalnızca
  * bellekte tutulur; hash izole ortamın rastgele `ACCESS_TOKEN_HMAC_KEY`'i ile hesaplanır. Portal
- * şifreli kopyayı çözmez; şifreli kopya alanı biçime uygun yer tutucudur (personel "Göster" bu
- * tohum başvurularında kullanılmaz). Test token'ları gerçek müşteri bağlantısı değildir.
+ * şifreli kopyayı çözmez; şifreli kopya alanı biçime uygun yer tutucudur (personel detayı bu tohum
+ * başvurularında bağlantı yerine "gösterilemiyor" bilgisi gösterir — OD-34). Test token'ları gerçek müşteri bağlantısı değildir.
  */
 import { createHmac, randomBytes, randomInt, randomUUID } from "node:crypto";
 
