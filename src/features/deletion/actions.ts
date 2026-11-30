@@ -37,9 +37,10 @@ export async function requestDeletionAction(input: unknown) {
   const db = getDb();
   const requested = await requestApplicationDeletion(db, staff, parsed.data);
   if (!requested.ok) return requested;
-  const step = await processApplicationDeletion({ db, storage: getStorage }, staff, {
-    applicationId: parsed.data.applicationId,
-  });
+  const step = await processApplicationDeletion(
+    { db, storage: getStorage },
+    { applicationId: parsed.data.applicationId },
+  );
   refresh(parsed.data.applicationId);
   // Talep kaydedildi; adım meşgul/başarısız olsa bile işlem kalıcıdır ve sürdürülebilir.
   return step.ok
@@ -48,12 +49,11 @@ export async function requestDeletionAction(input: unknown) {
 }
 
 export async function resumeDeletionAction(input: unknown) {
-  const staff = await requireStaff();
+  await requireStaff();
   const parsed = deletionStepSchema.safeParse(input);
   if (!parsed.success) return fail({ code: "VALIDATION", message: messages.common.validation });
   const result = await processApplicationDeletion(
     { db: getDb(), storage: getStorage },
-    staff,
     parsed.data,
   );
   refresh(parsed.data.applicationId);

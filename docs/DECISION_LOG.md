@@ -323,6 +323,13 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Katalog (Product Owner metni):** İki ana kategori: **VİZE DANIŞMANLIK** ve **YABANCI DANIŞMANLIK**. VİZE DANIŞMANLIK: Amerika Vizesi (alt seçenekler: Emekli, İşveren, Maaşlı, Memur), Arabistan Vizesi, Çin Vizesi, D Tipi Ulusal Vize, Kanada Vizesi, Rusya Vizesi, Schengen Vize, UK Vize. Şimdilik yalnızca **Amerika Vizesi → Emekli** seçilebilir; diğer tüm seçenekler ve YABANCI DANIŞMANLIK "Bu hizmet yakında verilecektir." gösterir (alt kategorisi olmayan vize seçilince doğrudan bu sonuç görünür).
 - **Emekli evrak listesi (Product Owner listesi):** Pasaport fotoğrafı; Varsa eski vizeler ve giriş-çıkış damgaları; Kimlik fotoğrafı; E-devletten: Yerleşim yeri belgesi; E-devletten: Vukuatlı nüfus kaydı; E-devletten: SGK hizmet dökümü; E-devletten: Emekli belgesi; Araç – tapu fotokopisi; Evcil hayvan karnesi; Türkiye'de devam eden kursu varsa belgesi. **Varsayım (onay bekler):** "Varsa …" ifadeli iki evrak ile küçük harfli bölümdeki üç evrak (araç–tapu, evcil hayvan, kurs) **isteğe bağlı**, diğer beş evrak **zorunlu**; başlıklarda yalnızca yazım/büyük-küçük harf düzeltildi.
 
+### OD-32 — Ayrıntılı işlem kaydı (audit) ve İşlem Geçmişi ekranı yok
+- **Status:** **ACCEPTED** (Product Owner talimatı, 2026-11-30: "işlem geçmişi tarafını kaldır … bu denli düzenli log tutmamıza gerek yok, veritabanı compute artmasın şişmesin … ilgili tabloları kaldırabilirsin, ön yüzden de kaldır") · Supersedes D-025, D-039, D-119, D-138; D-135 madde 6 (görüntüleme audit'i ve pencere işareti); BR-154; BR-150 / BR-72a / BR-126'nın audit kısımları
+- **Karar:** Uygulama ayrı bir işlem kaydı (audit log) tutmaz. `/dashboard/audit-logs` ("İşlem Geçmişi") sayfası, menü öğesi, başvuru detayındaki "Bu Başvurunun İşlem Geçmişi" bağlantısı, `src/features/audit-logs`, `src/server/audit` ve `audit_logs` tablosu (trigger ve trigger fonksiyonu dahil) kaldırılır (migration 0014). Hesap/şifre CLI'ı ve depolama bakım komutları da kayıt yazmaz.
+- **Korunanlar (iş verisi, audit değildir):** başvuru statü geçmişi (personel detayındaki "Başvuru geçmişi" ve müşteri zaman çizelgesi), evrak kararları, yorumlar, şirket içi notlar, dosya versiyonları, bağlantı iptal kayıtları ve kalıcı silme işlem kaydı (`application_deletions`, silme tamamlanınca başvuruyla birlikte gider).
+- **Sonuçlar (bilinçli kabul):** (1) Her mutasyon ve her dosya görüntüleme/indirme isteği artık ek satır yazmaz; dosya isteklerinde görüntüleme penceresi işareti (rate limit sayacı) ve ayrı transaction da kalkar. (2) Sonradan "kim, ne zaman, hangi dosyayı görüntüledi/indirdi, kim giriş yaptı/başarısız denedi, kim bağlantıyı gösterdi/paylaştı" sorularına uygulama içinden cevap verilemez; çalınan bağlantı (OPERATIONS_RUNBOOK §4.1) ve KVKK ihlal değerlendirmesinde (PB-03) bu kanıt yoktur. (3) Mevcut audit satırları migration ile silinir (geri alınamaz; OD-27 gereği uygulamaya özel yedek yok).
+- **Teknik uygulama:** D-162.
+
 ## B. Teknik Kararlar
 
 ### D-001 — Modüler monolit, tek Next.js uygulaması
@@ -410,7 +417,7 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Status:** **Superseded** by OD-12.
 
 ### D-025 — Audit log append-only (bakım rolü + saklama silmesi)
-- **Status:** **Superseded** by D-039.
+- **Status:** **Superseded** by D-039 → **Superseded by OD-32** (2026-11-30; audit tablosu kaldırıldı).
 
 ### D-026 — `system_settings` tipli tek satır
 - **Status:** **Superseded** by D-037 (ayar tablosu yok).
@@ -466,7 +473,7 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Consequences:** Yerleşik limiter kapanır (bilinçli); hook davranışı PHASE 03'te doğrulanmalı (TD-04); başarısız olursa CHECK nedeniyle girişler hata verir (sessiz ihlal yerine görünür hata).
 
 ### D-039 — Audit log append-only, otomatik saklama yok
-- **Date:** 2026-11-24 · **Status:** Proposed
+- **Date:** 2026-11-24 · **Status:** Proposed → **Superseded by OD-32** (2026-11-30; audit tablosu ve trigger'ları migration 0014 ile kaldırıldı)
 - **Decision:** Runtime rolü `INSERT, SELECT`; UPDATE/DELETE trigger ile engellenir; IP/UA yok; FK yok (başvuru silinse de minimum kayıt kalır); otomatik silme işi yok.
 
 ### D-040 — Basit storage servis sınırı
@@ -897,7 +904,7 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Decision:** “Tehlikeli İşlemler” bölümünde ayrı yıkıcı buton; onay penceresi: başvuru numarası, kapsam, “Bu işlem geri alınamaz”, saklama yükümlülüğü uyarısı, yedek/sağlayıcı kopyalarının hemen silinmeyebileceği notu, zorunlu gerekçe (1–1000, personel içi) ve başvuru numarasının yazılması (BR-151'in mevcut sözleşmesi). İstemcide ön kontrol yalnızca kolaylık; sunucu numarayı gerçek kayıtla karşılaştırır, `expectedVersion` ve güncel silme durumunu doğrular; “onaylandı” bayrağı kabul edilmez (`.strict()`). “Başvuru kalıcı olarak silindi.” yalnızca sunucu `DELETED` döndürünce. Personel onayı hukuki uygunluğun teknik doğrulaması değildir. Tekil dosya/eski versiyon kalıcı silme UYGULANMADI: BR-47 geçerli versiyonların yalnızca başvuru silmeyle silinmesine izin verir; yetki genişletilmedi.
 
 ### D-119 — Merkezi işlem geçmişi (audit) ekranı
-- **Date:** 2026-11-25 (PHASE 10) · **Status:** **Accepted** · **Approved By:** Product Owner · **Approval Date:** 2026-11-26 (PHASE 11 başlangıcı) · SECURITY §8, BR-154
+- **Date:** 2026-11-25 (PHASE 10) · **Status:** **Accepted** → **Superseded by OD-32** (2026-11-30; ekran, menü ve modül kaldırıldı) · **Approved By:** Product Owner · **Approval Date:** 2026-11-26 (PHASE 11 başlangıcı) · SECURITY §8, BR-154
 - **Decision:** Route `/dashboard/audit-logs` (ROADMAP ve mevcut menü — “İşlem Geçmişi”; iki hesap aynı menü/ekran). Salt okunur: değiştirme/silme/temizleme/dışa aktarma yok; listeleme audit'e yazılmaz. Merkezi Türkçe etiket eşlemesi (`AUDIT_ACTION_LABELS`); koddaki her event'in etiketi unit testle zorunlu; bilinmeyen event “Diğer işlem”. Metadata yalnızca allowlist ile biçimlendirilir (durum geçişi, geçiş kodu, versiyon no, sayılar, gerekçe KODU, değişen alan ADLARI, “müşteri adına”); kimlikler, serbest metin, tanınmayan anahtar/değerler gösterilmez; ham JSON yok. Silinmiş başvuru “Başvuru artık mevcut değil” (bozuk bağlantı yok). Filtreler: tarih aralığı (gün bazında Europe/Istanbul, bitiş günü dahil; gerçek takvim günü + sıra doğrulaması), işlem türü, aktör türü, personel (iki hesap), kayıt türü, başvuru. URL'de yalnızca kişisel veri içermeyen değerler (başvuru UUID'si dahil); başvuru numarası Server Action ile UUID'ye çözülür (URL/geçmişe yazılmaz). Ad/telefon/e-posta/serbest metin araması yok. Sayfalama: `(occurred_at, id)` keyset (aynı zaman damgasında tekrar/eksik yok), “daha yeni/daha eski”, 10/20/50 (sunucu en fazla 50). Parametreli sorgular. Yeni index eklenmedi (mevcut `occurred_at`, `action`, `actor_user_id`, `application_id` index'leri; ihtiyaç ölçülmedi — PHASE 11 sorgu planları). Başvuru detayında “Bu Başvurunun İşlem Geçmişi” bağlantısı; statü geçmişi, evrak karar geçmişi ve audit ayrı kavramlar olarak korunur.
 
 ### D-120 — Teknik temizlik ile kalıcı silmenin kapsam ayrımı
@@ -968,7 +975,7 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Sınır:** localhost ölçümleri ağ gecikmesini içermez; bayt/istek sayıları ve sorgu planları taşınabilir, mutlak süreler değildir. Gerçek B2 ölçümü PHASE 12'ye planlandı.
 
 ### D-135 — Güvenli HTTP Range ile PDF teslimi
-- **Date:** 2026-11-26 (PHASE 11) · **Status:** **Conditionally Accepted** · **Approved By:** Product Owner · **Approval Date:** 2026-11-27 (PHASE 12 başlangıcı) · **Koşul:** Gerçek B2 davranışı, rate limit ve PDF audit tekilleştirme güvenliği doğrulanacak. · D-104 koşulunu (Range desteği) karşılar; FILE_STORAGE §3
+- **Date:** 2026-11-26 (PHASE 11) · **Status:** **Conditionally Accepted** (madde 6 — görüntüleme audit'i, pencere tekilleştirmesi ve "audit fail-closed" — **Superseded by OD-32**, 2026-11-30; Range, rate limit sınıfları ve diğer maddeler geçerli; koşuldaki "PDF audit tekilleştirme" doğrulaması düştü) · **Approved By:** Product Owner · **Approval Date:** 2026-11-27 (PHASE 12 başlangıcı) · **Koşul:** Gerçek B2 davranışı, rate limit ve PDF audit tekilleştirme güvenliği doğrulanacak. · D-104 koşulunu (Range desteği) karşılar; FILE_STORAGE §3
 - **Decision:**
   1. `GET`/`HEAD` `/api/files/[id]` ve `/api/portal/[context]/files/[id]`: tek aralık (`bytes=a-b`, `a-`, `-n`) desteklenir; sınırlar kayıtlı `size_bytes`'a göre sunucuda hesaplanır. Range yok veya bilinmeyen birim → 200 tam. Çoklu aralık, bozuk sözdizimi, > 100 karakter başlık, > 15 basamak, başlangıç ≥ boyut, `-0`, boş dosya → **416** + `Content-Range: bytes */boyut` (sağlayıcıya gidilmez; tam dosyaya düşülmez).
   2. `If-Range`: yalnızca güçlü ETag birebir eşleşirse aralık; aksi hâlde tam 200. ETag = `sha256("cs-file-etag:v1:"+fileId+":"+sha256)` ilk 32 hex — storage anahtarı/versiyonu veya içerik hash'ini açığa çıkarmaz; dosya kimliği değişmez içeriğe bağlıdır.
@@ -989,7 +996,7 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Decision:** Next.js `Link` ön-getirmesi yalnızca ana gezinme (sidebar/mobil menü), breadcrumb ve 404 dönüş bağlantısında açık; liste/tablo satırları, kart bağlantıları, sayfalama, filtre, son başvurular, inceleme kuyruğu, silme kuyruğu ve aksiyon bağlantılarında `prefetch={false}` (App Router'da görünüm alanı ve hover ön-getirmesi kapalı). Bearer bağlantısı (`/b/…`), dosya uç noktaları ve yıkıcı aksiyonlar hiçbir zaman `Link` değildir (statik test). Ölçüm (soğuk açılış, Desktop Chrome): Genel Bakış ön-getirme 25 → 6 istek, toplam istek 41 → 22; Başvurular 17 → 6; Hizmetler 20 → 6; Mobile Chrome Genel Bakış 10 → 0.
 
 ### D-138 — İşlem geçmişi bileşik indeksi (migration 0010)
-- **Date:** 2026-11-26 (PHASE 11) · **Status:** **Accepted** · **Approved By:** Product Owner · **Approval Date:** 2026-11-27 (PHASE 12 başlangıcı) · DATABASE_SCHEMA §9
+- **Date:** 2026-11-26 (PHASE 11) · **Status:** **Accepted** → **Superseded by OD-32** (2026-11-30; indeks tabloyla birlikte kaldırıldı) · **Approved By:** Product Owner · **Approval Date:** 2026-11-27 (PHASE 12 başlangıcı) · DATABASE_SCHEMA §9
 - **Decision:** `audit_logs_occurred_at_id_idx` = `(occurred_at DESC NULLS FIRST, id DESC NULLS FIRST)` — yalnızca ek (additive) `CREATE INDEX`. Gerekçe (EXPLAIN ANALYZE, 100 000 audit): liste 26–29 ms (tam tarama + hash join + sıralama) → 0,05 ms; keyset 2. sayfa 39 ms → 0,05 ms; işlem türü filtresi 10 ms → 0,06 ms. Sıra yönü sorgunun `ORDER BY … DESC` (Postgres'te NULLS FIRST) ile birebir olmalıdır; Drizzle varsayılanı `NULLS LAST` indeks kullanılmıyordu (ölçüldü). Mevcut `audit_logs_occurred_at_idx` artık gereksizdir; kaldırılması ayrı onay gerektirir (bu fazda kaldırılmadı). Başvuru sorguları 10 000 başvuruda ≤ 7,4 ms → yeni indeks gerekmedi.
 
 ### D-139 — E2E: test kaynaklı gezinmeden önce uçuştaki isteklerin beklenmesi (WebKit)
@@ -1113,6 +1120,11 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **İlerleme:** başvuru yolculuğu personel ve portalda aynı bileşen ve mevcut `processProgress` modeliyle (yeni hesap yok; iptalde gösterge yok; geri alınan/yeniden açılan başvuru mevcut statüye göre). Evrak ilerlemesi yükleme (BR-111/113) ve onay (BR-112) ayrı; segment dökümü için saf `documentBreakdown` (yalnızca evrak statüsü). Portalda tek `progressbar` (evrak yükleme) korunur; yolculuk sayacı dekoratif + metin.
 - **CSP:** tüm SVG genişlik/konumları nitelikle (satır içi `style` yok); `style-src` değişmedi.
 - **Bilinçli sınırlar:** sürükle-bırak eklenmedi (yeni işlev olurdu); panel dağılımı yalnızca mevcut dört sayaçtan ("Diğer" birleşik); "Şimdi ne yapmalıyım?" kartı yalnızca mevcut statü/engel/evrak sayılarından metin üretir; logo metin logo olarak kaldı (OD-15/BR-172 — işaret/amblem eklenmedi; yalnızca lacivert yüzeyde açık renk varyantı).
+
+### D-162 — OD-32 teknik uygulaması (audit kaldırma)
+- **Date:** 2026-11-30 · **Status:** **Proposed** (Product Owner onayı bekliyor) · OD-32
+- **Decision:** (1) Migration 0014: `DROP TABLE "audit_logs"` (CASCADE yok — beklenmeyen bağımlılık migration'ı durdurur) + `DROP FUNCTION audit_logs_block_mutation()`; GRANT ve trigger'lar tabloyla düşer. Uygulanmış 0001/0002/0010/0013 değişmez. (2) Tüm `writeAuditLog` çağrıları, `AUDIT_*` sabitleri, `FILE_VIEW_AUDIT_WINDOW_SECONDS`, `AUDIT_PAGE_SIZES` ve yalnızca audit için hesaplanan değerler (silmede dosya/versiyon sayımları, PDF reddinde hedef okuma, `invalidatesApproval`) kaldırıldı; iş akışı sırası "… → transaction → DTO" oldu. (3) Kalıcı silme: tamamlanmış silmeyi tanımak için `APPLICATION_DELETED` audit'i yerine başvuru satırının yokluğu kullanılır — silme kaydı yoksa ve başvuru satırı da yoksa adım yan etkisiz `DELETED`, başvuru varsa (silme talep edilmemiş) `NOT_FOUND`. Kaydı hiç olmamış bir kimlik de `DELETED` döner (yalnızca personel; hedef durum "başvuru yok" zaten sağlanmıştır). (4) Bağlantı gösterme/paylaşma servisleri aktör parametresi almaz (yalnızca audit içindi); action'lar `requireStaff()` ile başlamaya devam eder. (5) Testler: audit satırına dayanan doğrulamalar iş kayıtlarıyla değiştirildi (ör. silme yarışında iş kaydı özeti, yüklemede aktif versiyon sayısı, silme hata kategorisi `application_deletions.last_error`); yalnızca audit özelliğini test eden testler (etiketler, filtreler, keyset, değiştirilemezlik, görüntüleme penceresi) özellikle birlikte kaldırıldı; yerine "audit yok" doğrulamaları eklendi.
+- **Consequences:** Kullanılmayan `date-picker.tsx` (tek kullanıcısı İşlem Geçmişi filtreleriydi) kodda kalır; kaldırılması ayrı onaya bırakıldı.
 
 ## C. Faz Onayları
 

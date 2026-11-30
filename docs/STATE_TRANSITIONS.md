@@ -50,6 +50,8 @@ stateDiagram-v2
 
 ### 1.2 Geçiş Matrisi
 
+> **OD-32 (2026-11-30):** "Audit event" sütunu geçmiş için korunur; bu olaylar artık **yazılmaz** (ayrı işlem kaydı yok). Her geçiş yalnızca `application_status_history`'ye (aktör, kod, iç gerekçe) yazılır. Matris, roller, guard'lar ve yan etkiler değişmedi.
+
 | # | From → To | Aksiyon kodu | Roller | Gerekçe | Guard | Yan etkiler | Audit event |
 |---|---|---|---|---|---|---|---|
 | T1 | `AWAITING_DOCUMENTS → UNDER_REVIEW` | `SUBMIT` | CUSTOMER; Personel (müşteri adına) | — | BR-50 | `UPLOADED` → `PENDING_REVIEW` (BR-52); `submitted_at` | `APPLICATION_SUBMITTED` |

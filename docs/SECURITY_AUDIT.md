@@ -1,5 +1,7 @@
 # Güvenlik Denetimi — PHASE 12 (Testing & Security Audit) + PHASE 12.1 (Targeted Remediation)
 
+> **OD-32 (Product Owner, 2026-11-30):** Uygulama ayrı bir işlem kaydı (audit log) tutmaz; "İşlem Geçmişi" ekranı (`/dashboard/audit-logs`) ve `audit_logs` tablosu kaldırıldı (migration 0014, D-162). Bu dokümanda audit kayıtlarına, işlem geçmişi ekranına veya `DOCUMENT_VIEWED`/`USER_LOGIN` gibi olaylara yapılan atıflar **geçmiş içindir**; iş kayıtları (statü geçmişi, evrak kararları, yorumlar, iç notlar, bağlantı iptal bilgisi) geçerlidir.
+
 > Tarih: 2026-11-27 · Kapsam: kaynak kod (HEAD `30a44e0` + çalışma ağacı), izole test ortamı, salt okunur Neon/B2 doğrulamaları.
 > Bu belge bağımsız bir sızma testi sertifikası veya OWASP ASVS uyum beyanı **değildir**; ASVS Level 2 hedefli, kanıta dayalı bir iç denetimdir. Hukuki uyumluluk değerlendirmesi değildir.
 

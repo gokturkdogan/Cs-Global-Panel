@@ -42,8 +42,3 @@ export function documentStatusAfterUpload(
   if (!canUploadDocument(actor, applicationStatus, documentStatus)) return null;
   return applicationStatus === "UNDER_REVIEW" ? "PENDING_REVIEW" : "UPLOADED";
 }
-
-/** Önceki onay yeni dosyayla geçersiz kılınıyor mu? (audit `from/to` için) */
-export function invalidatesApproval(before: DocumentStatus, after: DocumentStatus): boolean {
-  return before === "APPROVED" && after !== "APPROVED";
-}

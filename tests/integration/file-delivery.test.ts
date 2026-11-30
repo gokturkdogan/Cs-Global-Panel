@@ -25,7 +25,7 @@ import { createLocalPrivateAdapter } from "@/server/storage/local-private";
 import { instrumentStorage } from "../support/instrumented-storage";
 import { isIsolatedTestDatabase, ISOLATION_SKIP_REASON } from "../support/isolation";
 import { multiPagePdf } from "../support/pdf-fixtures";
-import { insertToken, seedApplication } from "../support/portal-seed";
+import { seedApplication } from "../support/portal-seed";
 import { connectOwner, createRuntimePool, fileGet, testId } from "./helpers";
 
 /**
@@ -127,15 +127,6 @@ describe.runIf(isIsolatedTestDatabase())(`dosya teslimi (Range) — ${ISOLATION_
         [fileId],
       )
     ).rows[0]!;
-  }
-
-  async function auditCount(fileId: string, action: string) {
-    return (
-      await owner.query<{ n: number }>(
-        "SELECT count(*)::int AS n FROM audit_logs WHERE resource_id = $1 AND action = $2",
-        [fileId, action],
-      )
-    ).rows[0]!.n;
   }
 
   it("personel + müşteri: tam GET (200) ve aralık GET (206) — tam bayt sınırları, kayıtlı versiyon iletilir", async () => {
@@ -519,124 +510,21 @@ describe.runIf(isIsolatedTestDatabase())(`dosya teslimi (Range) — ${ISOLATION_
     expect(meter.calls).toEqual([]);
   });
 
-  it("audit: parça istekleri pencere başına bir DOCUMENT_VIEWED; tam istekler her seferinde; HEAD/416 kaydedilmez", async () => {
+  it("OD-32: dosya okuma işlem kaydı veya görüntüleme penceresi işareti yazmaz (ek DB yazımı yok)", async () => {
     const { other } = await seedWithFiles();
-    const viewedBefore = await auditCount(other, "DOCUMENT_VIEWED");
-    for (const header of ["bytes=0-65535", "bytes=65536-131071", "bytes=-1024"]) {
-      const result = await openDocumentFile(
-        deps(),
-        staff(),
-        fileGet(other, "inline", { rangeHeader: header }),
-      );
-      if (result.ok) await bytesOf(result.file.stream);
-    }
-    expect((await auditCount(other, "DOCUMENT_VIEWED")) - viewedBefore).toBe(1);
-    await openDocumentFile(deps(), staff(), fileGet(other, "inline", { method: "HEAD" }));
-    await openDocumentFile(
-      deps(),
-      staff(),
-      fileGet(other, "inline", { rangeHeader: "bytes=9999999-" }),
-    );
-    expect((await auditCount(other, "DOCUMENT_VIEWED")) - viewedBefore).toBe(1);
-    for (let i = 0; i < 2; i += 1) {
-      const result = await openDocumentFile(deps(), staff(), fileGet(other, "attachment"));
-      if (result.ok) await result.file.stream?.cancel();
-    }
-    expect(await auditCount(other, "DOCUMENT_DOWNLOADED")).toBe(2);
-  });
-
-  // ---------------------------------------------------------------- PHASE 12 (D-135 koşulu)
-
-  async function auditRows(fileId: string, action: string) {
-    return (
-      await owner.query<{ actor_user_id: string | null; actor_access_token_id: string | null }>(
-        "SELECT actor_user_id, actor_access_token_id FROM audit_logs WHERE resource_id = $1 AND action = $2 ORDER BY id",
-        [fileId, action],
-      )
-    ).rows;
-  }
-
-  it("audit tekilleştirme — deterministik kilit sırası: işaret satırı başka bağlantıda kilitliyken istek bekler (pg_stat_activity); sonuç tek kayıt", async () => {
-    const { other } = await seedWithFiles();
-    const key = `files:viewed:user:${admin}:${other}:inline`;
-    const blocker = await connectOwner();
-    try {
-      // Bağımsız bağlantı: aynı işaret anahtarını commit etmeden ekler (uygulamanın upsert'i bu satırda bekler).
-      await blocker.query("BEGIN");
-      await blocker.query(
-        "INSERT INTO rate_limit_buckets (key, window_started_at, count, expires_at) VALUES ($1, now(), 1, now() + interval '10 minutes')",
-        [key],
-      );
-      const pending = openDocumentFile(
-        deps(),
-        staff(),
-        fileGet(other, "inline", { rangeHeader: "bytes=0-1023" }),
-      );
-      // Gerçek kilit beklemesi kanıtı.
-      await expect
-        .poll(
-          async () =>
-            (
-              await owner.query<{ n: number }>(
-                "SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%rate_limit_buckets%'",
-              )
-            ).rows[0]!.n,
-          { timeout: 5_000 },
+    const markers = async () =>
+      (
+        await owner.query<{ n: number }>(
+          "SELECT count(*)::int AS n FROM rate_limit_buckets WHERE key LIKE 'files:viewed:%'",
         )
-        .toBeGreaterThan(0);
-      // Diğer bağlantı işareti commit eder → uygulamanın isteği pencerenin İKİNCİ isteği olur → audit yazmaz.
-      await blocker.query("COMMIT");
-      const result = await pending;
-      if (result.ok) await result.file.stream?.cancel();
-      expect(await auditRows(other, "DOCUMENT_VIEWED")).toEqual([]);
-    } finally {
-      await blocker.query("ROLLBACK").catch(() => undefined);
-      await blocker.end();
-    }
-  });
-
-  it("audit tekilleştirme — eşzamanlı parça istekleri (ayrı havuz bağlantıları) tek DOCUMENT_VIEWED üretir", async () => {
-    const { other } = await seedWithFiles();
-    const results = await Promise.all(
-      Array.from({ length: 6 }, (_, i) =>
-        openDocumentFile(
-          deps(),
-          staff(),
-          fileGet(other, "inline", { rangeHeader: `bytes=${i * 1024}-${i * 1024 + 1023}` }),
-        ),
-      ),
-    );
-    for (const result of results) if (result.ok) await result.file.stream?.cancel();
-    expect(results.every((r) => r.ok)).toBe(true);
-    expect(await auditRows(other, "DOCUMENT_VIEWED")).toHaveLength(1);
-  });
-
-  it("audit tekilleştirme aktörleri/dosyaları birleştirmez: ADMIN, EMPLOYEE ve müşteri ayrı kayıt; farklı dosya ayrı; indirme bastırılmaz", async () => {
-    const { customer, first, other } = await seedWithFiles();
-    const employee: FileActor = { kind: "STAFF", userId: testId() };
-    const chunk = { rangeHeader: "bytes=0-1023" };
-    for (const [actor, fileId] of [
-      [staff(), other],
-      [employee, other],
-      [customer, other],
-      [staff(), first],
-      [staff(), other], // aynı aktör + dosya, pencere içinde → yeni kayıt yok
-    ] as const) {
-      const result = await openDocumentFile(deps(), actor, fileGet(fileId, "inline", chunk));
+      ).rows[0]!.n;
+    const before = await markers();
+    for (const extra of [{ rangeHeader: "bytes=0-9" }, {}] as const) {
+      const result = await openDocumentFile(deps(), staff(), fileGet(other, "inline", extra));
+      expect(result.ok).toBe(true);
       if (result.ok) await result.file.stream?.cancel();
     }
-    const viewed = await auditRows(other, "DOCUMENT_VIEWED");
-    expect(viewed).toHaveLength(3);
-    expect(viewed.map((r) => r.actor_user_id ?? `token:${r.actor_access_token_id}`)).toEqual([
-      admin,
-      employee.kind === "STAFF" ? employee.userId : "",
-      `token:${customer.kind === "CUSTOMER" ? customer.tokenId : ""}`,
-    ]);
-    expect(await auditRows(first, "DOCUMENT_VIEWED")).toHaveLength(1);
-    // İndirme (attachment) parça isteği ayrı biçim anahtarıdır: görüntüleme işareti onu bastırmaz.
-    const download = await openDocumentFile(deps(), staff(), fileGet(other, "attachment", chunk));
-    if (download.ok) await download.file.stream?.cancel();
-    expect(await auditRows(other, "DOCUMENT_DOWNLOADED")).toHaveLength(1);
+    expect(await markers()).toBe(before);
   });
 
   it("rate limit sınıfı: If-Range uyuşmazlığı tam yanıta düşer → transfer sınıfı; normalize uzunluk sınırı tam 1 MiB", async () => {
@@ -662,130 +550,5 @@ describe.runIf(isIsolatedTestDatabase())(`dosya teslimi (Range) — ${ISOLATION_
     await run({ rangeHeader: `bytes=-${MAX_RANGE_CHUNK_BYTES + 1}` });
     await run({ rangeHeader: `bytes=${pdfA.length - 10}-` });
     expect(seen).toEqual(["transfer", "chunk", "transfer", "chunk"]);
-  });
-  // ---------------------------------------------------------------- PHASE 12.1 (REVIEW-01)
-
-  /**
-   * Hata enjeksiyonu: YALNIZCA izole veritabanında, belirli bir dosyanın audit kaydını reddeden geçici
-   * tetikleyici (audit korumaları kapatılmaz; ek bir BEFORE INSERT kontrolüdür ve test sonunda kaldırılır).
-   */
-  async function failAuditFor(fileId: string): Promise<() => Promise<void>> {
-    const name = `test_fail_audit_${randomUUID().replaceAll("-", "")}`;
-    await owner.query(
-      `CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$
-       BEGIN
-         IF NEW.resource_id = '${fileId}' THEN RAISE EXCEPTION 'test audit hatası'; END IF;
-         RETURN NEW;
-       END $$`,
-    );
-    await owner.query(
-      `CREATE TRIGGER ${name} BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE FUNCTION ${name}()`,
-    );
-    return async () => {
-      await owner.query(`DROP TRIGGER ${name} ON audit_logs`);
-      await owner.query(`DROP FUNCTION ${name}()`);
-    };
-  }
-
-  async function marker(key: string) {
-    return (
-      await owner.query<{ count: number }>("SELECT count FROM rate_limit_buckets WHERE key = $1", [
-        key,
-      ])
-    ).rows[0]?.count;
-  }
-
-  it("REVIEW-01 A2/A3/A13: audit yazımı başarısız → teslim yok, sağlayıcı GET yok, tekilleştirme işareti kalmaz; tekrar denemede audit yazılır", async () => {
-    const { other } = await seedWithFiles();
-    const key = `files:viewed:user:${admin}:${other}:inline`;
-    const restore = await failAuditFor(other);
-    try {
-      await expect(
-        openDocumentFile(
-          deps(),
-          staff(),
-          fileGet(other, "inline", { rangeHeader: "bytes=0-1023" }),
-        ),
-      ).rejects.toThrow();
-      expect(meter.gets()).toHaveLength(0);
-      // İşaret audit ile aynı transaction'da: audit geri alındıysa işaret de yoktur.
-      expect(await marker(key)).toBeUndefined();
-    } finally {
-      await restore();
-    }
-    const retry = await openDocumentFile(
-      deps(),
-      staff(),
-      fileGet(other, "inline", { rangeHeader: "bytes=0-1023" }),
-    );
-    expect(retry.ok).toBe(true);
-    if (retry.ok) await bytesOf(retry.file.stream);
-    expect(await auditRows(other, "DOCUMENT_VIEWED")).toHaveLength(1);
-    expect(await marker(key)).toBe(1);
-  });
-
-  it("REVIEW-01 A5: audit reddedilirken eşzamanlı parça isteklerinin hiçbiri audit'siz başarılı olmaz; düzelince tam bir kayıt", async () => {
-    const { other } = await seedWithFiles();
-    const chunk = (i: number) =>
-      openDocumentFile(
-        deps(),
-        staff(),
-        fileGet(other, "inline", { rangeHeader: `bytes=${i * 1024}-${i * 1024 + 1023}` }),
-      );
-    const restore = await failAuditFor(other);
-    let failing: PromiseSettledResult<Awaited<ReturnType<typeof chunk>>>[];
-    try {
-      failing = await Promise.allSettled(Array.from({ length: 6 }, (_, i) => chunk(i)));
-    } finally {
-      await restore();
-    }
-    for (const result of failing) {
-      if (result.status === "fulfilled" && result.value.ok)
-        await result.value.file.stream?.cancel();
-    }
-    expect(failing.filter((r) => r.status === "fulfilled" && r.value.ok)).toHaveLength(0);
-    expect(meter.gets()).toHaveLength(0);
-    const ok = await Promise.all(Array.from({ length: 6 }, (_, i) => chunk(i)));
-    for (const result of ok) if (result.ok) await result.file.stream?.cancel();
-    expect(ok.every((r) => r.ok)).toBe(true);
-    expect(await auditRows(other, "DOCUMENT_VIEWED")).toHaveLength(1);
-  });
-
-  it("REVIEW-01 A7/A10: pencere sonunda yeni kayıt; yenilenen token (farklı müşteri aktörü) ayrı kayıt", async () => {
-    const { app, customer, other } = await seedWithFiles();
-    const chunk = { rangeHeader: "bytes=0-1023" };
-    const open = async (actor: FileActor) => {
-      const result = await openDocumentFile(deps(), actor, fileGet(other, "inline", chunk));
-      if (result.ok) await result.file.stream?.cancel();
-      return result.ok;
-    };
-    expect(await open(customer)).toBe(true);
-    expect(await open(customer)).toBe(true);
-    expect(await auditRows(other, "DOCUMENT_VIEWED")).toHaveLength(1);
-    // Pencere sınırı: işaretin süresi dolmuşsa aynı aktörün sonraki parça isteği yeniden kaydedilir.
-    const tokenId = customer.kind === "CUSTOMER" ? customer.tokenId : "";
-    await owner.query(
-      "UPDATE rate_limit_buckets SET window_started_at = now() - interval '11 minutes', expires_at = now() - interval '1 second' WHERE key = $1",
-      [`files:viewed:token:${tokenId}:${other}:inline`],
-    );
-    expect(await open(customer)).toBe(true);
-    expect(await auditRows(other, "DOCUMENT_VIEWED")).toHaveLength(2);
-    // Yenileme: eski token iptal, yeni token ayrı aktör → kendi kaydı (eski token artık erişemez).
-    await owner.query(
-      "UPDATE application_access_tokens SET revoked_at = now(), revoke_reason = 'ROTATED', revoked_by_user_id = $2 WHERE id = $1",
-      [tokenId, admin],
-    );
-    const rotated = await insertToken(owner, app.applicationId, admin);
-    const next: FileActor = {
-      kind: "CUSTOMER",
-      applicationId: app.applicationId,
-      tokenId: rotated.tokenId,
-      sessionExpiresAt: Math.floor(Date.now() / 1000) + 3600,
-    };
-    expect(await open(customer)).toBe(false);
-    expect(await open(next)).toBe(true);
-    const viewed = await auditRows(other, "DOCUMENT_VIEWED");
-    expect(viewed).toHaveLength(3);
-    expect(viewed.at(-1)!.actor_access_token_id).toBe(rotated.tokenId);
   });
 });

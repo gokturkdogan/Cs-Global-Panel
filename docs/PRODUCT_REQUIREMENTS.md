@@ -1,5 +1,7 @@
 # Ürün Gereksinimleri (PRD)
 
+> **OD-32 (Product Owner, 2026-11-30):** Uygulama ayrı bir işlem kaydı (audit log) tutmaz; "İşlem Geçmişi" ekranı (`/dashboard/audit-logs`) ve `audit_logs` tablosu kaldırıldı (migration 0014, D-162). Bu dokümanda audit kayıtlarına, işlem geçmişi ekranına veya `DOCUMENT_VIEWED`/`USER_LOGIN` gibi olaylara yapılan atıflar **geçmiş içindir**; iş kayıtları (statü geçmişi, evrak kararları, yorumlar, iç notlar, bağlantı iptal bilgisi) geçerlidir.
+
 > Kaynak: PHASE 00 brief'i + Product Owner kararları OD-01…OD-23 (2026-11-24, [DECISION_LOG.md](DECISION_LOG.md)). Ayrıntılar: [BUSINESS_RULES.md](BUSINESS_RULES.md), [AUTHORIZATION_MATRIX.md](AUTHORIZATION_MATRIX.md).
 > Ürün yaklaşımı: basit, anlaşılır, **sıfır aylık maliyet hedefli** (Backblaze B2 hariç: yıllık ~10 USD — OD-26), harici servis ihtiyacı minimum, mevcut WhatsApp operasyonunu kolaylaştıran bir MVP. Gelecek ihtimaller için kod/tablo/servis oluşturulmaz.
 
@@ -7,7 +9,7 @@
 
 | Rol | Tanım |
 |---|---|
-| **ADMIN** | Tek ADMIN hesabı. EMPLOYEE ile **birebir aynı** uygulama yetkileri (OD-24); fark yalnızca hesap türü ve işlem geçmişindeki kimliktir. |
+| **ADMIN** | Tek ADMIN hesabı. EMPLOYEE ile **birebir aynı** uygulama yetkileri (OD-24); fark yalnızca hesap türüdür (ayrı işlem geçmişi yok — OD-32). |
 | **EMPLOYEE** | Tek EMPLOYEE hesabı. Uygulamanın **tüm** işlevlerine ADMIN ile eşit erişir (atama yok — OD-03). |
 | **CUSTOMER** | Hesapsız; yalnızca kendisine gönderilen bağlantı ile kendi başvurusuna erişir (OD-01). |
 
@@ -32,20 +34,20 @@
 ### 2.3 Başvuru oluşturma (personel)
 - **FR-20** Form: İsim*, Soyisim*, Telefon*, E-posta*, Hizmet* (aktif hizmetler combobox), Şirket içi not.
 - **FR-21** Müşteri bilgileri her başvuruda yeniden girilir; müşteri profili, eşleştirme, mükerrer kontrolü, birleştirme **yok** (OD-10).
-- **FR-22** Tek transaction: başvuru (müşteri bilgileriyle) → numara → bağlantı → evrak snapshot → `AWAITING_DOCUMENTS` → oluşturan → geçmiş → audit.
+- **FR-22** Tek transaction: başvuru (müşteri bilgileriyle) → numara → bağlantı → evrak snapshot → `AWAITING_DOCUMENTS` → oluşturan → geçmiş.
 - **FR-23** Başvuru numarası `CS-YYYY-NNNNNN`, eşzamanlı oluşturmada çakışmasız.
 - **FR-24** Sonuç ekranı: başarı mesajı, ad-soyad, başvuru no, hizmet, bağlantı, "Bağlantıyı kopyala", "WhatsApp ile paylaş", "Başvuru detayına git".
 - **FR-25** WhatsApp paylaşımı: müşterinin telefonu ve kişiselleştirilmiş sabit mesajla WhatsApp'ı açar (BR-161); onay penceresinde hedef ad ve telefon gösterilir; gönderimi çalışan manuel yapar; API/otomatik gönderim/şablon düzenleme yok.
 
 ### 2.4 Başvuru yönetimi
 - **FR-30** Tek liste (arşiv yok — OD-23): ad, telefon, e-posta, başvuru no ile arama (Türkçe karakter duyarsız); statü (Tüm Başvurular + 7 statü), hizmet, tarih filtreleri; server-side sayfalama.
-- **FR-31** Detay: müşteri bilgileri, başvuru bilgileri, hizmet, statü, evraklar (aktif dosya + versiyon geçmişi), PDF görüntüle/indir, müşteri adına yükleme, inceleme, yorumlar, iç notlar, statü geçmişi, bağlantı, işlem geçmişi.
+- **FR-31** Detay: müşteri bilgileri, başvuru bilgileri, hizmet, statü, evraklar (aktif dosya + versiyon geçmişi), PDF görüntüle/indir, müşteri adına yükleme, inceleme, yorumlar, iç notlar, statü geçmişi, bağlantı (işlem geçmişi — OD-32 ile kaldırıldı).
 - **FR-32** Müşteri bilgilerini düzenleme (yalnızca o başvuruyu etkiler).
-- **FR-33** Bağlantı yönetimi (iki hesap eşit): görüntüle, kopyala, WhatsApp ile paylaş, iptal, yenile, iptal edilmişin yerine yeni oluştur — iptal/yenileme onay pencereli ve audit'li.
+- **FR-33** Bağlantı yönetimi (iki hesap eşit): görüntüle, kopyala, WhatsApp ile paylaş, iptal, yenile, iptal edilmişin yerine yeni oluştur — iptal/yenileme onay pencereli.
 - **FR-34** Şirket içi not ekleme.
 - **FR-35** İptal (personel; gerekçeli).
 - **FR-36** Personel: iptal edilmiş/tamamlanmış başvuruyu yeniden açma ve izin verilen önceki aşamalara döndürme (gerekçeli; evrak/onay/geçmiş korunur; seçilen evrakların onayı geçersiz kılınabilir).
-- **FR-37** Personel: başvuruyu kalıcı olarak silme (onay penceresi, geri dönüşsüz uyarısı, bağlantı + oturumlar + tüm dosya versiyonları + kayıtlar; minimum audit).
+- **FR-37** Personel: başvuruyu kalıcı olarak silme (onay penceresi, geri dönüşsüz uyarısı, bağlantı + oturumlar + tüm dosya versiyonları + kayıtlar; ~~minimum audit~~ — OD-32).
 
 ### 2.5 Müşteri paneli
 - **FR-40** Geçerli bağlantıyı açan müşteri **ek adım olmadan** panele erişir; bağlantı 7 günlük bir oturum oluşturur ve token'sız adrese yönlendirir. Oturum dolunca aynı bağlantıyla yeniden erişilir.
@@ -67,7 +69,7 @@
 
 ### 2.7 Yönetim
 - **FR-60** Dashboard: toplam, aktif, evrak bekleyen, incelemede, düzeltme bekleyen, işlemde, tamamlanan; son başvurular; inceleme bekleyenler.
-- **FR-61** Audit log sayfası (personel, iki hesap eşit): filtre + sayfalama.
+- ~~**FR-61** Audit log sayfası (personel, iki hesap eşit): filtre + sayfalama.~~ **Superseded by OD-32** (ekran ve kayıt yok).
 - Ayarlar sayfası **yok** (şirket iletişim bilgileri, limitler, şifre/oturum parametreleri sabit yapılandırmadır).
 
 ## 3. Fonksiyonel Olmayan Gereksinimler

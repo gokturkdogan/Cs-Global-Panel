@@ -113,10 +113,26 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
     (await storage.listObjectVersions(applicationPrefix(applicationId), 10)).versions;
   const exists = async (applicationId: string) =>
     (await count("SELECT count(*) AS n FROM applications WHERE id = $1", [applicationId])) === 1;
-  const deletedAudits = (applicationId: string) =>
-    count(
-      "SELECT count(*) AS n FROM audit_logs WHERE application_id = $1 AND action = 'APPLICATION_DELETED'",
-      [applicationId],
+  /**
+   * Başvurunun iş kayıtlarının özeti (OD-32: audit yok). Silme talebinin kendisi bunlara dokunmaz (yalnızca
+   * başvuru işaretini, silme kaydını, yazım çitini, yükleme oturumlarını ve bağlantı iptalini yazar).
+   */
+  const businessEffects = async (applicationId: string) =>
+    JSON.stringify(
+      await one(
+        `SELECT
+           (SELECT count(*) FROM application_status_history WHERE application_id = $1)::int AS history,
+           (SELECT count(*) FROM document_reviews WHERE application_id = $1)::int AS reviews,
+           (SELECT count(*) FROM document_comments WHERE application_id = $1)::int AS comments,
+           (SELECT count(*) FROM application_internal_notes WHERE application_id = $1)::int AS notes,
+           (SELECT count(*) FROM application_access_tokens WHERE application_id = $1)::int AS tokens,
+           (SELECT string_agg(id || ':' || status, ',' ORDER BY id) FROM application_document_files
+             WHERE application_id = $1) AS files,
+           (SELECT string_agg(id || ':' || status || ':' || version, ',' ORDER BY id)
+              FROM application_document_requirements WHERE application_id = $1) AS requirements,
+           (SELECT status FROM applications WHERE id = $1) AS status`,
+        [applicationId],
+      ),
     );
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   async function until(check: () => Promise<boolean>, label: string) {
@@ -183,12 +199,8 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
       },
     );
   }
-  const step = (applicationId: string, adapter: StorageAdapter = storage, by = admin) =>
-    processApplicationDeletion(
-      { db, storage: async () => adapter },
-      { userId: by },
-      { applicationId },
-    );
+  const step = (applicationId: string, adapter: StorageAdapter = storage) =>
+    processApplicationDeletion({ db, storage: async () => adapter }, { applicationId });
 
   /** "Süre geçti": tüm zaman alanları 1 gün geriye (sistem süreye dayanmamalı). */
   async function timeTravel(applicationId: string) {
@@ -286,7 +298,6 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
   async function expectDeleted(applicationId: string) {
     expect(await exists(applicationId)).toBe(false);
     expect(await prefixVersions(applicationId)).toEqual([]);
-    expect(await deletedAudits(applicationId)).toBe(1);
     expect(
       await count("SELECT count(*) AS n FROM storage_write_attempts WHERE application_id = $1", [
         applicationId,
@@ -314,7 +325,7 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
       ),
     ).toBe(1);
     expect(await attemptsOf(app.applicationId)).toMatchObject([{ state: "IN_PROGRESS" }]);
-    expect(await deletedAudits(app.applicationId)).toBe(0);
+    expect(await exists(app.applicationId)).toBe(true);
 
     gate.release();
     expect((await uploading).ok).toBe(false); // aktivasyon silme işaretini görür
@@ -587,22 +598,22 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
     expect((await readStorageUsage(db)).total).toBe(before.total);
   });
 
-  it("J: belirsiz yazım varken tamamlama audit'i yok; tek FAILED (kategori) ve çözümden sonra tek DELETED", async () => {
+  it("J: belirsiz yazım varken tamamlama yok; hata kategorisi kaydedilir ve çözümden sonra tek DELETED", async () => {
     const app = await seed();
     const late = lateProvider();
     expect((await upload(app.customer, app.reqIds[0]!, late.adapter)).ok).toBe(false);
     expect((await requestDeletion(app.applicationId)).ok).toBe(true);
     for (let i = 0; i < 3; i += 1) expect(await step(app.applicationId)).toEqual(waiting);
-    expect(await deletedAudits(app.applicationId)).toBe(0);
-    const failed = await owner.query<{ metadata: Record<string, unknown> }>(
-      "SELECT metadata FROM audit_logs WHERE application_id = $1 AND action = 'APPLICATION_DELETION_FAILED'",
-      [app.applicationId],
-    );
-    expect(failed.rows.map((r) => r.metadata.reason)).toEqual(["UPLOAD_OUTCOME_UNKNOWN"]);
+    expect(await exists(app.applicationId)).toBe(true);
+    expect(
+      await one("SELECT last_error AS error FROM application_deletions WHERE application_id = $1", [
+        app.applicationId,
+      ]),
+    ).toEqual({ error: "UPLOAD_OUTCOME_UNKNOWN" });
     await late.land();
     expect(await step(app.applicationId)).toEqual({ ok: true, data: { state: "DELETED" } });
     expect(await step(app.applicationId)).toEqual({ ok: true, data: { state: "DELETED" } });
-    expect(await deletedAudits(app.applicationId)).toBe(1);
+    expect(await exists(app.applicationId)).toBe(false);
   });
 
   it("K: sonuç kalıcı olarak belirlenemiyor → süre geçse de fail-closed; runtime rolü kanıt taklidi/bypass yapamaz", async () => {
@@ -726,13 +737,14 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
 
   // ================================================================== Eşzamanlılık matrisi (D-114, D-128)
 
-  /** Silme talebi ↔ X; iki sırayla. Değişmez: silme işaretinden SONRA X'in etkisi (audit) commit edilmez. */
+  /** Silme talebi ↔ X; iki sırayla. Değişmez: silme işaretinden SONRA X'in etkisi (iş kayıtları) commit edilmez. */
   async function raceWithDeletion(
     prepare: () => Promise<{ applicationId: string; op: () => Promise<{ ok: boolean }> }>,
     action: string,
   ) {
     for (const deletionFirst of [true, false]) {
       const { applicationId, op } = await prepare();
+      const before = await businessEffects(applicationId);
       const deletion = () => requestDeletion(applicationId);
       const results = await ordered<{ ok: boolean }>(
         lockApp,
@@ -743,21 +755,15 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
       if (deletionFirst) {
         expect(deletionResult!.ok, `${action} silme önce`).toBe(true);
         expect(opResult!.ok, `${action} silmeden sonra reddedilir`).toBe(false);
+        expect(
+          await businessEffects(applicationId),
+          `${action}: silme işaretinden sonra etki yok`,
+        ).toBe(before);
       } else {
         expect(opResult!.ok, `${action} önce`).toBe(true);
-      }
-      const requested = await one<{ id: string }>(
-        "SELECT id FROM audit_logs WHERE application_id = $1 AND action = 'APPLICATION_DELETION_REQUESTED'",
-        [applicationId],
-      );
-      if (requested !== undefined) {
-        expect(
-          await count(
-            "SELECT count(*) AS n FROM audit_logs WHERE application_id = $1 AND action = $2 AND id > $3",
-            [applicationId, action, requested.id],
-          ),
-          `${action}: silme işaretinden sonra etki yok`,
-        ).toBe(0);
+        expect(await businessEffects(applicationId), `${action}: etki silmeden önce`).not.toBe(
+          before,
+        );
       }
     }
   }
@@ -781,7 +787,7 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
       [requirementId],
     ))!.id;
 
-  it("silme talebi × silme talebi (iki personel) → tek işlem, tek audit", async () => {
+  it("silme talebi × silme talebi (iki personel) → tek işlem", async () => {
     const app = await seed();
     const results = await ordered<{ ok: boolean; data?: unknown }>(
       lockApp,
@@ -797,10 +803,9 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
       { alreadyRequested: true },
     ]);
     expect(
-      await count(
-        "SELECT count(*) AS n FROM audit_logs WHERE application_id = $1 AND action = 'APPLICATION_DELETION_REQUESTED'",
-        [app.applicationId],
-      ),
+      await count("SELECT count(*) AS n FROM application_deletions WHERE application_id = $1", [
+        app.applicationId,
+      ]),
     ).toBe(1);
   });
 
@@ -811,10 +816,7 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
     const results = await ordered<Awaited<ReturnType<typeof step>>>(
       "SELECT application_id FROM application_deletions WHERE application_id = $1 FOR UPDATE",
       [app.applicationId],
-      [
-        () => step(app.applicationId, storage, admin),
-        () => step(app.applicationId, storage, employee),
-      ],
+      [() => step(app.applicationId, storage), () => step(app.applicationId, storage)],
     );
     expect(results[0]).toEqual({ ok: true, data: { state: "DELETED" } });
     const second = results[1]!;
@@ -1072,7 +1074,7 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
       expect(states).toEqual(deletionFirst ? [] : [expect.stringMatching(/^(FENCED|CONFIRMED)$/)]);
       expect(
         await count(
-          "SELECT count(*) AS n FROM audit_logs WHERE application_id = $1 AND action = 'DOCUMENT_UPLOADED'",
+          "SELECT count(*) AS n FROM application_document_files WHERE application_id = $1 AND status = 'ACTIVE'",
           [app.applicationId],
         ),
       ).toBe(0);

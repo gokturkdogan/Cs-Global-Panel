@@ -50,8 +50,8 @@ import {
  * > 4 000 000 baytlık PDF'ler ayrı HTTP istekleriyle en fazla 3 parça hâlinde gelir; parçalar geçici olarak
  * Neon'da (`upload_session_chunks`, bytea) ŞİFRELİ tutulur (D-153: tarayıcıda oturuma özgü geçici AES-256-GCM
  * anahtarı, parça başına nonce, AAD = oturum/indeks/boyut; anahtar DB'ye hiç yazılmaz, yalnızca tamamlama
- * isteğinde gelir). Tamamlamada parçalar doğrulanarak çözülür, sırayla birleştirilir ve MEVCUT yükleme akışına (`uploadDocumentFile`: tam doğrulama → rezervasyon → yazım çiti → TEK PUT → aktivasyon →
- * audit) verilir; B2 multipart, presigned URL, CORS veya ek yetki yoktur.
+ * isteğinde gelir). Tamamlamada parçalar doğrulanarak çözülür, sırayla birleştirilir ve MEVCUT yükleme akışına (`uploadDocumentFile`: tam doğrulama → rezervasyon → yazım çiti → TEK PUT → aktivasyon)
+ * verilir; B2 multipart, presigned URL, CORS veya ek yetki yoktur.
  *
  * Güvenlik:
  * - Oturum kimliği YETKİ DEĞİLDİR: her işlemde kimlik çağıran route'ta yeniden çözülür ve oturum aktöre
@@ -63,7 +63,6 @@ import {
  * - Tamamlama talebi atomiktir (OPEN → FINALIZING, satır kilidi): eşzamanlı ikinci talep PUT üretemez.
  *   Rezervasyon oturum satırını yeniden kilitleyip FINALIZING + ayrılan dosya kimliğini doğrular (çit) →
  *   yakınsama ile başarısız sayılmış oturumun duraklamış tamamlayıcısı dosya kaydı/PUT üretemez.
- * - Yalnızca son yükleme olayı audit'lenir (mevcut akış); parça/oturum işlemleri audit üretmez.
  * Kilit sırası: applications → application_document_requirements → upload_sessions → (bütçe kilidi) →
  * application_document_files → storage_quota_state. Parça işlemleri yalnızca oturum satırını kilitler;
  * başka oturumların temizliği `SKIP LOCKED` ile yapılır (kimseyi beklemez).
@@ -541,7 +540,7 @@ type Claim =
  * nonce, sıra değişimi, eksik/fazla bayt) oturum aynı TX'te FAILED olur ve parçalar silinir — ayrıntı
  * verilmez. Başarılıysa parçalar staging'den silinir, dosya kimliği ayrılır, OPEN → FINALIZING (eşzamanlı
  * ikinci talep yalnızca "devam ediyor" görür). (2) Mevcut yükleme akışı (tam PDF doğrulaması, rezervasyonda
- * yetki/durum/sürüm/değiştirme yeniden doğrulaması, kota, yazım çiti, TEK PUT, aktivasyon, audit). (3) Oturum
+ * yetki/durum/sürüm/değiştirme yeniden doğrulaması, kota, yazım çiti, TEK PUT, aktivasyon). (3) Oturum
  * sonucu (dosya kaydına göre). Yanıt kaybolursa aynı istek veya durum sorgusu kayıtlı sonucu döndürür; ikinci
  * PUT yapılmaz. Anahtar hiçbir yere yazılmaz; sıfırlanması çağıranın sorumluluğundadır (en iyi çaba).
  */

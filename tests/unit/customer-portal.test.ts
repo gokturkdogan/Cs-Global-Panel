@@ -293,11 +293,11 @@ describe("müşteri yolu statik güvenceleri", () => {
     });
   const customerFiles = [...files("src/features/customer-portal"), ...files("src/app/(customer)")];
 
-  it("personel kimlik doğrulaması, staff action/servisleri, iç not/audit tabloları kullanılmaz", () => {
+  it("personel kimlik doğrulaması, staff action/servisleri, iç not tabloları kullanılmaz", () => {
     for (const file of customerFiles) {
       const source = readFileSync(file, "utf8");
       expect(source, file).not.toMatch(
-        /requireStaff|getCurrentStaff|@\/server\/auth|applicationInternalNotes|auditLogs|internal_notes|audit_logs/,
+        /requireStaff|getCurrentStaff|@\/server\/auth|applicationInternalNotes|internal_notes/,
       );
     }
   });
@@ -313,7 +313,7 @@ describe("müşteri yolu statik güvenceleri", () => {
     expect(source).not.toMatch(
       /x-forwarded-for|x-real-ip|user-agent|cf-connecting-ip|request\.ip/i,
     );
-    expect(source).not.toMatch(/\.insert\(|\.update\(|\.delete\(|writeAuditLog/);
+    expect(source).not.toMatch(/\.insert\(|\.update\(|\.delete\(/);
     expect(source).not.toMatch(/export async function (GET|HEAD)/);
     expect(source).toMatch(/export async function POST/);
   });

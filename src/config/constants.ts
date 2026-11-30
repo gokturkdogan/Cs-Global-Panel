@@ -153,8 +153,6 @@ export const FILE_DOWNLOAD_RATE_LIMIT = { max: 120, windowSeconds: 60 * 60 } as 
  */
 export const MAX_RANGE_CHUNK_BYTES = 1024 * 1024;
 export const FILE_RANGE_RATE_LIMIT = { max: 600, windowSeconds: 60 * 60 } as const;
-/** Parça istekleri için `DOCUMENT_VIEWED` audit kaydı aktör + dosya başına bu pencerede en fazla bir kez. */
-export const FILE_VIEW_AUDIT_WINDOW_SECONDS = 10 * 60;
 /** Görüntüleyicinin aralık parça boyutu (pdf.js `rangeChunkSize`; `MAX_RANGE_CHUNK_BYTES` altında). */
 export const PDF_VIEWER_CHUNK_BYTES = 256 * 1024;
 
@@ -174,9 +172,6 @@ export const WORKFLOW_TEXT_LIMITS = {
 
 /** Başvuru detayında gösterilen en fazla şirket içi not (en yeniler; sınırsız sorgu yok — PHASE 10). */
 export const INTERNAL_NOTES_LIST_LIMIT = 50;
-
-/** İşlem geçmişi (audit) sayfa boyutları (PHASE 10); sunucu en fazla 50 kayıt döndürür. */
-export const AUDIT_PAGE_SIZES = [10, 20, 50] as const;
 
 /**
  * Kalıcı başvuru silme (PHASE 10, D-116). Sınırlı adımlar — tek istekte tüm silme zorunlu değildir.

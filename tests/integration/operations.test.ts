@@ -10,8 +10,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ApplicationStatus } from "@/config/statuses";
 import * as applications from "@/features/applications/service";
 import { getApplicationDetail } from "@/features/applications/queries";
-import { listAuditLogs } from "@/features/audit-logs/queries";
-import { parseAuditFilters } from "@/features/audit-logs/schemas";
 import { getCustomerPortalView } from "@/features/customer-portal/queries";
 import { getDeletionProgress, listDeletionQueue } from "@/features/deletion/queries";
 import {
@@ -84,10 +82,10 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
     employee = await ensure("employee");
   });
   afterAll(async () => {
-    for (const name of ["test_fail_note_audit", "test_fail_deleted_audit"]) {
-      await owner.query(`DROP TRIGGER IF EXISTS ${name} ON audit_logs`);
-      await owner.query(`DROP FUNCTION IF EXISTS ${name}()`);
-    }
+    await owner.query("DROP TRIGGER IF EXISTS test_fail_note_insert ON application_internal_notes");
+    await owner.query("DROP FUNCTION IF EXISTS test_fail_note_insert()");
+    await owner.query("DROP TRIGGER IF EXISTS test_fail_finalize ON applications");
+    await owner.query("DROP FUNCTION IF EXISTS test_fail_finalize()");
     await owner.query("DELETE FROM applications WHERE created_by_user_id = ANY($1::text[])", [
       createdUsers,
     ]);
@@ -204,14 +202,8 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
     );
   }
 
-  const step = (applicationId: string, adapter: StorageAdapter = storage, by = admin) =>
-    processApplicationDeletion(
-      { db, storage: async () => adapter },
-      { userId: by },
-      {
-        applicationId,
-      },
-    );
+  const step = (applicationId: string, adapter: StorageAdapter = storage) =>
+    processApplicationDeletion({ db, storage: async () => adapter }, { applicationId });
 
   const prefixVersions = async (applicationId: string) =>
     (await storage.listObjectVersions(applicationPrefix(applicationId), 10)).versions;
@@ -256,18 +248,12 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
       ).toBe(0);
     }
     expect(await prefixVersions(applicationId)).toEqual([]);
-    expect(
-      await count(
-        "SELECT count(*) AS n FROM audit_logs WHERE application_id = $1 AND action = 'APPLICATION_DELETED'",
-        [applicationId],
-      ),
-    ).toBe(1);
   }
 
   // ================================================================== İç notlar
 
   describe("şirket içi notlar (D-115)", () => {
-    it("ekler; aynı anahtarla tekrar yeni not/audit üretmez; statü değişmez; audit metni içermez", async () => {
+    it("ekler; aynı anahtarla tekrar yeni not üretmez; statü değişmez", async () => {
       const app = await seed();
       const before = await appRow(app.applicationId);
       const key = randomUUID();
@@ -288,17 +274,10 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
           [app.applicationId],
         ),
       ).toBe(1);
-      const audits = await owner.query<{ metadata: Record<string, unknown> }>(
-        "SELECT metadata FROM audit_logs WHERE application_id = $1 AND action = 'INTERNAL_NOTE_ADDED'",
-        [app.applicationId],
-      );
-      expect(audits.rowCount).toBe(1);
-      expect(Object.keys(audits.rows[0]!.metadata)).toEqual(["id"]);
-      expect(JSON.stringify(audits.rows[0]!.metadata)).not.toContain("sözleşme");
       expect(await appRow(app.applicationId)).toEqual(before);
     });
 
-    it("4 eşzamanlı aynı anahtarlı istek → tek not + tek audit; hepsi aynı kimliği alır", async () => {
+    it("4 eşzamanlı aynı anahtarlı istek → tek not; hepsi aynı kimliği alır", async () => {
       const app = await seed();
       const input = {
         applicationId: app.applicationId,
@@ -315,7 +294,7 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
       expect(results.filter((r) => r.ok && r.data.created)).toHaveLength(1);
       expect(
         await count(
-          "SELECT count(*) AS n FROM audit_logs WHERE application_id = $1 AND action = 'INTERNAL_NOTE_ADDED'",
+          "SELECT count(*) AS n FROM application_internal_notes WHERE application_id = $1",
           [app.applicationId],
         ),
       ).toBe(1);
@@ -363,12 +342,12 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
       }
     });
 
-    it("audit yazılamazsa not da geri alınır; aynı anahtarla tekrar başarılı olur", async () => {
+    it("not yazılamazsa hiçbir şey kalmaz; aynı anahtarla tekrar başarılı olur", async () => {
       const app = await seed();
-      await owner.query(`CREATE FUNCTION test_fail_note_audit() RETURNS trigger LANGUAGE plpgsql AS $$
-        BEGIN IF NEW.action = 'INTERNAL_NOTE_ADDED' THEN RAISE EXCEPTION 'forced'; END IF; RETURN NEW; END $$`);
+      await owner.query(`CREATE FUNCTION test_fail_note_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'forced'; END $$`);
       await owner.query(
-        "CREATE TRIGGER test_fail_note_audit BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE FUNCTION test_fail_note_audit()",
+        "CREATE TRIGGER test_fail_note_insert BEFORE INSERT ON application_internal_notes FOR EACH ROW EXECUTE FUNCTION test_fail_note_insert()",
       );
       const input = {
         applicationId: app.applicationId,
@@ -388,8 +367,8 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
           ),
         ).toBe(0);
       } finally {
-        await owner.query("DROP TRIGGER test_fail_note_audit ON audit_logs");
-        await owner.query("DROP FUNCTION test_fail_note_audit()");
+        await owner.query("DROP TRIGGER test_fail_note_insert ON application_internal_notes");
+        await owner.query("DROP FUNCTION test_fail_note_insert()");
       }
       expect(await addInternalNote(db, { userId: admin }, input)).toMatchObject({
         ok: true,
@@ -465,112 +444,6 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
   });
 
   // ================================================================== İşlem geçmişi
-
-  describe("işlem geçmişi (D-119)", () => {
-    it("aynı zaman damgalı kayıtlarda keyset sayfalama tekrar/eksik üretmez (ileri ve geri)", async () => {
-      const app = await seed();
-      await owner.query("BEGIN");
-      for (let i = 0; i < 25; i += 1) {
-        await owner.query(
-          `INSERT INTO audit_logs (action, actor_type, actor_user_id, resource_type, resource_id, application_id, metadata)
-           VALUES ('APPLICATION_UPDATED', 'USER', $1, 'application', $2::text, $2::uuid, '{"changedFields":["email"]}')`,
-          [admin, app.applicationId],
-        );
-      }
-      await owner.query("COMMIT"); // tek transaction → aynı occurred_at
-      const all = (
-        await owner.query<{ id: string }>(
-          "SELECT id FROM audit_logs WHERE application_id = $1 ORDER BY occurred_at DESC, id DESC",
-          [app.applicationId],
-        )
-      ).rows.map((r) => Number(r.id));
-      const base = { applicationId: app.applicationId, pageSize: "10" };
-      const p1 = await listAuditLogs(db, parseAuditFilters(base).filters);
-      // Sayfalar arasında yeni kayıt eklenmesi sonraki ("daha eski") sayfayı kaydırmaz.
-      await owner.query(
-        `INSERT INTO audit_logs (action, actor_type, actor_user_id, resource_type, resource_id, application_id, metadata)
-         VALUES ('APPLICATION_UPDATED', 'USER', $1, 'application', $2::text, $2::uuid, '{}')`,
-        [admin, app.applicationId],
-      );
-      const p2 = await listAuditLogs(
-        db,
-        parseAuditFilters({ ...base, after: String(p1.olderCursor) }).filters,
-      );
-      const p3 = await listAuditLogs(
-        db,
-        parseAuditFilters({ ...base, after: String(p2.olderCursor) }).filters,
-      );
-      const seen = [...p1.items, ...p2.items, ...p3.items].map((i) => i.id);
-      expect(seen).toEqual(all);
-      expect(p1.newerCursor).toBeNull();
-      expect(p3.olderCursor).toBeNull();
-      const back = await listAuditLogs(
-        db,
-        parseAuditFilters({ ...base, before: String(p3.newerCursor) }).filters,
-      );
-      expect(back.items.map((i) => i.id)).toEqual(p2.items.map((i) => i.id));
-      // Ayrıntılar allowlist: alan adı etiketlenir, değer yok.
-      expect(p1.items[0]!.details).toEqual([{ label: "Değişen alanlar", value: "E-posta" }]);
-    });
-
-    it("filtreler: işlem, aktör türü, personel, kaynak, Europe/Istanbul gün sınırı; bilinmeyen event güvenli", async () => {
-      const app = await seed();
-      const insert = (
-        action: string,
-        actor: string,
-        user: string | null,
-        at: string,
-        meta = "{}",
-      ) =>
-        owner.query(
-          `INSERT INTO audit_logs (action, actor_type, actor_user_id, resource_type, application_id, occurred_at, metadata)
-           VALUES ($1, $2, $3, 'application', $4, $5::timestamptz, $6::jsonb)`,
-          [action, actor, user, app.applicationId, at, meta],
-        );
-      // 2026-01-01 21:30 UTC = 2026-01-02 00:30 Istanbul
-      await insert("DOCUMENT_APPROVED", "USER", employee, "2026-01-01T21:30:00Z");
-      await insert("DOCUMENT_VIEWED", "CUSTOMER", null, "2026-01-01T20:30:00Z");
-      await insert("LEGACY_UNKNOWN_EVENT", "SYSTEM", null, "2026-01-03T10:00:00Z", '{"id":"x"}');
-      const run = async (params: Record<string, string>) =>
-        (
-          await listAuditLogs(
-            db,
-            parseAuditFilters({ applicationId: app.applicationId, ...params }).filters,
-          )
-        ).items.map((i) => i.action);
-
-      expect(await run({ from: "2026-01-02", to: "2026-01-02" })).toEqual(["DOCUMENT_APPROVED"]);
-      expect(await run({ from: "2026-01-01", to: "2026-01-01" })).toEqual(["DOCUMENT_VIEWED"]);
-      expect(await run({ actorType: "CUSTOMER" })).toEqual(["DOCUMENT_VIEWED"]);
-      expect(await run({ staffId: employee })).toEqual(["DOCUMENT_APPROVED"]);
-      expect(await run({ action: "DOCUMENT_APPROVED" })).toEqual(["DOCUMENT_APPROVED"]);
-      expect(await run({ resourceType: "file" })).toEqual([]);
-      const unknown = (
-        await listAuditLogs(db, parseAuditFilters({ applicationId: app.applicationId }).filters)
-      ).items.find((i) => i.action === "LEGACY_UNKNOWN_EVENT")!;
-      expect(unknown.actionLabel).toBe("Diğer işlem");
-      expect(unknown.details).toEqual([]);
-      const staffRow = (
-        await listAuditLogs(
-          db,
-          parseAuditFilters({ applicationId: app.applicationId, staffId: employee }).filters,
-        )
-      ).items[0]!;
-      expect(staffRow.staff?.accountType).toBe("employee");
-      expect(staffRow.application).toMatchObject({ number: app.number });
-    });
-
-    it("runtime rolü audit kaydını değiştiremez/silemez (append-only korunur)", async () => {
-      await expectPgError(
-        runtime.query("UPDATE audit_logs SET action = 'X_Y_Z' WHERE id = 1"),
-        "42501",
-      );
-      await expectPgError(runtime.query("DELETE FROM audit_logs WHERE id = 1"), "42501");
-      await expectPgError(runtime.query("TRUNCATE audit_logs"), "42501");
-    });
-  });
-
-  // ================================================================== Kalıcı silme
 
   describe("kalıcı silme — talep ve erişim kapanışı", () => {
     it("talep: bağlantı iptal, müşteri erişimi/yükleme/iş akışı/yorum/bağlantı/dosya erişimi kapanır; tekrar talep tek işlem", async () => {
@@ -653,14 +526,9 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
       expect((await listDeletionQueue(db)).items.map((i) => i.applicationId)).toContain(
         app.applicationId,
       );
-      const requested = await owner.query<{ metadata: Record<string, unknown> }>(
-        "SELECT metadata FROM audit_logs WHERE application_id = $1 AND action = 'APPLICATION_DELETION_REQUESTED'",
-        [app.applicationId],
-      );
-      expect(requested.rows.map((r) => r.metadata)).toEqual([{ fileCount: 3 }]);
     });
 
-    it("onay numarası/sürüm sunucuda doğrulanır; eşzamanlı iki personel talebi tek işlem + tek audit", async () => {
+    it("onay numarası/sürüm sunucuda doğrulanır; eşzamanlı iki personel talebi tek işlem", async () => {
       const app = await seed();
       const row = (await appRow(app.applicationId))!;
       expect(
@@ -695,12 +563,6 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
       // İkincisi ya mevcut işlemi görür ya da sürüm değiştiği için çakışma alır; işlem tektir.
       expect(flags.filter((f) => f === false)).toHaveLength(1);
       expect(
-        await count(
-          "SELECT count(*) AS n FROM audit_logs WHERE application_id = $1 AND action = 'APPLICATION_DELETION_REQUESTED'",
-          [app.applicationId],
-        ),
-      ).toBe(1);
-      expect(
         await count("SELECT count(*) AS n FROM application_deletions WHERE application_id = $1", [
           app.applicationId,
         ]),
@@ -733,7 +595,7 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
   });
 
   describe("kalıcı silme — tamamlama ve kota", () => {
-    it("tüm fiziksel versiyonlar (aktif, önceki, yinelenen) silinir; DB kayıtları gider; audit kalır; kota tam düşer; benzer önek etkilenmez", async () => {
+    it("tüm fiziksel versiyonlar (aktif, önceki, yinelenen) silinir; DB kayıtları gider; kota tam düşer; benzer önek etkilenmez", async () => {
       const target = await seedWithFiles(2);
       const other = await seedWithFiles(0);
       // Benzer önek: hedef başvuru kimliğinin son karakteri farklı, kayıtsız bir nesne.
@@ -754,7 +616,7 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
       expect((await prefixVersions(target.applicationId)).length).toBe(5);
 
       expect((await requestDeletion(target.applicationId, employee)).ok).toBe(true);
-      const result = await step(target.applicationId, storage, employee);
+      const result = await step(target.applicationId, storage);
       expect(result).toEqual({ ok: true, data: { state: "DELETED" } });
       await deletedFully(target.applicationId);
 
@@ -763,42 +625,30 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
       expect(usageAfter.untracked).toBe(usageBefore.untracked);
       expect((await prefixVersions(other.applicationId)).length).toBe(3);
       expect(await storage.headObject(similarKey, null)).not.toBeNull();
-      const deleted = await owner.query<{ metadata: Record<string, unknown>; actor: string }>(
-        "SELECT metadata, actor_user_id AS actor FROM audit_logs WHERE application_id = $1 AND action = 'APPLICATION_DELETED'",
-        [target.applicationId],
-      );
-      expect(deleted.rows[0]).toEqual({ metadata: { fileCount: 3, count: 5 }, actor: employee });
-      // Audit'te kişisel veri yok.
-      const auditText = JSON.stringify(
-        (
-          await owner.query("SELECT metadata FROM audit_logs WHERE application_id = $1", [
-            target.applicationId,
-          ])
-        ).rows,
-      );
-      for (const pii of [target.firstName, target.lastName, target.number]) {
-        expect(auditText).not.toContain(pii);
-      }
       // Tamamlanmış silmeyi tekrar sürdürmek yan etkisiz.
       expect(await step(target.applicationId)).toEqual({ ok: true, data: { state: "DELETED" } });
-      expect(
-        await count(
-          "SELECT count(*) AS n FROM audit_logs WHERE application_id = $1 AND action = 'APPLICATION_DELETED'",
-          [target.applicationId],
-        ),
-      ).toBe(1);
+      await deletedFully(target.applicationId);
       await storage.deleteObjectVersion(
         similarKey,
         (await storage.headObject(similarKey, null))!.versionId!,
       );
     });
 
-    it("dosyasız başvuru tek adımda silinir; bilinmeyen kimlik NOT_FOUND", async () => {
+    it("dosyasız başvuru tek adımda silinir; silme talep edilmemiş başvuru NOT_FOUND, kaydı olmayan kimlik yan etkisiz DELETED", async () => {
       const app = await seed();
       expect((await requestDeletion(app.applicationId)).ok).toBe(true);
       expect(await step(app.applicationId)).toEqual({ ok: true, data: { state: "DELETED" } });
       await deletedFully(app.applicationId);
-      expect(await step(randomUUID())).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+      // Silme talep edilmemiş (mevcut) başvuruda adım çalışmaz ve hiçbir şey değişmez.
+      const untouched = await seed();
+      const before = await appRow(untouched.applicationId);
+      expect(await step(untouched.applicationId)).toMatchObject({
+        ok: false,
+        error: { code: "NOT_FOUND" },
+      });
+      expect(await appRow(untouched.applicationId)).toEqual(before);
+      // OD-32: ayrı "silindi" kaydı yok; başvuru satırı yoksa hedef durum sağlanmıştır (yan etkisiz).
+      expect(await step(randomUUID())).toEqual({ ok: true, data: { state: "DELETED" } });
     });
   });
 
@@ -825,13 +675,6 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
           [app.applicationId],
         ),
       ).toBe(3);
-      // Hata kategorisi değişmediği için tek FAILED audit.
-      expect(
-        await count(
-          "SELECT count(*) AS n FROM audit_logs WHERE application_id = $1 AND action = 'APPLICATION_DELETION_FAILED'",
-          [app.applicationId],
-        ),
-      ).toBe(1);
       expect(await getDeletionProgress(db, app.applicationId)).toMatchObject({
         lastError: "STORAGE_UNAVAILABLE",
         manualReview: false,
@@ -928,13 +771,13 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
       await deletedFully(app.applicationId);
     });
 
-    it("E: tüm nesneler silindi ama DB sonlandırması başarısız → başvuru silme talebinde kalır; tekrar tek DELETED audit", async () => {
+    it("E: tüm nesneler silindi ama DB sonlandırması başarısız → başvuru silme talebinde kalır; tekrar denemede DELETED", async () => {
       const app = await seedWithFiles(0);
       expect((await requestDeletion(app.applicationId)).ok).toBe(true);
-      await owner.query(`CREATE FUNCTION test_fail_deleted_audit() RETURNS trigger LANGUAGE plpgsql AS $$
-        BEGIN IF NEW.action = 'APPLICATION_DELETED' THEN RAISE EXCEPTION 'forced'; END IF; RETURN NEW; END $$`);
+      await owner.query(`CREATE FUNCTION test_fail_finalize() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'forced'; END $$`);
       await owner.query(
-        "CREATE TRIGGER test_fail_deleted_audit BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE FUNCTION test_fail_deleted_audit()",
+        "CREATE TRIGGER test_fail_finalize BEFORE DELETE ON applications FOR EACH ROW EXECUTE FUNCTION test_fail_finalize()",
       );
       try {
         expect(await step(app.applicationId)).toEqual({
@@ -942,8 +785,8 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
           data: { state: "IN_PROGRESS", error: "FINALIZATION_FAILED" },
         });
       } finally {
-        await owner.query("DROP TRIGGER test_fail_deleted_audit ON audit_logs");
-        await owner.query("DROP FUNCTION test_fail_deleted_audit()");
+        await owner.query("DROP TRIGGER test_fail_finalize ON applications");
+        await owner.query("DROP FUNCTION test_fail_finalize()");
       }
       expect((await appRow(app.applicationId))!.deletion_requested_at).not.toBeNull();
       expect(await prefixVersions(app.applicationId)).toEqual([]);
@@ -1014,12 +857,12 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
       expect(await appRow(app.applicationId)).toBeDefined();
     });
 
-    it("H: iki personel aynı anda sürdürür → tek işlem, tek DELETED audit, tutarlı son durum", async () => {
+    it("H: iki personel aynı anda sürdürür → tek işlem, tutarlı son durum", async () => {
       const app = await seedWithFiles(3);
       expect((await requestDeletion(app.applicationId)).ok).toBe(true);
       const results = await Promise.all([
-        step(app.applicationId, storage, admin),
-        step(app.applicationId, storage, employee),
+        step(app.applicationId, storage),
+        step(app.applicationId, storage),
       ]);
       const deleted = results.filter((r) => r.ok && r.data.state === "DELETED").length;
       const busy = results.filter((r) => !r.ok && r.error.code === "CONFLICT").length;

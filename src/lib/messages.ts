@@ -254,20 +254,6 @@ export const messages = {
       "Bu işlem başka bir istekle çakıştı. Lütfen sayfayı yenileyip notu yeniden gönderiniz.",
     unavailable: "Not şu anda kaydedilemiyor. Metniniz korunuyor; lütfen tekrar deneyiniz.",
   },
-  auditLogs: {
-    title: "İşlem Geçmişi",
-    description:
-      "Sistemde yapılan işlemlerin değiştirilemez kayıtları. Kayıtlar kişisel veri, belge içeriği veya gizli değer içermez.",
-    empty: "Seçilen ölçütlere uygun işlem kaydı bulunamadı.",
-    invalidRange: "Başlangıç tarihi bitiş tarihinden sonra olamaz.",
-    invalidDate: "Geçerli bir tarih giriniz.",
-    invalidNumber: "Başvuru numarası CS-YYYY-000001 biçiminde olmalıdır.",
-    unknownApplication: "Bu numarayla mevcut bir başvuru bulunamadı.",
-    applicationGone: "Başvuru artık mevcut değil",
-    unknownAction: "Diğer işlem",
-    unavailable: "İşlem geçmişi şu anda yüklenemiyor. Lütfen daha sonra tekrar deneyiniz.",
-    applicationHistoryLink: "Bu Başvurunun İşlem Geçmişi",
-  },
   deletion: {
     sectionTitle: "Tehlikeli İşlemler",
     sectionDescription:
@@ -280,7 +266,7 @@ export const messages = {
     dialogRetention:
       "Bu işlemi yalnızca ilgili verilerin saklanmasına ilişkin yükümlülükleriniz sona erdiğinde gerçekleştiriniz. Saklama yükümlülüklerinizi kontrol ediniz.",
     dialogBackups:
-      "Canlı kayıtlar ve depolama nesneleri silinir; sağlayıcı yedekleri ve kayıtları hemen silinmeyebilir. İşlem geçmişinde kişisel veri içermeyen kayıtlar kalır.",
+      "Canlı kayıtlar ve depolama nesneleri silinir; sağlayıcı yedekleri ve kayıtları hemen silinmeyebilir.",
     reasonLabel: "Silme gerekçesi (personel içi)",
     reasonRequired: "Silme gerekçesi zorunludur.",
     reasonLength: "Silme gerekçesi 1–1000 karakter olmalıdır.",

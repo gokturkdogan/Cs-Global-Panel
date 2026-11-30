@@ -62,7 +62,7 @@ export default defineConfig([
     },
   },
   {
-    // Müşteri portalı (PHASE 07, D-091, TM-19): iç not, audit, personel ve token tabloları ile
+    // Müşteri portalı (PHASE 07, D-091, TM-19): iç not, personel ve token tabloları ile
     // personel kimlik doğrulama/aksiyon/servis modülleri müşteri yolunda içe aktarılamaz.
     files: ["src/features/customer-portal/**/*.{ts,tsx}", "src/app/(customer)/**/*.{ts,tsx}"],
     rules: {
@@ -75,7 +75,6 @@ export default defineConfig([
               name: "@/server/db/schema",
               importNames: [
                 "applicationInternalNotes",
-                "auditLogs",
                 "users",
                 "accounts",
                 "sessions",
@@ -85,7 +84,7 @@ export default defineConfig([
                 "applicationDeletionObjects",
               ],
               message:
-                "Müşteri yolunda iç not, audit, personel, token veya silme işlemi tablosu kullanılamaz.",
+                "Müşteri yolunda iç not, personel, token veya silme işlemi tablosu kullanılamaz.",
             },
           ],
           patterns: [
@@ -93,17 +92,14 @@ export default defineConfig([
               group: [
                 "@/server/auth",
                 "@/server/auth/*",
-                "@/server/audit/*",
                 "@/server/access-tokens/*",
                 "@/features/*/actions",
                 "@/features/*/service",
                 "@/features/applications/queries",
                 "@/features/dashboard/*",
-                // PHASE 10: iç notlar, işlem geçmişi ve kalıcı silme yalnızca personel modülleridir.
+                // PHASE 10: iç notlar ve kalıcı silme yalnızca personel modülleridir.
                 "@/features/internal-notes",
                 "@/features/internal-notes/*",
-                "@/features/audit-logs",
-                "@/features/audit-logs/*",
                 "@/features/deletion",
                 "@/features/deletion/*",
                 "@/server/idempotency/*",
@@ -118,7 +114,7 @@ export default defineConfig([
   {
     // Müşteri dosya route'ları (PHASE 08, D-095): yalnızca müşteri oturumu (`requireCustomerAccess`).
     // Personel kimlik doğrulaması, başvuru/hizmet yönetimi, token ve iç not modülleri kullanılamaz;
-    // dosya işlemleri yalnızca ortak `@/features/documents/*` üzerinden (audit yazımı oradadır).
+    // dosya işlemleri yalnızca ortak `@/features/documents/*` üzerinden.
     files: ["src/app/api/portal/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
@@ -152,8 +148,6 @@ export default defineConfig([
                 "@/features/documents/queries",
                 "@/features/internal-notes",
                 "@/features/internal-notes/*",
-                "@/features/audit-logs",
-                "@/features/audit-logs/*",
                 "@/features/deletion",
                 "@/features/deletion/*",
               ],

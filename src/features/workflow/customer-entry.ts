@@ -9,7 +9,7 @@ import * as workflow from "./service";
 
 /**
  * Müşteri iş akışı giriş noktası (PHASE 09, D-095, D-111). Müşteri modülleri yalnızca bu dar API'yi
- * kullanır (personel kimlik doğrulaması, genel audit, token veya iç not modüllerine erişmez — ESLint).
+ * kullanır (personel kimlik doğrulaması, token veya iç not modüllerine erişmez — ESLint).
  * Her çağrı `requireCustomerAccess(contextId)` ile başlar: imza, 7 gün sabit süre, URL bağlamı = cookie
  * bağlamı, token aktif, başvuru silinmiyor. Başvuru kimliği YALNIZCA oturumdan; istemci değeri kullanılmaz.
  * İstek başında doğrulanan bağlam işlem boyunca sabittir; servis kilit altında token ve süreyi yeniden

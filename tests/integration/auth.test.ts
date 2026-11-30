@@ -336,7 +336,7 @@ describe.skipIf(hasRealAccounts)(
         expect(await sessionFor(employee.cookie!)).not.toBeNull();
       });
 
-      it("şifre sıfırlama yalnızca ilgili hesabın tüm oturumlarını iptal eder; eski şifre geçersiz; audit", async () => {
+      it("şifre sıfırlama yalnızca ilgili hesabın tüm oturumlarını iptal eder; eski şifre geçersiz", async () => {
         const admin = await signIn(credentials.admin.username, credentials.admin.password);
         const employeeA = await signIn(
           credentials.employee.username,
@@ -374,19 +374,6 @@ describe.skipIf(hasRealAccounts)(
           (await signIn(credentials.employee.username, credentials.employee.password)).status,
         ).toBe(401);
         expect((await signIn(credentials.employee.username, newPassword)).status).toBe(200);
-
-        const employeeId = (await listAccounts(owner)).find(
-          (account) => account.role === "employee",
-        )!.userId;
-        const audit = await owner.query<{ action: string; metadata: Record<string, unknown> }>(
-          "SELECT action, metadata FROM audit_logs WHERE resource_id = $1 AND action IN ('USER_PASSWORD_SET','USER_SESSIONS_REVOKED') ORDER BY id",
-          [employeeId],
-        );
-        expect(audit.rows.map((row) => row.action)).toEqual([
-          "USER_PASSWORD_SET",
-          "USER_SESSIONS_REVOKED",
-        ]);
-        expect(JSON.stringify(audit.rows)).not.toContain(newPassword);
         credentials = {
           ...credentials,
           employee: { ...credentials.employee, password: newPassword },

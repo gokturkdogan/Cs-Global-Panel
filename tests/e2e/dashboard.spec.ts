@@ -14,7 +14,7 @@ import { collectErrors } from "./console-errors";
  */
 test.skip(!sessionsAvailable, sessionsSkipReason);
 
-const NAV = ["Genel Bakış", "Başvurular", "İşlem Geçmişi"] as const;
+const NAV = ["Genel Bakış", "Başvurular"] as const;
 
 const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024;
 
@@ -100,10 +100,12 @@ test.describe("panel iskeleti", () => {
     const [admin, employee] = [await snapshot("admin"), await snapshot("employee")];
     expect(admin).toEqual(employee);
     expect(admin.links).toEqual(expect.arrayContaining([...NAV]));
-    expect(JSON.stringify(admin)).not.toMatch(/Ayarlar|Çalışan|Kullanıcı Yönetimi|Hesabım/);
+    expect(JSON.stringify(admin)).not.toMatch(
+      /Ayarlar|Çalışan|Kullanıcı Yönetimi|Hesabım|İşlem Geçmişi/,
+    );
   });
 
-  test("menü gezinmesi: aktif öğe, konum yolu, hazır olmayan modüller 404 değil; Hizmetler menüsü yok (OD-31)", async ({
+  test("menü gezinmesi: aktif öğe, konum yolu, hazır olmayan modüller 404 değil; Hizmetler (OD-31) ve İşlem Geçmişi (OD-32) menüsü yok", async ({
     page,
     signInAs,
   }) => {
@@ -112,7 +114,6 @@ test.describe("panel iskeleti", () => {
     await page.goto("/dashboard");
     for (const [label, path] of [
       ["Başvurular", "/dashboard/applications"],
-      ["İşlem Geçmişi", "/dashboard/audit-logs"],
       ["Genel Bakış", "/dashboard"],
     ] as const) {
       const menu = await openMenu(page);
@@ -124,7 +125,7 @@ test.describe("panel iskeleti", () => {
       await expect(active.locator('[aria-current="page"]')).toHaveText(label);
       if (!isDesktop(page)) await page.keyboard.press("Escape");
       if (path !== "/dashboard") {
-        // Tüm menü modülleri gerçek (Başvurular PHASE 06, İşlem Geçmişi PHASE 10).
+        // Tüm menü modülleri gerçek (Başvurular PHASE 06).
         await expect(page.getByText("Henüz kullanıma hazır değil")).toHaveCount(0);
         await expect(page.getByRole("navigation", { name: "Konum" })).toHaveText(
           new RegExp(`Panel\\s*${label}`),
@@ -133,6 +134,7 @@ test.describe("panel iskeleti", () => {
     }
     const menu = await openMenu(page);
     await expect(menu.getByRole("link", { name: "Hizmetler" })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "İşlem Geçmişi" })).toHaveCount(0);
     if (!isDesktop(page)) await page.keyboard.press("Escape");
     expect(errors).toEqual([]);
   });
@@ -200,8 +202,8 @@ test.describe("hesap menüsü ve oturum", () => {
     signInAs,
     runtimeDb,
   }, testInfo) => {
-    // Çıkış, oturumdaki hesap adına USER_LOGOUT audit kaydı yazar. Gerçek personel adına yanıltıcı
-    // audit oluşmasın diye (D-067 onay koşulu) yalnızca izole veritabanında (geçici hesaplar) çalışır.
+    // Yalnızca izole veritabanında (geçici hesaplar) çalışır. Kapsam PHASE 10'da USER_LOGOUT audit kaydı
+    // nedeniyle daraltılmıştı; OD-32 ile audit kaldırıldı, test kapsamı değiştirilmedi.
     test.skip(!isIsolatedTestDatabase(), ISOLATION_SKIP_REASON);
     test.skip(testInfo.project.name !== "Desktop Chrome", "tek projede yeterli");
     const session = await signInAs("employee");

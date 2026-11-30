@@ -2,7 +2,7 @@ import { ALLOWED_FILE_EXTENSION, MAX_FILENAME_LENGTH } from "@/config/constants"
 
 /**
  * Görünen dosya adı sanitizasyonu (FILE_STORAGE §4). Orijinal ad yalnızca metadata'dır: nesne anahtarına,
- * log'a veya audit'e yazılmaz (kişisel veri içerebilir). Uzantı `.pdf` değilse `null` (NOT_PDF).
+ * log'a yazılmaz (kişisel veri içerebilir). Uzantı `.pdf` değilse `null` (NOT_PDF).
  * Unicode NFC; kontrol karakterleri, yön (bidi) denetim karakterleri ve `/ \ : * ? " < > |` kaldırılır;
  * baştaki noktalar kaldırılır; boşluklar tekleştirilir; uzantı korunarak ≤ 200 karakter.
  */

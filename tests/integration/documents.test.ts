@@ -156,21 +156,9 @@ describe.runIf(isIsolatedTestDatabase())(`evrak dosyaları — ${ISOLATION_SKIP_
     });
   }
 
-  async function auditActions(applicationId: string) {
-    const { rows } = await owner.query<{
-      action: string;
-      actor_type: string;
-      metadata: Record<string, unknown>;
-    }>(
-      "SELECT action, actor_type, metadata FROM audit_logs WHERE application_id = $1 ORDER BY id",
-      [applicationId],
-    );
-    return rows;
-  }
-
   // ------------------------------------------------------------ yaşam döngüsü
 
-  it("ilk yükleme (personel, müşteri adına): v1 ACTIVE, evrak UPLOADED, nesne + SHA-256, audit", async () => {
+  it("ilk yükleme (personel, müşteri adına): v1 ACTIVE, evrak UPLOADED, nesne + SHA-256", async () => {
     const app = await seed();
     const before = await version(app.requirementId);
     const result = await upload(staff(), app.requirementId);
@@ -197,27 +185,21 @@ describe.runIf(isIsolatedTestDatabase())(`evrak dosyaları — ${ISOLATION_SKIP_
       version: before.version + 1,
       status: "UPLOADED",
     });
-    const audit = await auditActions(app.applicationId);
-    expect(audit.at(-1)).toMatchObject({ action: "DOCUMENT_UPLOADED", actor_type: "USER" });
-    expect(audit.at(-1)!.metadata).toMatchObject({ onBehalfOfCustomer: true, versionNumber: 1 });
-    expect(JSON.stringify(audit)).not.toMatch(/pasaport\.pdf|%PDF/);
   });
 
-  it("müşteri değiştirme: v2 ACTIVE, v1 SUPERSEDED olarak korunur (nesne silinmez), audit CUSTOMER", async () => {
+  it("müşteri değiştirme: v2 ACTIVE, v1 SUPERSEDED olarak korunur (nesne silinmez), yükleyen CUSTOMER", async () => {
     const app = await seed();
     expect((await upload(app.customer, app.requirementId)).ok).toBe(true);
     const second = await upload(app.customer, app.requirementId, fixtures.openActionDestination());
     expect(second).toMatchObject({ ok: true, versionNumber: 2, replaced: true });
     const files = await filesOf(app.requirementId);
-    expect(files.map((f) => [f.status, f.version_number])).toEqual([
-      ["SUPERSEDED", 1],
-      ["ACTIVE", 2],
+    expect(files.map((f) => [f.status, f.version_number, f.uploaded_by_actor_type])).toEqual([
+      ["SUPERSEDED", 1, "CUSTOMER"],
+      ["ACTIVE", 2, "CUSTOMER"],
     ]);
     for (const file of files) {
       expect(await storage.headObject(file.blob_pathname, file.storage_version_id)).not.toBeNull();
     }
-    const audit = await auditActions(app.applicationId);
-    expect(audit.at(-1)).toMatchObject({ action: "DOCUMENT_REPLACED", actor_type: "CUSTOMER" });
   });
 
   it("geçersiz PDF reddedilir: kayıt/nesne oluşmaz, önceki aktif dosya korunur", async () => {
@@ -234,8 +216,6 @@ describe.runIf(isIsolatedTestDatabase())(`evrak dosyaları — ${ISOLATION_SKIP_
     }
     const files = await filesOf(app.requirementId);
     expect(files.map((f) => f.status)).toEqual(["ACTIVE"]);
-    const audit = await auditActions(app.applicationId);
-    expect(audit.filter((a) => a.action === "DOCUMENT_VALIDATION_REJECTED")).toHaveLength(4);
   }, 60_000);
 
   it("10 485 760 bayt kabul edilir", async () => {
@@ -279,13 +259,7 @@ describe.runIf(isIsolatedTestDatabase())(`evrak dosyaları — ${ISOLATION_SKIP_
       [app.requirementId],
     );
     expect(reviews.rows).toEqual([{ decision: "APPROVED", file_id: oldFile }]);
-    const audit = await auditActions(app.applicationId);
-    expect(audit.map((a) => a.action)).toEqual(
-      expect.arrayContaining(["DOCUMENT_REPLACED", "DOCUMENT_APPROVAL_INVALIDATED"]),
-    );
-    expect(audit.find((a) => a.action === "DOCUMENT_APPROVAL_INVALIDATED")!.metadata).toMatchObject(
-      { from: "APPROVED", to: "PENDING_REVIEW" },
-    );
+    expect(await version(app.requirementId)).toMatchObject({ status: "PENDING_REVIEW" });
   });
 
   it("iki personel hesabı eşit: ADMIN ve EMPLOYEE aynı sonucu alır", async () => {
@@ -382,8 +356,6 @@ describe.runIf(isIsolatedTestDatabase())(`evrak dosyaları — ${ISOLATION_SKIP_
     ).toEqual({ ok: false, code: "STORAGE_UNAVAILABLE" });
     const files = await filesOf(app.requirementId);
     expect(files.map((f) => f.status)).toEqual(["ACTIVE", "EXPIRED", "EXPIRED", "EXPIRED"]);
-    const audit = await auditActions(app.applicationId);
-    expect(audit.filter((a) => a.action === "DOCUMENT_UPLOAD_FAILED")).toHaveLength(3);
     const attemptStates = await owner.query<{ state: string; outcome: string }>(
       `SELECT w.state, w.outcome FROM storage_write_attempts w
          JOIN application_document_files f ON f.id = w.file_id
@@ -520,10 +492,10 @@ describe.runIf(isIsolatedTestDatabase())(`evrak dosyaları — ${ISOLATION_SKIP_
     expect((await filesOf(app.requirementId)).map((f) => f.status)).toEqual(["ACTIVE", "EXPIRED"]);
   });
 
-  it("aktivasyon transaction'ı başarısız (ör. audit/kısıt hatası) → yarım mutasyon yok, eski aktif korunur", async () => {
+  it("aktivasyon transaction'ı başarısız (ör. kısıt hatası) → yarım mutasyon yok, eski aktif korunur", async () => {
     const app = await seed();
     await upload(staff(), app.requirementId);
-    // version + 1 taşması aktivasyon transaction'ını commit öncesi düşürür (audit hatasıyla aynı rollback yolu).
+    // version + 1 taşması aktivasyon transaction'ını commit öncesi düşürür (herhangi bir yazma hatasıyla aynı rollback yolu).
     await owner.query(
       "UPDATE application_document_requirements SET version = 2147483647 WHERE id = $1",
       [app.requirementId],
@@ -710,7 +682,7 @@ describe.runIf(isIsolatedTestDatabase())(`evrak dosyaları — ${ISOLATION_SKIP_
 
   // ------------------------------------------------------------ görüntüleme
 
-  it("dosya erişimi: müşteri yalnızca kendi ACTIVE dosyası; personel geçmiş; audit yazılır", async () => {
+  it("dosya erişimi: müşteri yalnızca kendi ACTIVE dosyası; personel geçmiş", async () => {
     const a = await seed();
     const b = await seed();
     const first = await upload(a.customer, a.requirementId);
@@ -734,10 +706,6 @@ describe.runIf(isIsolatedTestDatabase())(`evrak dosyaları — ${ISOLATION_SKIP_
     const history = await open(staff(employee), first.fileId, "attachment");
     expect(history.ok).toBe(true);
     if (history.ok) await history.file.stream?.cancel();
-    const audit = await auditActions(a.applicationId);
-    expect(audit.map((x) => x.action)).toEqual(
-      expect.arrayContaining(["DOCUMENT_VIEWED", "DOCUMENT_DOWNLOADED"]),
-    );
 
     // İptal edilen token → müşteri erişimi yok.
     await owner.query(

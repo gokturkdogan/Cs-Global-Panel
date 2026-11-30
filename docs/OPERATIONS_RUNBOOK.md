@@ -1,9 +1,11 @@
 # Operasyon Runbook'u (PHASE 12)
 
+> **OD-32 (Product Owner, 2026-11-30):** Uygulama ayrı bir işlem kaydı (audit log) tutmaz; "İşlem Geçmişi" ekranı (`/dashboard/audit-logs`) ve `audit_logs` tablosu kaldırıldı (migration 0014, D-162). Bu dokümanda audit kayıtlarına, işlem geçmişi ekranına veya `DOCUMENT_VIEWED`/`USER_LOGIN` gibi olaylara yapılan atıflar **geçmiş içindir**; iş kayıtları (statü geçmişi, evrak kararları, yorumlar, iç notlar, bağlantı iptal bilgisi) geçerlidir.
+
 > Kapsam: yedekleme/geri yükleme, anahtar yenileme, olay müdahalesi, sonucu belirsiz storage yazımlarının kurtarılması.
 > Hedef okuyucu: sistemi işleten yetkili kişi (iki personel hesabından biri değil — sunucu/hesap yöneticisi).
 > Bu belgedeki hiçbir prosedür PHASE 12'de **gerçek ortamda uygulanmadı**; yalnızca sentetik tatbikat (§2.6) çalıştırıldı.
-> Secret değerleri hiçbir yere (sohbet, ticket, e-posta, log) yazılmaz. Audit kayıtları hiçbir olayda silinmez.
+> Secret değerleri hiçbir yere (sohbet, ticket, e-posta, log) yazılmaz. Uygulamada ayrı işlem kaydı (audit) yoktur (OD-32).
 
 ## 1. Genel ilkeler
 
@@ -110,19 +112,19 @@ Her yenilemeden sonra: `pnpm check:bundle` gerekmez (değerler istemciye girmez)
 
 ## 4. Olay müdahalesi
 
-Her olayda sırasıyla: **Sınırlama → Kanıtın korunması → İnceleme → Kurtarma → Kapanış/eskalasyon.** Audit asla silinmez; yeni kayıtlar olayı belgeler.
+Her olayda sırasıyla: **Sınırlama → Kanıtın korunması → İnceleme → Kurtarma → Kapanış/eskalasyon.** Uygulama işlem kaydı tutmaz (OD-32); olay kaydı bu runbook dışında (ticket/olay notu) tutulur.
 
 | Senaryo | Sınırlama | Kanıt | İnceleme | Kurtarma | Eskalasyon |
 |---|---|---|---|---|---|
-| 4.1 Çalınan müşteri bağlantısı | Personel "Bağlantıyı İptal Et/Yenile" (anında; eski oturumlar reddedilir) | Başvurunun İşlem Geçmişi (görüntüleme/indirme kayıtları) dışa yazılır | Zaman aralığında hangi dosyalar görüntülendi/indirildi | Müşteriye yeni bağlantı (güvenli kanal) | İndirilmiş PDF'ler geri alınamaz → KVKK ihlal değerlendirmesi (PB-03) |
-| 4.2 Personel oturumu/cihaz ele geçirilmesi | İlgili hesabın şifresi `pnpm auth:reset-password` (tüm oturumlarını sonlandırır); gerekirse §3.5 | Audit (USER_LOGIN, işlemler) | Hesabın son işlemleri | Cihaz temizliği; diğer hesap etkilenmez | KVKK değerlendirmesi |
-| 4.3 Veritabanı kimlik bilgisi sızıntısı | §3.2/§3.3 hemen; Neon IP allowlist (plan izin veriyorsa) | Neon erişim kayıtları (varsa) | Hangi rol; runtime ise audit değişmemiş (append-only) | Gerekirse §2.3 | Neon destek; KVKK |
+| 4.1 Çalınan müşteri bağlantısı | Personel "Bağlantıyı İptal Et/Yenile" (anında; eski oturumlar reddedilir) | **Uygulama içi kanıt yok (OD-32):** görüntüleme/indirme kaydedilmez; yalnızca barındırma sağlayıcısının kayıtları (varsa) | Hangi dosyaların görüntülendiği/indirildiği uygulamadan **belirlenemez**; bağlantıyla erişilebilen tüm aktif dosyalar etkilenmiş sayılır | Müşteriye yeni bağlantı (güvenli kanal) | İndirilmiş PDF'ler geri alınamaz → KVKK ihlal değerlendirmesi (PB-03) |
+| 4.2 Personel oturumu/cihaz ele geçirilmesi | İlgili hesabın şifresi `pnpm auth:reset-password` (tüm oturumlarını sonlandırır); gerekirse §3.5 | İş kayıtları (statü geçmişi, kararlar, notlar — işlemi yapan hesap) | Hesabın son iş işlemleri (giriş kayıtları yok — OD-32) | Cihaz temizliği; diğer hesap etkilenmez | KVKK değerlendirmesi |
+| 4.3 Veritabanı kimlik bilgisi sızıntısı | §3.2/§3.3 hemen; Neon IP allowlist (plan izin veriyorsa) | Neon erişim kayıtları (varsa) | Hangi rol; runtime rolü iş kayıtlarını güncelleyemez/silemez | Gerekirse §2.3 | Neon destek; KVKK |
 | 4.4 B2 anahtarı sızıntısı | Eski anahtar panelde silinir (önce), §3.1 | `pnpm storage:inspect` (bucket public mi, lifecycle/replikasyon değişmiş mi), B2 olay günlükleri (varsa) | Yeni/silinmiş versiyonlar: `pnpm storage:reconcile` (salt okunur rapor) | Değiştirilmiş ayarlar panelden geri alınır | Backblaze destek; KVKK |
 | 4.5 Beklenmeyen storage nesnesi | Silinmez | `storage:reconcile` raporu | Sahiplik: anahtar biçimi, başvuru/dosya kaydı | Sahibi kanıtlanırsa normal temizlik; değilse kotada kalır | — |
-| 4.6 Takılı kalıcı silme | Silme kuyruğunda kalır; müşteri erişimi zaten kapalı | İlerleme kartı, audit | Neden: belirsiz yazım (§5), sağlayıcı hatası, cap | "Silme İşlemini Sürdür"; belirsiz yazımda §5 | — |
-| 4.7 Şüpheli kişisel veri sızıntısı | Etkilenen bağlantılar iptal; gerekirse uygulama bakım moduna (hosting) | Log/audit kopyası (kişisel veri içermez) | Kapsam ve kişi sayısı | Kök neden düzeltmesi + regresyon testi | KVKK md. 12/5: "en kısa sürede" ilgiliye ve Kurula bildirim (72 saat Kurul kararı doğrulanmadı — hukuk) |
+| 4.6 Takılı kalıcı silme | Silme kuyruğunda kalır; müşteri erişimi zaten kapalı | İlerleme kartı, silme kaydı (`application_deletions.last_error`) | Neden: belirsiz yazım (§5), sağlayıcı hatası, cap | "Silme İşlemini Sürdür"; belirsiz yazımda §5 | — |
+| 4.7 Şüpheli kişisel veri sızıntısı | Etkilenen bağlantılar iptal; gerekirse uygulama bakım moduna (hosting) | Log kopyası (kişisel veri içermez) | Kapsam ve kişi sayısı | Kök neden düzeltmesi + regresyon testi | KVKK md. 12/5: "en kısa sürede" ilgiliye ve Kurula bildirim (72 saat Kurul kararı doğrulanmadı — hukuk) |
 | 4.8 Sağlayıcı kesintisi | Uygulama fail-closed (503); yazım girişimleri korunur | Sağlayıcı durum sayfası | Belirsiz yazımlar | Kesinti sonrası `storage:reconcile`; belirsizler §5 | — |
-| 4.9 Beklenmeyen fatura | Panelde cap'ler sıkılaştırılır (kullanıcı) | Fatura/kullanım ekranı | Egress/depolama artışı nedeni; audit'te görüntüleme/indirme yoğunluğu | Rate limit veya cap ayarı (karar) | Backblaze destek |
+| 4.9 Beklenmeyen fatura | Panelde cap'ler sıkılaştırılır (kullanıcı) | Fatura/kullanım ekranı | Egress/depolama artışı nedeni; sağlayıcı egress raporu (uygulamada görüntüleme kaydı yok — OD-32) | Rate limit veya cap ayarı (karar) | Backblaze destek |
 | 4.10 Geri yükleme gereksinimi | Müşteri erişimi kapalı | Olay zamanı | Geri yükleme noktası | §2.3–§2.5 | — |
 
 ## 5. Sonucu belirsiz storage yazımı kurtarma (D-123, D-127 koşulu)

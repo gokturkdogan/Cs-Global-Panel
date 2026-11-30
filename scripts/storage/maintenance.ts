@@ -161,22 +161,6 @@ export async function reconcileStorage(
     applied = updated.rows.length === 1;
     stale = !applied;
   }
-  if (applied) {
-    await db.query(
-      `INSERT INTO audit_logs (action, actor_type, resource_type, metadata)
-       VALUES ('STORAGE_RECONCILED', 'SYSTEM', 'file', $1::jsonb)`,
-      [
-        JSON.stringify({
-          counts: {
-            providerObjects: listing.versions.length,
-            orphanKeys,
-            duplicateVersions,
-            missingRecordedObjects,
-          },
-        }),
-      ],
-    );
-  }
   return {
     providerObjects: listing.versions.length,
     providerBytes,
@@ -363,26 +347,6 @@ export async function cleanupStorage(
         "UPDATE storage_quota_state SET accounting_epoch = accounting_epoch + 1 WHERE id = 1",
       );
     }
-    await db.query(
-      `INSERT INTO audit_logs (action, actor_type, resource_type, metadata)
-       VALUES ('TECHNICAL_CLEANUP_EXECUTED', 'SYSTEM', 'file', $1::jsonb)`,
-      [
-        JSON.stringify({
-          counts: {
-            stalePendingExpired,
-            reservationsFenced,
-            attemptsResolved,
-            unresolvedWrites,
-            legacyUnverified,
-            failedObjectsDeleted,
-            failedRowsFinalized,
-            duplicateVersionsDeleted,
-            deleteFailures,
-            orphanKeysReported,
-          },
-        }),
-      ],
-    );
   }
 
   return {

@@ -32,7 +32,7 @@ export async function addInternalNoteAction(input: unknown) {
   return result;
 }
 
-/** Daha eski şirket içi notlar (sınırlı sayfa; salt okunur, audit'lenmez). Kendi içinde `requireStaff()`. */
+/** Daha eski şirket içi notlar (sınırlı sayfa; salt okunur). Kendi içinde `requireStaff()`. */
 export async function listOlderInternalNotesAction(input: unknown) {
   await requireStaff();
   const parsed = olderInternalNotesSchema.safeParse(input);

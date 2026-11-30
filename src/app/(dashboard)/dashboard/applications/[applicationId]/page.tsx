@@ -1,6 +1,5 @@
 import { FolderCheck, Info, MessageSquareText, Route } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
@@ -306,19 +305,9 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             aria-labelledby="history-title"
             className="grid gap-4 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
           >
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="history-title" className="text-base leading-6 font-semibold tracking-tight">
-                Başvuru geçmişi
-              </h2>
-              <Link
-                prefetch={false}
-                href={`/dashboard/audit-logs?applicationId=${application.id}`}
-                className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-                data-testid="application-audit-link"
-              >
-                {messages.auditLogs.applicationHistoryLink}
-              </Link>
-            </div>
+            <h2 id="history-title" className="text-base leading-6 font-semibold tracking-tight">
+              Başvuru geçmişi
+            </h2>
             <ol className="grid" data-testid="application-history">
               {workflow.history.map((entry, index) => {
                 const status = entry.toStatus as keyof typeof APPLICATION_STATUS_PRESENTATION;

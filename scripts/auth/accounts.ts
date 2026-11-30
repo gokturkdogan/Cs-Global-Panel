@@ -53,19 +53,6 @@ export async function assertAccountModelReady(client: pg.ClientBase): Promise<vo
   }
 }
 
-async function insertAudit(
-  client: pg.ClientBase,
-  action: string,
-  userId: string,
-  metadata: Record<string, unknown> = {},
-): Promise<void> {
-  await client.query(
-    `INSERT INTO audit_logs (action, actor_type, resource_type, resource_id, metadata)
-     VALUES ($1, 'SYSTEM', 'user', $2, $3::jsonb)`,
-    [action, userId, JSON.stringify(metadata)],
-  );
-}
-
 async function isSamePasswordAsOtherAccount(
   client: pg.ClientBase,
   role: StaffRole,
@@ -157,7 +144,6 @@ export async function bootstrapAccounts(
          VALUES ($1, $2, 'credential', $2, $3)`,
         [generateUserId(), userId, account.passwordHash],
       );
-      await insertAudit(client, "USER_CREATED", userId);
       created.push(account.role);
     }
     await client.query("COMMIT");
@@ -200,8 +186,6 @@ export async function resetAccountPassword(
     if (updated.rowCount !== 1) throw new AccountError("Hesabın şifre kaydı bulunamadı.");
     const revoked = await client.query("DELETE FROM sessions WHERE user_id = $1", [account.userId]);
     const revokedSessions = revoked.rowCount ?? 0;
-    await insertAudit(client, "USER_PASSWORD_SET", account.userId);
-    await insertAudit(client, "USER_SESSIONS_REVOKED", account.userId, { count: revokedSessions });
     await client.query("COMMIT");
     return { username: account.username, revokedSessions };
   } catch (error) {

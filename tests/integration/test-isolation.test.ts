@@ -23,27 +23,32 @@ describe.runIf(isIsolatedTestDatabase())(
       await raw.end();
       await guarded.end();
     });
-    const auditCount = async () =>
-      Number((await raw.query<{ n: string }>("SELECT count(*) AS n FROM audit_logs")).rows[0]!.n);
+    // Hedef: runtime rolünün INSERT yetkisi olup DELETE yetkisi olmayan bir tablo (gerçek yılla çakışmayan satır).
+    const markerCount = async () =>
+      Number(
+        (
+          await raw.query<{ n: string }>(
+            "SELECT count(*) AS n FROM application_number_counters WHERE year = 2999",
+          )
+        ).rows[0]!.n,
+      );
+    const insertMarker =
+      "INSERT INTO application_number_counters (year, last_value) VALUES (2999, 1)";
 
     it("transaction dışı INSERT kalıcı olmaz; yazma içeren COMMIT reddedilir; okuma etkilenmez", async () => {
-      const before = await auditCount();
-      await guarded.query(
-        "INSERT INTO audit_logs (action, actor_type, resource_type, metadata) VALUES ('TEST_EVENT', 'SYSTEM', 'session', '{}'::jsonb)",
-      );
-      expect(await auditCount()).toBe(before);
+      expect(await markerCount()).toBe(0);
+      await guarded.query(insertMarker);
+      expect(await markerCount()).toBe(0);
 
       await guarded.query("BEGIN");
-      await guarded.query(
-        "INSERT INTO audit_logs (action, actor_type, resource_type, metadata) VALUES ('TEST_EVENT', 'SYSTEM', 'session', '{}'::jsonb)",
-      );
+      await guarded.query(insertMarker);
       await expect(guarded.query("COMMIT")).rejects.toBeInstanceOf(SharedDatabaseWriteError);
-      expect(await auditCount()).toBe(before);
+      expect(await markerCount()).toBe(0);
 
       // Yetki hatası davranışı korunur (42501), bağlantı kullanılabilir kalır.
-      await expect(guarded.query("DELETE FROM audit_logs")).rejects.toMatchObject({
-        code: "42501",
-      });
+      await expect(
+        guarded.query("DELETE FROM application_number_counters WHERE year = 2999"),
+      ).rejects.toMatchObject({ code: "42501" });
       expect((await guarded.query<{ one: number }>("SELECT 1 AS one")).rows[0]!.one).toBe(1);
     });
   },

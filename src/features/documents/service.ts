@@ -4,13 +4,8 @@ import { createHash, randomUUID } from "node:crypto";
 
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
-import {
-  FILE_VIEW_AUDIT_WINDOW_SECONDS,
-  MAX_RANGE_CHUNK_BYTES,
-  UPLOAD_PENDING_TTL_SECONDS,
-} from "@/config/constants";
+import { MAX_RANGE_CHUNK_BYTES, UPLOAD_PENDING_TTL_SECONDS } from "@/config/constants";
 import type { DocumentStatus, WriteAttemptOutcome } from "@/config/statuses";
-import { writeAuditLog } from "@/server/audit/log";
 import type { Database } from "@/server/db/client";
 import { pgErrorCode } from "@/server/db/errors";
 import {
@@ -22,7 +17,6 @@ import {
 } from "@/server/db/schema";
 import type { StorageQuota } from "@/server/env";
 import type { PdfCheck, PdfRejection } from "@/server/pdf/pdf-checks";
-import { hitRateLimitCounter } from "@/server/security/rate-limit-counter";
 import { isStorageError } from "@/server/storage/errors";
 import { exactLengthStream } from "@/server/storage/exact-length";
 import {
@@ -43,7 +37,6 @@ import {
 import {
   canUploadDocument,
   documentStatusAfterUpload,
-  invalidatesApproval,
   type UploadActor,
 } from "./domain/upload-rules";
 
@@ -59,7 +52,7 @@ import {
  *      kör yeniden yazma yapılmaz; HEAD ile mutabakat.
  *   4. Aktivasyon (kısa TX): aynı kilit sırası; müşteri token'ı/oturum süresi, başvuru silinmiyor,
  *      BR-44/45, version, rezervasyon kimliği yeniden doğrulanır → eski ACTIVE → SUPERSEDED, yeni
- *      ACTIVE (v+1), evrak statüsü, onay geçersizleştirme, audit — hepsi aynı transaction'da.
+ *      ACTIVE (v+1), evrak statüsü ve onay geçersizleştirme — hepsi aynı transaction'da.
  *   5. Başarı yalnızca aktivasyon commit'inden sonra döner. Hata hâlinde eski aktif dosya korunur;
  *      yarım kalan nesne kayıtları (`EXPIRED`/`REJECTED`, `blob_deleted_at IS NULL`) teknik temizlikte
  *      versiyona özgü silinir (`pnpm storage:cleanup`).
@@ -140,12 +133,6 @@ const failure = (code: UploadFailureCode, pdfReason?: PdfRejection): UploadResul
 
 const uploadActor = (actor: FileActor): UploadActor =>
   actor.kind === "CUSTOMER" ? "CUSTOMER" : "STAFF";
-
-function auditActor(actor: FileActor) {
-  return actor.kind === "STAFF"
-    ? ({ actorType: "USER", actorUserId: actor.userId } as const)
-    : ({ actorType: "CUSTOMER", actorAccessTokenId: actor.tokenId } as const);
-}
 
 function uploaderColumns(actor: FileActor) {
   return actor.kind === "STAFF"
@@ -406,30 +393,12 @@ async function reserve(
 }
 
 /** Rezervasyonu yarım olarak kapatır (nesne varsa teknik temizlik versiyona özgü siler). */
-async function abandon(
-  db: Database,
-  actor: FileActor,
-  reservation: Reservation,
-  requirementId: string,
-  reason: string,
-): Promise<void> {
+async function abandon(db: Database, reservation: Reservation): Promise<void> {
   try {
-    await db.transaction(async (tx) => {
-      const updated = await tx
-        .update(files)
-        .set({ status: "EXPIRED", endedAt: sql`now()` })
-        .where(and(eq(files.id, reservation.fileId), eq(files.status, "UPLOAD_PENDING")))
-        .returning({ id: files.id });
-      if (updated.length === 0) return;
-      await writeAuditLog(tx, {
-        action: "DOCUMENT_UPLOAD_FAILED",
-        ...auditActor(actor),
-        resourceType: "file",
-        resourceId: reservation.fileId,
-        applicationId: reservation.applicationId,
-        metadata: { fileId: reservation.fileId, requirementId, reason },
-      });
-    });
+    await db
+      .update(files)
+      .set({ status: "EXPIRED", endedAt: sql`now()` })
+      .where(and(eq(files.id, reservation.fileId), eq(files.status, "UPLOAD_PENDING")));
   } catch (error) {
     // Kayıt UPLOAD_PENDING kalır; süresi dolunca teknik temizlik EXPIRED yapar.
     console.error("[files] Yarım yükleme kapatılamadı", { code: pgErrorCode(error) ?? "unknown" });
@@ -492,18 +461,6 @@ async function activate(
         .update(files)
         .set({ status: "REJECTED", rejectionReason: "STATE_CHANGED", endedAt: sql`now()` })
         .where(eq(files.id, reservation.fileId));
-      await writeAuditLog(tx, {
-        action: "DOCUMENT_VALIDATION_REJECTED",
-        ...auditActor(actor),
-        resourceType: "file",
-        resourceId: reservation.fileId,
-        applicationId: reservation.applicationId,
-        metadata: {
-          fileId: reservation.fileId,
-          requirementId: input.requirementId,
-          reason: "STATE_CHANGED",
-        },
-      });
       return { kind: "rejected", code: accessOk ? "STATE_CHANGED" : "ACCESS_ENDED" };
     }
 
@@ -545,37 +502,6 @@ async function activate(
       })
       .where(eq(requirements.id, input.requirementId));
 
-    await writeAuditLog(tx, {
-      action: previous !== undefined ? "DOCUMENT_REPLACED" : "DOCUMENT_UPLOADED",
-      ...auditActor(actor),
-      resourceType: "file",
-      resourceId: reservation.fileId,
-      applicationId: reservation.applicationId,
-      metadata: {
-        fileId: reservation.fileId,
-        requirementId: input.requirementId,
-        versionNumber,
-        from: before,
-        to: after,
-        ...(actor.kind === "STAFF" ? { onBehalfOfCustomer: true } : {}),
-      },
-    });
-    if (invalidatesApproval(before, after)) {
-      // BR-48: önceki onay yeni versiyona aktarılmaz; eski inceleme kayıtları değişmeden kalır.
-      await writeAuditLog(tx, {
-        action: "DOCUMENT_APPROVAL_INVALIDATED",
-        ...auditActor(actor),
-        resourceType: "document",
-        resourceId: input.requirementId,
-        applicationId: reservation.applicationId,
-        metadata: {
-          fileId: reservation.fileId,
-          requirementId: input.requirementId,
-          from: before,
-          to: after,
-        },
-      });
-    }
     return {
       kind: "activated",
       result: {
@@ -621,21 +547,6 @@ export async function uploadDocumentFile(
         name: check.internal,
       });
     }
-    try {
-      const target = await readTarget(deps.db, actor, input.requirementId, false);
-      if (target !== null) {
-        await writeAuditLog(deps.db, {
-          action: "DOCUMENT_VALIDATION_REJECTED",
-          ...auditActor(actor),
-          resourceType: "document",
-          resourceId: input.requirementId,
-          applicationId: target.applicationId,
-          metadata: { requirementId: input.requirementId, reason: check.reason },
-        });
-      }
-    } catch (error) {
-      console.error("[files] Ret audit'i yazılamadı", { code: pgErrorCode(error) ?? "unknown" });
-    }
     return failure("INVALID_PDF", check.reason);
   }
   const sha256 = createHash("sha256").update(input.bytes).digest("hex");
@@ -655,7 +566,7 @@ export async function uploadDocumentFile(
   }
   if (!begun) {
     // Çitlendi (silme talebi / süresi dolmuş rezervasyon) veya DB hatası: PUT GÖNDERİLMEZ.
-    await abandon(deps.db, actor, reserved, input.requirementId, "STATE_CHANGED");
+    await abandon(deps.db, reserved);
     return failure("STATE_CHANGED");
   }
 
@@ -675,7 +586,7 @@ export async function uploadDocumentFile(
         state: "FAILED",
         outcome: "NOT_SENT",
       });
-      await abandon(deps.db, actor, reserved, input.requirementId, "STORAGE_ERROR");
+      await abandon(deps.db, reserved);
       return failure("STORAGE_UNAVAILABLE");
     }
     if (isStorageError(error, "AMBIGUOUS")) {
@@ -711,7 +622,7 @@ export async function uploadDocumentFile(
           state: "UNKNOWN",
           outcome: "RESPONSE_LOST",
         });
-        await abandon(deps.db, actor, reserved, input.requirementId, "STORAGE_AMBIGUOUS");
+        await abandon(deps.db, reserved);
         return failure("STORAGE_UNAVAILABLE");
       }
     } else {
@@ -722,13 +633,7 @@ export async function uploadDocumentFile(
         state: "UNKNOWN",
         outcome: isStorageError(error, "INTEGRITY") ? "INTEGRITY_MISMATCH" : "PROVIDER_ERROR",
       });
-      await abandon(
-        deps.db,
-        actor,
-        reserved,
-        input.requirementId,
-        limited ? "STORAGE_LIMIT" : "STORAGE_ERROR",
-      );
+      await abandon(deps.db, reserved);
       console.error("[files] Storage yazımı başarısız", {
         kind: isStorageError(error) ? error.kind : "unknown",
         code: isStorageError(error) ? (error.code ?? null) : null,
@@ -742,7 +647,7 @@ export async function uploadDocumentFile(
       state: "UNKNOWN",
       outcome: "NO_VERSION_ID",
     });
-    await abandon(deps.db, actor, reserved, input.requirementId, "STORAGE_NO_VERSION");
+    await abandon(deps.db, reserved);
     return failure("STORAGE_UNAVAILABLE");
   }
   await settleStorageWrite(deps.db, reserved.attemptId, {
@@ -770,7 +675,7 @@ export async function uploadDocumentFile(
       };
     }
     if (status?.status === "UPLOAD_PENDING") {
-      await abandon(deps.db, actor, reserved, input.requirementId, "ACTIVATION_FAILED");
+      await abandon(deps.db, reserved);
     }
     return failure("INTERNAL");
   }
@@ -906,43 +811,10 @@ async function observedVersionMatches(
 }
 
 /**
- * Parça isteklerinde görüntüleme audit'i aktör + dosya + biçim başına pencere içinde bir kez (D-135):
- * pdf.js bir görüntülemede birkaç aralık ister; her biri ayrı kayıt olsaydı audit gürültüye boğulurdu.
- * Tam/uzun istekler her seferinde kaydedilir. Pencere işareti kısa ömürlü teknik anahtardır (kişisel veri yok).
- *
- * PHASE 12.1 (REVIEW-01): işaret ve audit kaydı AYNI kısa transaction'dadır (ağ çağrısı yok). Audit
- * yazılamazsa işaret de geri alınır → sonraki deneme "pencerede zaten kaydedildi" sayılıp audit'siz teslim
- * edilemez. Eşzamanlı istekler işaret satırının kilidinde sıralanır: ilk istek commit edene kadar diğerleri
- * bekler; ilk istek geri alınırsa sıradaki kendi kaydını yazar. Bir istek ancak commit edilmiş bir audit
- * kaydına dayanarak tekilleştirilir.
- */
-async function recordFileAccessAudit(
-  db: Database,
-  actor: FileActor,
-  fileId: string,
-  disposition: FileDisposition,
-  windowed: boolean,
-  entry: Parameters<typeof writeAuditLog>[1],
-): Promise<void> {
-  await db.transaction(async (tx) => {
-    if (windowed) {
-      const who = actor.kind === "STAFF" ? `user:${actor.userId}` : `token:${actor.tokenId}`;
-      const count = await hitRateLimitCounter(
-        tx,
-        `files:viewed:${who}:${fileId}:${disposition}`,
-        FILE_VIEW_AUDIT_WINDOW_SECONDS,
-      );
-      if (count !== 1) return;
-    }
-    await writeAuditLog(tx, entry);
-  });
-}
-
-/**
  * Yetkili dosya okuma (FILE_STORAGE §3, PHASE 11 Range). Müşteri: yalnızca oturum başvurusunun ACTIVE
  * dosyası. Personel: ACTIVE/SUPERSEDED/REMOVED (BR-72). Doğrulanmamış/silinmekte olan → NOT_FOUND
  * (ayırt edilmez). Sıra: kayıt + yetki → aralık kararı (kayıtlı boyuta göre) → rate limit → (HEAD/416:
- * sağlayıcıya gidilmez) → audit (fail-closed, okumadan önce) → sağlayıcıdan YALNIZCA istenen aralık
+ * sağlayıcıya gidilmez) → sağlayıcıdan YALNIZCA istenen aralık
  * (kayıtlı versiyon) → yanıt doğrulaması (versiyon, Content-Range, uzunluk) → tam uzunluk korumalı akış.
  */
 export async function openDocumentFile(
@@ -953,8 +825,6 @@ export async function openDocumentFile(
   const allowed = actor.kind === "CUSTOMER" ? ["ACTIVE"] : ["ACTIVE", "SUPERSEDED", "REMOVED"];
   const [row] = await deps.db
     .select({
-      applicationId: files.applicationId,
-      requirementId: files.requirementId,
       status: files.status,
       key: files.blobPathname,
       versionId: files.storageVersionId,
@@ -1005,23 +875,6 @@ export async function openDocumentFile(
     return { ok: false, code: "RANGE_NOT_SATISFIABLE", sizeBytes: size };
   }
   const range = decision.kind === "partial" ? decision.range : null;
-
-  // Audit fail-closed ve sağlayıcı okumasından ÖNCE commit edilir (hata → teslim yok, GET yok).
-  await recordFileAccessAudit(
-    deps.db,
-    actor,
-    request.fileId,
-    request.disposition,
-    range !== null && rangeLength(range) <= MAX_RANGE_CHUNK_BYTES,
-    {
-      action: request.disposition === "inline" ? "DOCUMENT_VIEWED" : "DOCUMENT_DOWNLOADED",
-      ...auditActor(actor),
-      resourceType: "file",
-      resourceId: request.fileId,
-      applicationId: row.applicationId,
-      metadata: { fileId: request.fileId, requirementId: row.requirementId },
-    },
-  );
 
   try {
     const storage = await deps.storage();

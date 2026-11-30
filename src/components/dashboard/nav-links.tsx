@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderKanban, History, LayoutDashboard, type LucideIcon } from "lucide-react";
+import { FolderKanban, LayoutDashboard, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils";
 const ICONS = {
   overview: LayoutDashboard,
   applications: FolderKanban,
-  auditLogs: History,
 } as const satisfies Record<DashboardNavKey, LucideIcon>;
 
 type NavLinksProps = { readonly onNavigate?: () => void };

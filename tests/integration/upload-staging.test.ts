@@ -218,10 +218,11 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
     const object = await local.getObject(row.blob_pathname, row.storage_version_id);
     return new Uint8Array(await new Response(object.body).arrayBuffer());
   };
-  const uploadAudits = async (applicationId: string) =>
+  /** Aktifleştirilmiş dosya versiyonları (versiyon numarası yalnızca aktivasyonda atanır). */
+  const activatedVersions = async (applicationId: string) =>
     Number(
       (await one<{ n: string }>(
-        "SELECT count(*)::text AS n FROM audit_logs WHERE application_id = $1 AND action IN ('DOCUMENT_UPLOADED', 'DOCUMENT_REPLACED')",
+        "SELECT count(*)::text AS n FROM application_document_files WHERE application_id = $1 AND version_number IS NOT NULL",
         [applicationId],
       ))!.n,
     );
@@ -310,7 +311,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
   // ------------------------------------------------------------------ B. Çoklu dosya
 
   describe("B — çoklu dosya", () => {
-    it("aynı başvuruda sıralı 3 dosya (tek istek + iki parçalı): her biri kendi evrakına, 3 PUT, 3 audit", async () => {
+    it("aynı başvuruda sıralı 3 dosya (tek istek + iki parçalı): her biri kendi evrakına, 3 PUT, 3 aktif versiyon", async () => {
       const app = await seed(3);
       const small = validPdfOfSize(2 * 1024 * 1024);
       const five = validPdfOfSize(5 * 1024 * 1024);
@@ -334,7 +335,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
         { requirement_id: app.requirementIds[1], size_bytes: five.length },
         { requirement_id: app.requirementIds[2], size_bytes: ten.length },
       ]);
-      expect(await uploadAudits(app.applicationId)).toBe(3);
+      expect(await activatedVersions(app.applicationId)).toBe(3);
     });
 
     it("aktör + başvuru başına tek etkin oturum: yeni başlatma öncekini iptal eder (parçalar silinir); başka aktör etkilenmez", async () => {
@@ -622,7 +623,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
   // ------------------------------------------------------------------ E. Tamamlama
 
   describe("E — tamamlama ve idempotency", () => {
-    it("eşzamanlı iki tamamlama: tek PUT, tek aktif dosya, tek audit", async () => {
+    it("eşzamanlı iki tamamlama: tek PUT, tek aktif dosya, tek versiyon", async () => {
       const app = await seed(1);
       const file = validPdfOfSize(10_485_760);
       const started = await init(app.customer, app.requirementIds[0]!, file);
@@ -644,10 +645,10 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
         [app.applicationId],
       );
       expect(active.rowCount).toBe(1);
-      expect(await uploadAudits(app.applicationId)).toBe(1);
+      expect(await activatedVersions(app.applicationId)).toBe(1);
     });
 
-    it("yanıtı kaybolan tamamlama: durum sorgusu ve tekrar tamamlama aynı sonucu döndürür; ikinci PUT/audit yok", async () => {
+    it("yanıtı kaybolan tamamlama: durum sorgusu ve tekrar tamamlama aynı sonucu döndürür; ikinci PUT/versiyon yok", async () => {
       const app = await seed(1);
       const file = validPdfOfSize(6_000_000);
       const { ref, finalized } = await uploadChunked(app.customer, app.requirementIds[0]!, file);
@@ -657,7 +658,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       const again = await finalize(deps(), app.customer, ref);
       expect(again).toMatchObject({ ok: true, fileId: finalized.fileId, versionNumber: 1 });
       expect(puts()).toBe(1);
-      expect(await uploadAudits(app.applicationId)).toBe(1);
+      expect(await activatedVersions(app.applicationId)).toBe(1);
     });
 
     it("bayat değiştirme: oturum açıldıktan sonra evrak güncellendiyse tamamlama üzerine yazmaz (CONFLICT, PUT yok)", async () => {
@@ -1302,7 +1303,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
       }
     });
 
-    it("yanlış anahtar: TRANSFER_MISMATCH, oturum FAILED, parçalar silinir; dosya kaydı/PUT/audit yok; tekrar denenemez", async () => {
+    it("yanlış anahtar: TRANSFER_MISMATCH, oturum FAILED, parçalar silinir; dosya kaydı/PUT yok; tekrar denenemez", async () => {
       const app = await seed(1);
       const file = validPdfOfSize(10_485_760);
       const started = await init(app.customer, app.requirementIds[0]!, file);
@@ -1326,7 +1327,7 @@ describe.runIf(isIsolatedTestDatabase())(`parçalı yükleme — ${ISOLATION_SKI
         code: "TRANSFER_MISMATCH",
       });
       expect(puts()).toBe(0);
-      expect(await uploadAudits(app.applicationId)).toBe(0);
+      expect(await activatedVersions(app.applicationId)).toBe(0);
       const rows = await owner.query(
         "SELECT 1 FROM application_document_files WHERE application_id = $1",
         [app.applicationId],

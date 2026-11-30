@@ -1,5 +1,7 @@
 # Ortamlar, Altyapı ve Deployment
 
+> **OD-32 (Product Owner, 2026-11-30):** Uygulama ayrı bir işlem kaydı (audit log) tutmaz; "İşlem Geçmişi" ekranı (`/dashboard/audit-logs`) ve `audit_logs` tablosu kaldırıldı (migration 0014, D-162). Bu dokümanda audit kayıtlarına, işlem geçmişi ekranına veya `DOCUMENT_VIEWED`/`USER_LOGIN` gibi olaylara yapılan atıflar **geçmiş içindir**; iş kayıtları (statü geçmişi, evrak kararları, yorumlar, iç notlar, bağlantı iptal bilgisi) geçerlidir.
+
 > Doğrulama tarihi: **2026-11-24**. Fiyatlar/limitler değişebilir — PHASE 13 öncesinde yeniden doğrulanmalıdır.
 > Hesap oluşturma, satın alma, ücretli plana geçiş, kredi kartı gerektiren hizmet etkinleştirme veya deployment **yapılmamıştır** ve kullanıcı onayı olmadan yapılmaz (OD-12).
 > **Hedef aylık maliyet: 0.**

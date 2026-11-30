@@ -1,6 +1,6 @@
 # Yetkilendirme Modeli
 
-> **OD-24 (2026-11-24):** Sistemde yalnızca **iki sabit şirket hesabı** vardır: bir `ADMIN`, bir `EMPLOYEE`. İkisi **birebir aynı uygulama yetkilerine** sahiptir. Rol bazlı (RBAC) veya izin bazlı yetkilendirme, izin matrisi, kullanıcıya özel yetki, rol bazlı menü ve ADMIN-only sayfa/işlem **yoktur**. Hesap türü yalnızca hesabı tanımlamak ve işlem geçmişinde ayırt etmek içindir.
+> **OD-24 (2026-11-24):** Sistemde yalnızca **iki sabit şirket hesabı** vardır: bir `ADMIN`, bir `EMPLOYEE`. İkisi **birebir aynı uygulama yetkilerine** sahiptir. Rol bazlı (RBAC) veya izin bazlı yetkilendirme, izin matrisi, kullanıcıya özel yetki, rol bazlı menü ve ADMIN-only sayfa/işlem **yoktur**. Hesap türü yalnızca hesabı tanımlamak içindir (ayrı işlem geçmişi yoktur — OD-32).
 > Önceki rol × izin matrisi ve `can(role, permission)` tasarımı kaldırıldı (geçmiş: [DECISION_LOG.md](DECISION_LOG.md) OD-24).
 
 ## 1. Erişim Kategorileri
@@ -22,14 +22,14 @@ Her iki hesap aşağıdakilerin **tamamını** yapabilir. Hesap türüne göre f
 - ~~Hizmet oluşturma/düzenleme/pasifleştirme/yeniden aktifleştirme; evrak şablonu ekleme/düzenleme/pasifleştirme/yeniden aktifleştirme/sıralama~~ — **kaldırıldı (OD-31, 2026-11-29):** hizmetler ve evrak listeleri kod içindedir; uygulama içinde hizmet yetkisi yoktur. Başvuru oluştururken iki hesap aynı katalogdan seçer (PHASE 05 — uygulandı; her action `requireStaff()`, aktör oturumdan; E2E'de iki hesabın aynı form/aksiyonları gördüğü ve oluşturan/düzenleyen hesabın farklı olabildiği doğrulandı).
 - Müşteri adına PDF yükleme ve değiştirme (BR-44; `UNDER_REVIEW` dahil — OD-17), aktif ve önceki geçerli dosya versiyonlarını görüntüleme/indirme, dosya geçmişi (**PHASE 08 — uygulandı**: `POST /api/documents/[requirementId]/file`, `GET /api/files/[fileId]`; her istek `getCurrentStaff()`, aktör oturumdan; E2E'de ADMIN ve EMPLOYEE aynı sonucu alır); evrak inceleme, onay, düzeltme talebi, müşteri adına gönderim, izinli dosya kaldırma, müşteriye görünür yorum ve T2–T12 statü geçişleri (**PHASE 09 — uygulandı**: `src/features/workflow/actions.ts`; her action `requireStaff()`, aktör oturumdan, Zod `.strict()`; E2E'de ADMIN ve EMPLOYEE aynı aksiyonları kullanır).
 - Statü geçişleri T1–T12 (iptal, iptal edilmişi/tamamlanmışı yeniden açma, izin verilen önceki statülere dönme dahil).
-- Müşteri bağlantısını görüntüleme, kopyalama, WhatsApp ile paylaşma, iptal etme, yenileme (PHASE 06 — uygulandı; açığa çıkarma ve paylaşım hazırlığı audit'lenir).
-- Şirket içi notlar; yorumlar; başvurunun işlem geçmişi; genel audit log görüntüleme (**PHASE 10 — uygulandı**: `addInternalNoteAction`, `/dashboard/audit-logs`, `resolveAuditApplicationAction`; her giriş noktası `requireStaff()`; iki hesap aynı menü/ekran; E2E'de ADMIN ve EMPLOYEE aynı kayıtları görür).
+- Müşteri bağlantısını görüntüleme, kopyalama, WhatsApp ile paylaşma, iptal etme, yenileme (PHASE 06 — uygulandı; OD-32: açığa çıkarma ve paylaşım hazırlığı kaydedilmez).
+- Şirket içi notlar; yorumlar; başvurunun statü geçmişi (**PHASE 10 — uygulandı**: `addInternalNoteAction`; her giriş noktası `requireStaff()`). ~~Genel audit log görüntüleme (`/dashboard/audit-logs`, `resolveAuditApplicationAction`)~~ — **kaldırıldı (OD-32, 2026-11-30)**: işlem geçmişi ekranı ve audit kaydı yoktur; adres panel içi 404 döner.
 - Başvurunun ve ilgili müşteri verilerinin/PDF'lerinin manuel kalıcı silinmesi (BR-150…BR-155) ve yarım kalan silmenin sürdürülmesi (**PHASE 10 — uygulandı**: `requestDeletionAction`, `resumeDeletionAction`; `requireAdmin` yok; E5 E2E'de EMPLOYEE siler). Silme sürecindeki başvuruda yalnızca ilerleme görüntüleme ve sürdürme vardır; diğer tüm işlemler kapalıdır. Tekil dosya/eski versiyon kalıcı silme hiçbir hesapta yoktur (BR-47).
 
 Eşit ve tam yetki şu anlama **gelmez**:
 - Keyfî statü değişikliği: her iki hesap da yalnızca [STATE_TRANSITIONS.md](STATE_TRANSITIONS.md) matrisindeki geçişleri, guard'larıyla yapar.
-- Hassas işlemlerdeki onay, gerekçe, transaction ve audit gereksinimlerinin atlanması (iptal gerekçesi, silmede başvuru numarası onayı, bağlantı yenileme onayı).
-- Audit kayıtlarının değiştirilmesi veya silinmesi (hiçbir hesap yapamaz — D-039).
+- Hassas işlemlerdeki onay, gerekçe ve transaction gereksinimlerinin atlanması (iptal gerekçesi, silmede başvuru numarası onayı, bağlantı yenileme onayı).
+- ~~Audit kayıtlarının değiştirilmesi veya silinmesi (hiçbir hesap yapamaz — D-039).~~ OD-32: audit kaydı yoktur. Değiştirilemez iş kayıtları (statü geçmişi, evrak kararları, yorumlar, iç notlar) runtime rolüyle güncellenemez/silinemez (yalnızca başvuruyla birlikte CASCADE).
 - Veritabanı sahip yetkisi (uygulama her zaman en az yetkili `cs_app_runtime` ile çalışır — D-054).
 - Müşterilerin şirket paneline erişmesi.
 
@@ -44,14 +44,14 @@ Eşit ve tam yetki şu anlama **gelmez**:
 - Müşteri oturumu personel paneline, personel action'larına veya Better Auth oturumuna erişim sağlamaz; personel oturumu müşteri kapsamını belirlemez (E2E).
 - Müşteri yalnızca kendi başvurusunda: bilgileri ve statüyü görme, izinli durumlarda yükleme/değiştirme/kaldırma (BR-44), gönderme (BR-50), kendi `ACTIVE` dosyalarını görüntüleme/indirme, kendisine yazılan yorumları okuma.
 - Müşteri dosya isteği: dosyanın `application_id`'si oturumla eşleşmiyorsa veya dosya `ACTIVE` değilse **404**. **PHASE 11 (D-135):** aynı kural `Range` (206/416) ve `HEAD` istekleri için de geçerlidir; yetkisiz/kapsam dışı istekte sağlayıcıya istek yapılmaz. Personel dosya route'u da `GET` + `HEAD` (aynı `getCurrentStaff()` kontrolü; iki hesap eşit).
-- Müşteri DTO'ları whitelist alanlardan oluşur; iç notlar, personel adları, aktörler, gerekçeler, `rejection_reason` kodu, eski versiyonlar, audit verisi **hiçbir zaman** dahil edilmez (BR-121).
+- Müşteri DTO'ları whitelist alanlardan oluşur; iç notlar, personel adları, aktörler, gerekçeler, `rejection_reason` kodu, eski versiyonlar **hiçbir zaman** dahil edilmez (BR-121).
 
 ## 4. Uygulama Kuralları (kod)
 
 1. Tek ortak personel kontrolü: `getCurrentStaff()` (oturum yoksa `null`) ve `requireStaff()` (yoksa `/login`'e yönlendirir; Route Handler'da 401). `requireAdmin()`, `requirePermission()`, `can()` veya rol bazlı guard **yoktur**.
 2. Her Server Action / Route Handler / hassas veri okuyan Server Component kontrolü **kendi içinde** yapar. `proxy.ts`, layout, menü gizleme veya istemci kontrolü güvenlik sınırı değildir.
-3. Akış: **(1) Zod doğrula → (2) personel/müşteri oturumunu sunucuda çöz → (3) kaynak kontrolü → (4) domain guard (kilit altında) → (5) transaction → (6) audit → (7) DTO**.
-4. İstemciden gelen kullanıcı ID'si, rol, `status`, `version`, `created_by` kabul edilmez (Zod `.strict()`); audit ve kayıtlardaki aktör kimliği yalnızca doğrulanmış oturumdan alınır.
+3. Akış: **(1) Zod doğrula → (2) personel/müşteri oturumunu sunucuda çöz → (3) kaynak kontrolü → (4) domain guard (kilit altında) → (5) transaction → (6) DTO** (OD-32: ayrı audit adımı yok).
+4. İstemciden gelen kullanıcı ID'si, rol, `status`, `version`, `created_by` kabul edilmez (Zod `.strict()`); kayıtlardaki aktör kimliği yalnızca doğrulanmış oturumdan alınır.
 5. Oturumu olmayan istek: sayfada `/login`'e yönlendirme, Route Handler'da 401. Müşteri için kapsam dışı kaynak = 404.
 6. Testler: her korumalı giriş noktası için oturumsuz erişim reddi; her iki hesabın aynı kontrolden geçtiği; manipüle edilmiş rol/aktör bilgisinin etkisiz olduğu ([TESTING_STRATEGY.md](TESTING_STRATEGY.md)).
 

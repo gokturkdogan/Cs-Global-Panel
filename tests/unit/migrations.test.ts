@@ -44,6 +44,8 @@ describe("migration dosyaları", () => {
       // başvuru snapshot'ları ve audit korunur). Audit metadata CHECK'i aynı migration'da yeniden eklenir.
       "0013_remove_service_tables.sql":
         /(ALTER TABLE "applications" DROP CONSTRAINT "applications_service_id_services_id_fk";|ALTER TABLE "application_document_requirements" DROP CONSTRAINT "app_doc_reqs_source_requirement_fk";|DROP INDEX "applications_service_created_at_idx";|ALTER TABLE "applications" DROP COLUMN "service_id";|ALTER TABLE "application_document_requirements" DROP COLUMN "source_requirement_id";|DROP TABLE "service_document_requirements";|DROP TABLE "services";|ALTER TABLE "audit_logs" DROP CONSTRAINT "audit_logs_metadata_check";)/g,
+      // OD-32: ayrıntılı işlem kaydı (audit) tutulmaz — Product Owner kararıyla tablo kaldırılır (CASCADE yok).
+      "0014_remove_audit_logs.sql": /DROP TABLE "audit_logs";/g,
     };
     for (const file of sqlFiles) {
       const allowed = ALLOWED_DESTRUCTIVE[file];
@@ -98,19 +100,24 @@ describe("migration dosyaları", () => {
       "OD-24 e-posta iç kimlik",
       /"users_email_internal_check" CHECK \("users"\."email" = "users"\."id" \|\| '@staff\.invalid'\)/,
     ],
-    ["INV-13 audit UPDATE/DELETE trigger", /BEFORE UPDATE OR DELETE ON audit_logs/],
-    ["INV-13 audit TRUNCATE trigger", /BEFORE TRUNCATE ON audit_logs/],
   ])("%s tanımlıdır", (_label, pattern) => {
     expect(allSql).toMatch(pattern);
   });
 
-  it("her tablo runtime rolüne açıkça yetkilendirilir; audit_logs yalnızca SELECT+INSERT alır", () => {
+  it("her tablo runtime rolüne açıkça yetkilendirilir", () => {
     for (const table of EXPECTED_TABLES) {
       expect(allSql).toMatch(new RegExp(`GRANT [A-Z, ]+ ON ${table} TO cs_app_runtime;`));
     }
-    expect(allSql).toContain("GRANT SELECT, INSERT ON audit_logs TO cs_app_runtime;");
     expect(allSql).not.toMatch(/GRANT[^;]*TRUNCATE/i);
     expect(allSql).not.toMatch(/GRANT ALL/i);
+  });
+
+  it("OD-32: audit tablosu ve trigger fonksiyonu kaldırılır; CASCADE kullanılmaz", () => {
+    const sql = readFileSync(join(MIGRATIONS_DIR, "0014_remove_audit_logs.sql"), "utf8");
+    expect(sql).toContain('DROP TABLE "audit_logs";');
+    expect(sql).toContain("DROP FUNCTION audit_logs_block_mutation();");
+    expect(sql.replace(/^--.*$/gm, "")).not.toMatch(/CASCADE/i);
+    expect(EXPECTED_TABLES).not.toContain("audit_logs");
   });
 });
 

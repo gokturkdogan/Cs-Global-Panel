@@ -1,5 +1,7 @@
 # Geliştirme Roadmap'i
 
+> **OD-32 (Product Owner, 2026-11-30):** Uygulama ayrı bir işlem kaydı (audit log) tutmaz; "İşlem Geçmişi" ekranı (`/dashboard/audit-logs`) ve `audit_logs` tablosu kaldırıldı (migration 0014, D-162). Bu dokümanda audit kayıtlarına, işlem geçmişi ekranına veya `DOCUMENT_VIEWED`/`USER_LOGIN` gibi olaylara yapılan atıflar **geçmiş içindir**; iş kayıtları (statü geçmişi, evrak kararları, yorumlar, iç notlar, bağlantı iptal bilgisi) geçerlidir.
+
 > Her faz sonunda PROJECT_STATE, CHANGELOG, (gerekirse) DECISION_LOG güncellenir; faz raporu sunulur; **kullanıcı açıkça onaylamadan sonraki faza geçilmez**.
 > **Ortak Definition of Done (tüm fazlar):** `typecheck` + `lint` + `format:check` + ilgili testler yeşil · `pnpm audit` yüksek/kritik yok · dokümanlar güncel · yeni secret yok · gerçek veri yok · ücretli servis yok · test edilmeyen iş "tamamlandı" raporlanmaz.
 > Revizyon 2026-11-24 (PHASE 03): iki sabit hesap ve eşit yetki (OD-24) — RBAC, rol yönetimi ve personel yönetimi görevleri kaldırıldı.

@@ -6,7 +6,6 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { messages } from "@/lib/messages";
-import { writeAuditLog } from "@/server/audit/log";
 import { getAuth } from "@/server/auth/auth";
 import { normalizeUsername } from "@/server/auth/credentials-policy";
 import {
@@ -52,12 +51,6 @@ export async function signInAction(
   }
 
   if (decision !== "allowed") {
-    await writeAuditLog(db, {
-      action: "USER_LOGIN_FAILED",
-      actorType: "ANONYMOUS",
-      resourceType: "session",
-      metadata: { reason: "RATE_LIMITED" },
-    });
     if (decision === "unknown_usernames_limited") {
       // Kullanıcı adı tespitini engelle: gerçek şifre kontrolüyle aynı maliyette sahte hash ve
       // genel "hatalı" mesajı (D-068).
@@ -67,25 +60,17 @@ export async function signInAction(
     return { error: messages.auth.rateLimited };
   }
 
-  let userId: string;
   try {
     const result = await getAuth().api.signInUsername({
       body: { username, password: parsed.data.password },
       headers: await headers(),
     });
     if (result === null) throw new Error("Oturum oluşturulamadı");
-    userId = result.user.id;
   } catch (error) {
     if (
       error instanceof APIError &&
       (error.status === "UNAUTHORIZED" || error.status === "BAD_REQUEST")
     ) {
-      await writeAuditLog(db, {
-        action: "USER_LOGIN_FAILED",
-        actorType: "ANONYMOUS",
-        resourceType: "session",
-        metadata: { reason: "INVALID_CREDENTIALS" },
-      });
       return { error: messages.auth.invalidCredentials };
     }
     console.error("[auth] Giriş başarısız", { code: errorCode(error) });
@@ -93,13 +78,6 @@ export async function signInAction(
   }
 
   await resetLoginAttempts(db, secret, username);
-  await writeAuditLog(db, {
-    action: "USER_LOGIN",
-    actorType: "USER",
-    actorUserId: userId,
-    resourceType: "session",
-    resourceId: userId,
-  });
   redirect(AFTER_SIGN_IN_PATH);
 }
 
@@ -108,13 +86,6 @@ export async function signOutAction(): Promise<void> {
   const staff = await getCurrentStaff();
   if (staff !== null) {
     await getAuth().api.signOut({ headers: await headers() });
-    await writeAuditLog(getDb(), {
-      action: "USER_LOGOUT",
-      actorType: "USER",
-      actorUserId: staff.userId,
-      resourceType: "session",
-      resourceId: staff.userId,
-    });
   }
   redirect("/login");
 }

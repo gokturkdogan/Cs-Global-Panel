@@ -7,7 +7,6 @@ import { isIsolatedTestDatabase, ISOLATION_SKIP_REASON } from "../support/isolat
 import { seedActiveFile, seedApplication } from "../support/portal-seed";
 import { openCustomerLink } from "./customer-link";
 import { expect, sessionsAvailable, test } from "./fixtures";
-import { chooseOption, pickDate } from "./form-controls";
 
 /**
  * PHASE 10 — şirket içi notlar (S16), işlem geçmişi (iki hesap), kalıcı silme (E5 + ilerleme/sürdürme).
@@ -90,7 +89,7 @@ test.describe("PHASE 10 operasyonlar (izole veritabanı)", () => {
     await customer.context.close();
   });
 
-  test("işlem geçmişi: iki hesap aynı ekranı görür; başvuru filtresi UUID ile; not metni audit'te yok", async ({
+  test("OD-32: İşlem Geçmişi yok — menüde yok, adres panel içi 404, başvuru detayında bağlantı yok (iki hesap)", async ({
     page,
     browser,
     runtimeDb,
@@ -101,57 +100,23 @@ test.describe("PHASE 10 operasyonlar (izole veritabanı)", () => {
     const app = await seedApplication(runtimeDb, admin.userId, {
       documents: [{ title: "Pasaport" }],
     });
-    const noteText = `Audit'e yazılmamalı ${randomUUID().slice(0, 8)}`;
     await page.goto(`/dashboard/applications/${app.applicationId}`);
-    await addNote(page, noteText);
+    await expect(page.getByRole("heading", { level: 2, name: "Başvuru geçmişi" })).toBeVisible();
+    await expect(page.getByTestId("application-audit-link")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /İşlem Geçmişi/ })).toHaveCount(0);
 
-    await page.getByTestId("application-audit-link").click();
-    await expect(page).toHaveURL(new RegExp(`applicationId=${app.applicationId}`));
-    await expect(page.getByTestId("audit-application-filter")).toContainText(app.number);
-    const list = page.getByTestId("audit-list");
-    await expect(list.locator('[data-action="INTERNAL_NOTE_ADDED"]')).toContainText(
-      "Şirket İçi Not Eklendi",
-    );
-    await expect(list.locator('[data-action="INTERNAL_NOTE_ADDED"]')).toContainText("Personel");
-    expect(await page.content()).not.toContain(noteText);
-    await shot(page, testInfo, "audit-logs");
-
-    // Numara ile filtre: URL'de numara değil UUID.
-    await page.goto("/dashboard/audit-logs");
-    // PHASE 11: mobilde filtreler katlanmıştır.
-    const toggle = page.getByTestId("audit-filters-toggle");
-    if (await toggle.isVisible()) await toggle.click();
-    const filters = page.getByTestId("audit-filters");
-    await filters.getByLabel("Başvuru numarası").fill(app.number);
-    await chooseOption(page, filters.getByLabel("İşlem türü"), "Şirket İçi Not Eklendi");
-    await filters.getByRole("button", { name: "Filtrele", exact: true }).click();
-    await expect(page).toHaveURL(/applicationId=/);
-    expect(page.url()).not.toContain(app.number);
-    await expect(page.getByTestId("audit-list").locator("li")).toHaveCount(1);
-
-    // Geçersiz tarih aralığı.
-    await pickDate(page, filters.getByLabel("Başlangıç tarihi"), "2026-12-31");
-    await pickDate(page, filters.getByLabel("Bitiş tarihi"), "2026-01-01");
-    await filters.getByRole("button", { name: "Filtrele", exact: true }).click();
-    await expect(filters.getByRole("alert")).toContainText("Başlangıç tarihi bitiş tarihinden");
-
-    // EMPLOYEE: aynı menü ve aynı kayıt.
     const employee = await newPage(browser, testInfo);
     await signInAs("employee", employee.context);
-    await employee.page.goto("/dashboard");
-    await employee.page
-      .getByRole("navigation")
-      .first()
-      .getByRole("link", { name: "İşlem Geçmişi" })
-      .click();
-    await expect(employee.page).toHaveURL(/\/dashboard\/audit-logs/);
-    await employee.page.goto(`/dashboard/audit-logs?applicationId=${app.applicationId}`);
-    await expect(
-      employee.page.getByTestId("audit-list").locator('[data-action="INTERNAL_NOTE_ADDED"]'),
-    ).toBeVisible();
-    await expect(
-      employee.page.getByRole("button", { name: /sil|düzenle|dışa aktar/i }),
-    ).toHaveCount(0);
+    for (const target of [page, employee.page]) {
+      const response = await target.goto(
+        `/dashboard/audit-logs?applicationId=${app.applicationId}`,
+      );
+      expect(response?.status()).toBe(404);
+      await expect(target.getByText("Sayfa bulunamadı")).toBeVisible();
+      await expect(
+        target.getByRole("navigation").first().getByRole("link", { name: "İşlem Geçmişi" }),
+      ).toHaveCount(0);
+    }
     await employee.context.close();
   });
 
@@ -216,14 +181,6 @@ test.describe("PHASE 10 operasyonlar (izole veritabanı)", () => {
       (await runtimeDb.query("SELECT 1 FROM applications WHERE id = $1", [app.applicationId]))
         .rowCount,
     ).toBe(0);
-    expect(
-      (
-        await runtimeDb.query(
-          "SELECT actor_user_id FROM audit_logs WHERE application_id = $1 AND action = 'APPLICATION_DELETED'",
-          [app.applicationId],
-        )
-      ).rows,
-    ).toEqual([{ actor_user_id: employee.userId }]);
 
     // Eski bağlantı ve dosya URL'leri geçersiz.
     const link = await request.post("/b/enter", {
@@ -336,7 +293,10 @@ test.describe("PHASE 10 operasyonlar (izole veritabanı)", () => {
     const customer = await newPage(browser, testInfo);
     await openCustomerLink(customer.page, app.token);
     await expect(customer.page.getByRole("heading", { level: 1 })).toBeVisible();
-    for (const path of ["/dashboard/audit-logs", `/dashboard/applications/${app.applicationId}`]) {
+    for (const path of [
+      "/dashboard/applications",
+      `/dashboard/applications/${app.applicationId}`,
+    ]) {
       await customer.page.goto(path);
       await expect(customer.page).toHaveURL(/\/login$/);
     }

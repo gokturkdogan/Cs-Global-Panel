@@ -78,7 +78,6 @@ test.describe("PHASE 12 güvenlik denetimi (izole)", () => {
       "/dashboard",
       "/dashboard/applications",
       `/dashboard/applications/${app.applicationId}`,
-      "/dashboard/audit-logs",
     ]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");

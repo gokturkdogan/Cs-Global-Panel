@@ -90,44 +90,6 @@ export const REVIEW_DECISIONS = ["APPROVED", "REVISION_REQUIRED"] as const;
 /** İşlemi yapan taraf (iş kayıtları). */
 export const ACTOR_TYPES = ["USER", "CUSTOMER"] as const;
 
-/** Audit aktör türleri (SECURITY §8). */
-export const AUDIT_ACTOR_TYPES = ["USER", "CUSTOMER", "SYSTEM", "ANONYMOUS"] as const;
-
-export const AUDIT_RESOURCE_TYPES = [
-  "application",
-  "document",
-  "file",
-  "user",
-  "service",
-  "document_template",
-  "access_link",
-  "session",
-] as const;
-
-/**
- * Audit metadata'sında izin verilen üst düzey anahtarlar (SECURITY §8.1).
- * PII, token, şifre, IP, user-agent, dosya adı hiçbir anahtarda yer almaz.
- */
-export const AUDIT_METADATA_KEYS = [
-  "accessTokenId",
-  "changedFields",
-  "count",
-  "counts",
-  "fileCount",
-  "fileId",
-  "from",
-  "id",
-  "onBehalfOfCustomer",
-  "reason",
-  "requirementId",
-  "reviewId",
-  "serviceId",
-  "serviceKey",
-  "to",
-  "transitionCode",
-  "versionNumber",
-] as const;
-
 /**
  * Kalıcı başvuru silme (PHASE 10, D-116): sağlayıcıdaki her fiziksel versiyonun durumu. `DELETED` yalnızca
  * versiyona özgü listeleme ile YOKLUĞU doğrulanınca yazılır (silme yanıtı tek başına kanıt değildir).

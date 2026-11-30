@@ -80,7 +80,7 @@ Sayfa başlığı `text-2xl font-semibold tracking-tight` · bölüm başlığı
 ### 0.4 Form bileşenleri (`src/components/ui/`)
 - **Ortak görünüm** `field-styles.ts`: Input, Textarea, Select tetikleyicisi ve tarih seçici aynı yükseklik (h-10), kenar, hover, odak, disabled, read-only ve hata (`aria-invalid`) durumlarını paylaşır. Placeholder etiket yerine kullanılmaz; etiket `<label htmlFor>`.
 - **Select** `select.tsx` (Radix Select, mevcut `radix-ui` paketi; CSP: sunucu/hidrasyonda stilsiz yer tutucu, liste `<style>`'ına belge nonce'u — D-160): `role="combobox"` tetikleyici, klavye (↑/↓, Home/End, harfle arama), Escape, çakışmadan kaçınan konum, mobilde ekran içinde kalan liste. `SelectField` boş değerli seçeneği ("Tümü") iç değere eşler; form gönderiminde `name` ile gizli alana **birebir** aynı değer yazılır (sözleşme değişmez). Seçenek sayısı küçük olduğundan arama alanı yok.
-- **Tarih seçici** `date-picker.tsx` (Radix Popover + ARIA grid): Türkçe ay/gün adları, Pazartesi başlangıçlı hafta, bugün (Europe/Istanbul) ve seçili gün, ay/yıl düğmeleri, ←/→/↑/↓, Home/End, PageUp/PageDown (ay), Shift+PageUp/PageDown (yıl), "Bugün"/"Temizle". Değer `yyyy-mm-dd`, görünüm `gg.aa.yyyy`; min/max desteği. Elle yazma yok (mevcut kullanım: işlem geçmişi tarih aralığı).
+- **Tarih seçici** `date-picker.tsx` (Radix Popover + ARIA grid): Türkçe ay/gün adları, Pazartesi başlangıçlı hafta, bugün (Europe/Istanbul) ve seçili gün, ay/yıl düğmeleri, ←/→/↑/↓, Home/End, PageUp/PageDown (ay), Shift+PageUp/PageDown (yıl), "Bugün"/"Temizle". Değer `yyyy-mm-dd`, görünüm `gg.aa.yyyy`; min/max desteği. Elle yazma yok. **OD-32 sonrası kullanılan ekran yok** (tek kullanıcısı İşlem Geçmişi filtreleriydi); bileşen kodda duruyor, kaldırılması ayrı onaya bırakıldı (D-162).
 - **Sayı alanı**: tarayıcı spinner'ı CSS ile gizlenir; min/max/step, klavye ↑/↓, yapıştırma ve `inputMode="numeric"` korunur. Artır/azalt düğmesi eklenmez (tek kullanım: görüntüleyicide sayfaya git).
 - **Checkbox** `.cs-checkbox`: native `input[type=checkbox]` (semantik/form aynen), yalnızca görünüm.
 - **İlerleme** `.cs-progress`: native `<progress>`; belirsiz durumda kayan vurgu.
@@ -239,7 +239,7 @@ Tek paylaşılan bileşen `src/components/shared/logo.tsx`: "CS Global" metin lo
 
 - `lg+`: sol sabit sidebar (**248px**, PHASE 04), üst header (hesap menüsü: avatar + kullanıcı adı → "Çıkış Yap"), içerik alanında breadcrumb + sayfa başlığı + aksiyonlar.
 - `<lg`: header'da menü butonu → `Sheet` drawer.
-- Sidebar: Genel Bakış, Başvurular, İşlem Geçmişi (Hizmetler menüsü OD-31 ile kaldırıldı) — **iki hesap için aynı** (OD-24); rol bazlı menü yok. Çalışanlar, Ayarlar ve hesap sayfası **yok**.
+- Sidebar: Genel Bakış, Başvurular (Hizmetler menüsü OD-31, İşlem Geçmişi OD-32 ile kaldırıldı) — **iki hesap için aynı** (OD-24); rol bazlı menü yok. Çalışanlar, Ayarlar ve hesap sayfası **yok**.
 - Giriş ekranı: logo + kullanıcı adı + şifre + "Giriş yap". "Şifremi unuttum" / "Kayıt ol" **yok** (OD-11).
 - Başvuru listesi: tek liste; üstte statü sekmeleri/filtreleri: Tüm Başvurular · Evrak Bekleniyor · İncelemede · Düzeltme Bekleniyor · Evraklar Onaylandı · Başvuru İşlemde · Tamamlandı · İptal Edildi (OD-23).
 - Tablolar: sticky header, satır hover, `md` altında kart listesine dönüşüm veya tablo içinde yatay scroll.

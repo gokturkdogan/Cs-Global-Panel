@@ -86,7 +86,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
   const count = async (sql: string, params: unknown[] = []) =>
     (await owner.query<{ n: number }>(sql, params)).rows[0]!.n;
 
-  it("oluşturma: numara, ilk statü, katalogdan sıralı evrak snapshot'ı, geçmiş, token ve audit tek seferde", async () => {
+  it("oluşturma: numara, ilk statü, katalogdan sıralı evrak snapshot'ı, geçmiş ve token tek seferde", async () => {
     const result = await create();
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -180,27 +180,6 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
         [token],
       ),
     ).toBe(0);
-
-    const audit = await owner.query(
-      "SELECT action, actor_user_id, resource_type, metadata FROM audit_logs WHERE application_id = $1 ORDER BY id",
-      [created.applicationId],
-    );
-    expect(audit.rows.map((row) => row.action)).toEqual([
-      "APPLICATION_CREATED",
-      "ACCESS_LINK_CREATED",
-    ]);
-    expect(audit.rows[0].metadata).toEqual({ serviceKey: TEST_SERVICE_KEY });
-    expect(audit.rows[1].metadata).toEqual({ accessTokenId: tokenRow[0].id });
-    const serialized = JSON.stringify(audit.rows);
-    for (const secret of [
-      token,
-      tokenRow[0].token_hash,
-      "Çağla",
-      "+905321112233",
-      "example.invalid",
-    ]) {
-      expect(serialized).not.toContain(secret);
-    }
   });
 
   it("aynı gönderim tekrarlanırsa (sıralı ve eşzamanlı) tek başvuru; bilinçli ikinci başvuru serbest", async () => {
@@ -302,7 +281,6 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
     ["snapshot", schema.applicationDocumentRequirements],
     ["statü geçmişi", schema.applicationStatusHistory],
     ["token", schema.applicationAccessTokens],
-    ["audit", schema.auditLogs],
   ])(
     "%s yazılamazsa her şey geri alınır (başvuru, snapshot, token, sayaç)",
     async (_name, table) => {
@@ -368,7 +346,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
     }
   });
 
-  it("müşteri düzenleme: yalnızca bu başvuru, version/çakışma, değişen alanlar (değerler audit'te yok)", async () => {
+  it("müşteri düzenleme: yalnızca bu başvuru, version/çakışma, yalnızca değişen alan yazılır", async () => {
     const first = await create();
     const other = await create();
     if (!first.ok || !other.ok) throw new Error("setup");
@@ -405,12 +383,6 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
     expect(byId.get(other.data.applicationId)).toMatchObject({
       customer_phone_e164: "+905321112233",
     });
-    const audit = await owner.query(
-      "SELECT metadata FROM audit_logs WHERE application_id = $1 AND action = 'APPLICATION_UPDATED'",
-      [first.data.applicationId],
-    );
-    expect(audit.rows).toEqual([{ metadata: { changedFields: ["phone"] } }]);
-    expect(JSON.stringify(audit.rows)).not.toContain("4915123456789");
   });
 
   it("arama (Türkçe, telefon, e-posta, numara), filtre, sayfalama ve belirleyici sıra", async () => {
@@ -496,12 +468,12 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
     const applicationId = created.data.applicationId;
     const firstToken = created.data.accessTokenId!;
 
-    expect(await applications.revealAccessLink(db, actor, applicationId, env)).toEqual({
+    expect(await applications.revealAccessLink(db, applicationId, env)).toEqual({
       ok: true,
       data: { accessLink: created.data.accessLink, accessTokenId: firstToken },
     });
 
-    const share = await applications.prepareWhatsAppShare(db, actor, applicationId, env);
+    const share = await applications.prepareWhatsAppShare(db, applicationId, env);
     expect(share.ok).toBe(true);
     if (share.ok) {
       expect(share.data.whatsappUrl.startsWith("https://wa.me/905321112233?text=")).toBe(true);
@@ -544,11 +516,11 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
         expectedActiveTokenId: rotated.data.accessTokenId,
       }),
     ).toMatchObject({ ok: true });
-    expect(await applications.revealAccessLink(db, actor, applicationId, env)).toEqual({
+    expect(await applications.revealAccessLink(db, applicationId, env)).toEqual({
       ok: true,
       data: { accessLink: null, accessTokenId: null },
     });
-    expect(await applications.prepareWhatsAppShare(db, actor, applicationId, env)).toMatchObject({
+    expect(await applications.prepareWhatsAppShare(db, applicationId, env)).toMatchObject({
       ok: false,
       error: { code: "CONFLICT" },
     });
@@ -565,28 +537,6 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
       [applicationId],
     );
     expect(rows.rows.map((row) => row.revoke_reason)).toEqual(["ROTATED", "REVOKED", null]);
-    const actions = await owner.query(
-      "SELECT action FROM audit_logs WHERE application_id = $1 ORDER BY id",
-      [applicationId],
-    );
-    expect(actions.rows.map((row) => row.action)).toEqual([
-      "APPLICATION_CREATED",
-      "ACCESS_LINK_CREATED",
-      "ACCESS_LINK_VIEWED",
-      "ACCESS_LINK_SHARE_PREPARED",
-      "ACCESS_LINK_ROTATED",
-      "ACCESS_LINK_REVOKED",
-      "ACCESS_LINK_CREATED",
-    ]);
-    const auditText = JSON.stringify(
-      (
-        await owner.query("SELECT metadata FROM audit_logs WHERE application_id = $1", [
-          applicationId,
-        ])
-      ).rows,
-    );
-    expect(auditText).not.toContain("/b/");
-    expect(auditText).not.toContain("wa.me");
   });
 
   it("eşzamanlı yenileme ve iptal (aynı eski kimlik): yalnızca biri uygulanır, en fazla bir aktif bağlantı", async () => {
@@ -631,9 +581,10 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
     } finally {
       console.error = original;
     }
-    expect(
-      await applications.revealAccessLink(db, actor, created.data.applicationId, env),
-    ).toMatchObject({ ok: true, data: { accessLink: created.data.accessLink } });
+    expect(await applications.revealAccessLink(db, created.data.applicationId, env)).toMatchObject({
+      ok: true,
+      data: { accessLink: created.data.accessLink },
+    });
   });
 
   it("bozulmuş şifreli kopya veya yanlış anahtar: fail-closed, bağlantı dönmez", async () => {
@@ -648,14 +599,14 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
         encryptionKeys: new Map([[env.activeKeyId, Buffer.alloc(32, 7)]]),
       };
       expect(
-        await applications.revealAccessLink(db, actor, created.data.applicationId, wrongKeys),
+        await applications.revealAccessLink(db, created.data.applicationId, wrongKeys),
       ).toMatchObject({ ok: false, error: { code: "INTERNAL" } });
       await owner.query(
         "UPDATE application_access_tokens SET token_ciphertext = regexp_replace(token_ciphertext, ':[^:]+$', ':AAAAAAAAAAAAAAAAAAAAAA') WHERE application_id = $1",
         [created.data.applicationId],
       );
       expect(
-        await applications.revealAccessLink(db, actor, created.data.applicationId, env),
+        await applications.revealAccessLink(db, created.data.applicationId, env),
       ).toMatchObject({ ok: false, error: { code: "INTERNAL" } });
     } finally {
       console.error = original;
@@ -671,7 +622,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
       [created.data.applicationId, actor.userId],
     );
     const applicationId = created.data.applicationId;
-    expect(await applications.revealAccessLink(db, actor, applicationId, env)).toMatchObject({
+    expect(await applications.revealAccessLink(db, applicationId, env)).toMatchObject({
       ok: false,
       error: { code: "NOT_FOUND" },
     });

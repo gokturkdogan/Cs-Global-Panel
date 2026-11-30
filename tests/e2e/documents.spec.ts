@@ -113,18 +113,13 @@ test.describe("PDF yükleme (izole veritabanı)", () => {
     expect(html).not.toContain("applications/");
     expect(html).not.toContain(app.token);
 
-    // Metadata DB'de; nesne anahtarı UUID; dosya adı audit'e yazılmaz.
+    // Metadata DB'de; nesne anahtarı UUID (dosya adı anahtara yazılmaz).
     const file = await runtimeDb.query<{ blob_pathname: string; uploaded_by_actor_type: string }>(
       "SELECT blob_pathname, uploaded_by_actor_type FROM application_document_files WHERE application_id = $1 AND status = 'ACTIVE'",
       [app.applicationId],
     );
     expect(file.rows[0]!.uploaded_by_actor_type).toBe("CUSTOMER");
     expect(file.rows[0]!.blob_pathname).not.toContain("pasaport");
-    const audit = await runtimeDb.query(
-      "SELECT action, metadata FROM audit_logs WHERE application_id = $1",
-      [app.applicationId],
-    );
-    expect(JSON.stringify(audit.rows)).not.toContain("pasaport.pdf");
   });
 
   test("müşteri: aktif içerikli PDF ve PDF olmayan dosya reddedilir; anlaşılır mesaj, dosya kaydedilmez", async ({

@@ -2,7 +2,7 @@ import type pg from "pg";
 
 /**
  * Geçici (`test-` önekli) personel hesaplarını ve bunlara bağlı sentetik kayıtları FK sırasıyla siler.
- * Gerçek hesaplara ve onların kayıtlarına dokunulmaz; audit kayıtları silinmez (append-only).
+ * Gerçek hesaplara ve onların kayıtlarına dokunulmaz.
  *
  * Kullanım: integration global teardown (güvenlik ağı) ve hesap yaşam döngüsü testinin başlangıcı
  * (PHASE 12, SEC-13): izole modda bazı dosyalar geçici hesabı teardown'a kadar bırakır; yaşam döngüsü

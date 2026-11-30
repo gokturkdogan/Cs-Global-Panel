@@ -257,14 +257,6 @@ test.describe("görsel inceleme (izole)", () => {
     await page.goto(`/dashboard/applications/${cancelled.applicationId}`);
     await shot(page, testInfo, "21-application-detail-cancelled");
 
-    await page.goto("/dashboard/audit-logs");
-    await shot(page, testInfo, "12-audit-logs");
-    const dateTrigger = page.getByRole("button", { name: /Başlangıç tarihi/ });
-    if ((await dateTrigger.count()) > 0) {
-      await dateTrigger.first().click();
-      await shot(page, testInfo, "13-date-picker-open");
-      await page.keyboard.press("Escape");
-    }
     await page.goto("/dashboard/olmayan-sayfa");
     await shot(page, testInfo, "14-not-found");
 

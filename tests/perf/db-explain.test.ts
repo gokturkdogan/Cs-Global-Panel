@@ -6,8 +6,6 @@ import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { listApplications, getApplicationDetail } from "@/features/applications/queries";
-import { listAuditLogs } from "@/features/audit-logs/queries";
-import { parseAuditFilters } from "@/features/audit-logs/schemas";
 import { getCustomerPortalView } from "@/features/customer-portal/queries";
 import { queryDashboardOverview } from "@/features/dashboard/queries";
 import * as schema from "@/server/db/schema";
@@ -19,8 +17,8 @@ import { seedApplication } from "../support/portal-seed";
 /**
  * PHASE 11 (11.E) veritabanı sorgu analizi — YALNIZCA izole geçici veritabanı (`pnpm perf:db:isolated`).
  * Uygulamanın GERÇEK sorgu fonksiyonları çalıştırılır; üretilen SQL (Drizzle logger) yakalanır ve
- * sentetik veri setlerinde `EXPLAIN (ANALYZE, BUFFERS)` ile ölçülür: 100 / 1 000 / 10 000 başvuru,
- * 10 000 / 100 000 audit satırı. Büyük tablolarda sıralı tarama (Seq Scan) raporlanır. Neon'a dokunulmaz.
+ * sentetik veri setlerinde `EXPLAIN (ANALYZE, BUFFERS)` ile ölçülür: 100 / 1 000 / 10 000 başvuru
+ * (OD-32: audit tablosu yok). Büyük tablolarda sıralı tarama (Seq Scan) raporlanır. Neon'a dokunulmaz.
  */
 type Captured = { sql: string; params: unknown[] };
 
@@ -100,23 +98,6 @@ describe.runIf(isIsolatedTestDatabase())("PHASE 11 sorgu planları (sentetik, iz
     await owner.query("ANALYZE");
   }
 
-  async function growAudit(target: number) {
-    const { rows } = await owner.query<{ n: number }>("SELECT count(*)::int AS n FROM audit_logs");
-    const missing = target - rows[0]!.n;
-    if (missing <= 0) return;
-    await owner.query(
-      `INSERT INTO audit_logs (occurred_at, action, actor_type, actor_user_id, resource_type, resource_id, application_id)
-         SELECT now() - (g || ' seconds')::interval,
-                (ARRAY['APPLICATION_CREATED','DOCUMENT_UPLOADED','DOCUMENT_VIEWED','INTERNAL_NOTE_ADDED','APPLICATION_STATUS_CHANGED'])[1 + g % 5],
-                'USER', $2, 'application', a.id::text, a.id
-           FROM generate_series(1, $1::int) g
-           JOIN LATERAL (SELECT id FROM applications WHERE application_number LIKE 'CS-2095-%'
-                          ORDER BY application_number OFFSET (g % 1000) LIMIT 1) a ON true`,
-      [missing, userId],
-    );
-    await owner.query("ANALYZE");
-  }
-
   async function explain(name: string, run: () => Promise<unknown>) {
     captured = [];
     await run();
@@ -143,9 +124,7 @@ describe.runIf(isIsolatedTestDatabase())("PHASE 11 sorgu planları (sentetik, iz
         ...new Set(
           plans.flatMap((p) =>
             p.seqScans.filter((s) =>
-              /applications\)|audit_logs|application_document_requirements|application_document_files/.test(
-                s,
-              ),
+              /applications\)|application_document_requirements|application_document_files/.test(s),
             ),
           ),
         ),
@@ -154,24 +133,18 @@ describe.runIf(isIsolatedTestDatabase())("PHASE 11 sorgu planları (sentetik, iz
     };
   }
 
-  const sizes = [
-    { applications: 100, audit: 10_000 },
-    { applications: 1_000, audit: 10_000 },
-    { applications: 10_000, audit: 100_000 },
-  ];
+  const sizes = [{ applications: 100 }, { applications: 1_000 }, { applications: 10_000 }];
 
   it.each(sizes)(
-    "veri seti: $applications başvuru / $audit audit",
-    async ({ applications, audit }) => {
+    "veri seti: $applications başvuru",
+    async ({ applications }) => {
       await growApplications(applications);
-      await growAudit(audit);
       const sample = await owner.query<{ id: string; service_key: string }>(
         "SELECT id, service_key FROM applications WHERE application_number LIKE 'CS-2095-%' ORDER BY application_number LIMIT 1 OFFSET 7",
       );
       const appId = sample.rows[0]!.id;
       const portal = await seedApplication(owner, userId);
       const base = { status: "ALL", serviceKey: "", page: 1, pageSize: 20, q: "" } as const;
-      const audits = (raw: Record<string, string>) => parseAuditFilters(raw).filters;
       const reports = [
         await explain("dashboard", () => queryDashboardOverview(db)),
         await explain("applications:list", () => listApplications(db, base)),
@@ -191,16 +164,6 @@ describe.runIf(isIsolatedTestDatabase())("PHASE 11 sorgu planları (sentetik, iz
           listApplications(db, { ...base, q: "0533 000 0077" }),
         ),
         await explain("application:detail", () => getApplicationDetail(db, appId)),
-        await explain("audit:list", () => listAuditLogs(db, audits({}))),
-        await explain("audit:action", () =>
-          listAuditLogs(db, audits({ action: "INTERNAL_NOTE_ADDED" })),
-        ),
-        await explain("audit:application", () =>
-          listAuditLogs(db, audits({ applicationId: appId })),
-        ),
-        await explain("audit:date-range", () =>
-          listAuditLogs(db, audits({ from: "2020-01-01", to: "2030-01-01" })),
-        ),
         await explain("customer:portal", () =>
           getCustomerPortalView(db, {
             applicationId: portal.applicationId,
@@ -208,17 +171,7 @@ describe.runIf(isIsolatedTestDatabase())("PHASE 11 sorgu planları (sentetik, iz
           }),
         ),
       ];
-      // Keyset sayfalama: ikinci sayfa (ilk sayfanın son kaydından sonra).
-      const firstPage = await listAuditLogs(db, audits({}));
-      const lastId = firstPage.items.at(-1)?.id;
-      if (lastId !== undefined) {
-        reports.push(
-          await explain("audit:keyset-page2", () =>
-            listAuditLogs(db, audits({ after: String(lastId) })),
-          ),
-        );
-      }
-      results[`${applications}-apps_${audit}-audit`] = reports.map(
+      results[`${applications}-apps`] = reports.map(
         ({ name, queries, totalExecutionMs, seqScansOnLargeTables }) => ({
           name,
           queries,
@@ -226,8 +179,8 @@ describe.runIf(isIsolatedTestDatabase())("PHASE 11 sorgu planları (sentetik, iz
           seqScansOnLargeTables,
         }),
       );
-      results[`${applications}-apps_${audit}-audit_detail`] = reports;
-      expect(reports.length).toBeGreaterThan(10);
+      results[`${applications}-apps_detail`] = reports;
+      expect(reports).toHaveLength(9);
     },
     600_000,
   );

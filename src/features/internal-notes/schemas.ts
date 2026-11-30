@@ -5,7 +5,7 @@ import { plainText } from "@/features/workflow/schemas";
 import { messages } from "@/lib/messages";
 
 /**
- * Şirket içi not girdisi (PHASE 10, BR-120…BR-123, D-115). `.strict()`: yazar, görünürlük, statü veya audit
+ * Şirket içi not girdisi (PHASE 10, BR-120…BR-123, D-115). `.strict()`: yazar, görünürlük veya statü
  * alanı istemciden alınmaz — müşteriye görünürlük istemci bayrağıyla değil, ayrı tablo ve modül sınırıyla
  * belirlenir. Metin düz metindir (kontrol karakteri yok, satır sonları normalize).
  */

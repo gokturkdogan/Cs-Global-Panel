@@ -2,6 +2,16 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [OD-32 — İşlem Geçmişi (audit) kaldırıldı] — 2026-11-30 (Product Owner onayı bekliyor)
+- Product Owner talimatı (OD-32): ayrıntılı işlem kaydı tutulmaz; veritabanı yazma/compute ve büyümesi azaltılır.
+- Kaldırılanlar: "İşlem Geçmişi" menüsü ve `/dashboard/audit-logs` sayfası (adres artık panel içi 404), başvuru detayındaki "Bu Başvurunun İşlem Geçmişi" bağlantısı, `src/features/audit-logs`, `src/server/audit`, `src/server/db/schema/audit.ts`, `AUDIT_*` sabitleri, tüm `writeAuditLog` çağrıları (başvuru, bağlantı, iş akışı, evrak, yükleme, iç not, silme, giriş/çıkış) ve CLI (`auth:*`, `storage:*`) audit yazımları.
+- Dosya görüntüleme/indirme artık ek transaction ve görüntüleme penceresi sayacı yazmaz (her PDF isteğinde DB yazımı kalktı).
+- Migration **0014**: `audit_logs` tablosu (CASCADE olmadan) ve `audit_logs_block_mutation()` kaldırıldı — izole DB'de ve **development `neondb`'de uygulandı**; mevcut audit satırları silindi (geri alınamaz).
+- Kalıcı silme: tamamlanmış silme, başvuru satırının yokluğundan tanınır (D-162).
+- Korunanlar: statü geçmişi ("Başvuru geçmişi" ve müşteri zaman çizelgesi), evrak kararları, yorumlar, iç notlar, dosya versiyonları, bağlantı iptal bilgisi.
+- Bilinçli sonuç: giriş, bağlantı gösterme/paylaşma ve dosya görüntüleme/indirme için uygulama içi inceleme kanıtı yoktur (SECURITY §8, OPERATIONS_RUNBOOK §4.1).
+- Dokümanlar: DECISION_LOG (OD-32 ACCEPTED; D-162 Proposed; D-025/D-039/D-119/D-138 ve D-135 madde 6 Superseded), BUSINESS_RULES, STATE_TRANSITIONS, AUTHORIZATION_MATRIX, SECURITY, DATABASE_SCHEMA §4.13/§9.18, ARCHITECTURE ve diğerlerinde OD-32 notu; CLAUDE.md.
+
 ## [PHASE 13.2 — Complete Premium Visual Redesign (SVG, görsel statü ve ilerleme)] — 2026-11-29 (Product Owner görsel onayı bekliyor)
 - Yeni görsel kimlik (D-161 Proposed): lacivert kabuk ve kahraman yüzeyleri, canlı mavi vurgu (#2b54e0), mavi tonlu zemin, 16/24px kart köşeleri, katmanlı gölgeler, giriş/ışıltı hareketleri (`prefers-reduced-motion` korunur). Logo metin logo kaldı (OD-15).
 - Ortak görsel statü sistemi: `tone.ts` + `status-visuals.tsx` (her statü → etiket + ikon + ton; "Yüklendi" mavi, "İşlemde" mor); hap rozetler; evrak türü ikonları (`DocumentKindIcon`, özel `PassportIcon`); yerel SVG illüstrasyon seti (giriş, portal, boş durumlar, yükleme, tamamlanma, bağlantı, erişim hatası, 404).

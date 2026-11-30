@@ -26,7 +26,7 @@ type Notice = { readonly kind: "status" | "alert"; readonly text: string };
 
 /**
  * Müşteri bağlantısı yönetimi (BR-100…BR-107). Bağlantı varsayılan olarak gizlidir; "Göster" veya
- * "Kopyala" ile yalnızca o anda sunucudan çözülür (audit'lenir). İptal/yenileme onaylıdır ve
+ * "Kopyala" ile yalnızca o anda sunucudan çözülür. İptal/yenileme onaylıdır ve
  * istemcinin gördüğü aktif token kimliğiyle yapılır (eski onay yeni bağlantıyı etkileyemez).
  */
 export function AccessLinkCard({

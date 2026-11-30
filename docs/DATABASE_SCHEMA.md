@@ -2,7 +2,7 @@
 
 > PostgreSQL (Neon) + Drizzle ORM 0.45.4. **PHASE 02'de uygulandı:** şema `src/server/db/schema/*`, migration'lar `src/server/db/migrations/` (0000–0002). Uygulama ayrıntıları, invariant'lar ve yetkiler §9'da. Gerçek veritabanında doğrulama durumu: [PROJECT_STATE.md](PROJECT_STATE.md).
 > İş kuralları: [BUSINESS_RULES.md](BUSINESS_RULES.md) · State machine: [STATE_TRANSITIONS.md](STATE_TRANSITIONS.md) · Silme: BR-150…BR-155
-> Revizyon (2026-11-24, OD-01…OD-23): 23 → **17 tablo**. Değişiklik özeti §8'de. **PHASE 08 (migration 0005, D-102): 18 tablo** — `storage_quota_state` eklendi (§4.14), `application_document_files.storage_version_id` (§4.6). **PHASE 10 (migration 0007, D-115…D-117): 20 tablo** — `application_deletions` (§4.15), `application_deletion_objects` (§4.16), iç not idempotency (§4.9), silme koruma trigger'ı (§9.4). **PHASE 10.1 (migration 0008, D-121…D-126): 21 tablo**; PHASE 10.2 migration 0009 (`accounting_epoch`, §4.14); **PHASE 11 migration 0010 (D-138): yalnızca indeks** `audit_logs_occurred_at_id_idx` (§9.15) — `storage_write_attempts` (§4.17), `application_deletions.final_listing_started_at`, koruma v2 ve durum makinesi trigger'ları (§9.13).
+> Revizyon (2026-11-24, OD-01…OD-23): 23 → **17 tablo**. Değişiklik özeti §8'de. **PHASE 08 (migration 0005, D-102): 18 tablo** — `storage_quota_state` eklendi (§4.14), `application_document_files.storage_version_id` (§4.6). **PHASE 10 (migration 0007, D-115…D-117): 20 tablo** — `application_deletions` (§4.15), `application_deletion_objects` (§4.16), iç not idempotency (§4.9), silme koruma trigger'ı (§9.4). **PHASE 10.1 (migration 0008, D-121…D-126): 21 tablo**; PHASE 10.2 migration 0009 (`accounting_epoch`, §4.14); **PHASE 11 migration 0010 (D-138): yalnızca indeks** `audit_logs_occurred_at_id_idx` (§9.15) — `storage_write_attempts` (§4.17), `application_deletions.final_listing_started_at`, koruma v2 ve durum makinesi trigger'ları (§9.13). **OD-32 (migration 0014, D-162): 20 tablo** — `audit_logs` kaldırıldı (§4.13, §9.18).
 
 ## 1. Genel Kurallar
 
@@ -393,7 +393,10 @@ Parçalı yükleme oturumu (geçici). Alanlar: `id` (UUIDv4, sunucu), `applicati
 ### 4.16 `upload_session_chunks` (PHASE 12.2 — migration 0012)
 Geçici, **şifreli** parça içeriği (D-157): PK `(session_id, chunk_index)`, `size_bytes` (düz metin dilim 1…3 999 972), `sha256` (aktarılan şifreli gövdenin özeti — düz metin özeti değil), `nonce bytea` (12 bayt, CHECK; `(session_id, nonce)` benzersiz), `content bytea` (AES-256-GCM şifreli metin + 16 baytlık etiket; `octet_length(content) = size_bytes + 16`; `STORAGE EXTERNAL`), `created_at`. Anahtar hiçbir tabloda yoktur. Trigger `upload_session_chunks_guard_insert`: yalnızca süresi dolmamış OPEN oturuma; indeks < parça sayısı; boyut = beyan edilen boyuttan hesaplanan değer (3 999 972'lik dilimler). Runtime rolünün UPDATE yetkisi yoktur.
 
-### 4.13 `audit_logs`
+### 4.13 `audit_logs` (KALDIRILDI — OD-32)
+
+> **OD-32 (2026-11-30, migration 0014):** Tablo, `audit_logs_block_*` trigger'ları ve `audit_logs_block_mutation()` fonksiyonu kaldırıldı; uygulama ayrı işlem kaydı tutmaz. Aşağıdaki tanım geçmiş için korunur.
+
 | Kolon | Tip | Null | Not |
 |---|---|---|---|
 | `id` | bigint identity | ✗ | PK |
@@ -421,16 +424,16 @@ IP / user-agent / `ip_hash` / `request_id` kolonları **yoktur** (OD-09). Index:
 
 | İşlem | İçerik | Kilit |
 |---|---|---|
-| Başvuru oluştur | sayaç, başvuru (müşteri bilgileri dahil), snapshot, token, statü geçmişi, iç not, audit | sayaç satırı; `idempotency_key` |
-| Gönder (T1/T4) | başvuru, evrak statüleri, geçmiş, audit | `applications FOR UPDATE` + version |
-| Evrak kararı (D4–D6) | review (`file_id`), evrak statüsü, audit | `applications FOR SHARE` + requirement `FOR UPDATE` + aktif dosya eşleşmesi + version |
-| Statü geçişi (T2–T12) | başvuru, geçmiş, (T12: seçilen evraklar + review), (T7: devam eden yüklemeler `EXPIRED`), audit | `applications FOR UPDATE` + version |
+| Başvuru oluştur | sayaç, başvuru (müşteri bilgileri dahil), snapshot, token, statü geçmişi, iç not | sayaç satırı; `idempotency_key` |
+| Gönder (T1/T4) | başvuru, evrak statüleri, geçmiş | `applications FOR UPDATE` + version |
+| Evrak kararı (D4–D6) | review (`file_id`), evrak statüsü | `applications FOR SHARE` + requirement `FOR UPDATE` + aktif dosya eşleşmesi + version |
+| Statü geçişi (T2–T12) | başvuru, geçmiş, (T12: seçilen evraklar + review), (T7: devam eden yüklemeler `EXPIRED`) | `applications FOR UPDATE` + version |
 | Upload token | önceki pending'i `EXPIRED`, yeni `UPLOAD_PENDING` | requirement `FOR UPDATE` |
 | Upload claim | `UPLOAD_PENDING → VALIDATING` | file `FOR UPDATE` |
-| Aktivasyon | BR-45 kontrolü, eski ACTIVE → SUPERSEDED, yeni → ACTIVE + version_number, evrak statüsü (D1/D7/D9), audit | `applications FOR SHARE` → requirement `FOR UPDATE` → files |
-| Bağlantı yenile/iptal | eski token revoke (+ yeni token), audit | `applications FOR UPDATE` |
-| Silme aşama 1 | `deletion_requested_at`, aktif token revoke, devam eden yüklemeler `EXPIRED`, audit | `applications FOR UPDATE` |
-| Silme aşama 2 | başvuru satırını sil (CASCADE), audit | `applications FOR UPDATE` |
+| Aktivasyon | BR-45 kontrolü, eski ACTIVE → SUPERSEDED, yeni → ACTIVE + version_number, evrak statüsü (D1/D7/D9) | `applications FOR SHARE` → requirement `FOR UPDATE` → files |
+| Bağlantı yenile/iptal | eski token revoke (+ yeni token) | `applications FOR UPDATE` |
+| Silme aşama 1 | `deletion_requested_at`, aktif token revoke, devam eden yüklemeler `EXPIRED` | `applications FOR UPDATE` |
+| Silme aşama 2 | başvuru satırını sil (CASCADE) | `applications FOR UPDATE` |
 | Şablon mutasyonları (PHASE 05) | hizmet/evrak alanı, aktiflik, sıra, audit | `services FOR NO KEY UPDATE` → `service_document_requirements FOR UPDATE` + `version` (D-074) |
 | Başvuru snapshot'ı (PHASE 06 sözleşmesi) | aktif şablonların kopyası | `services FOR SHARE` (başvuru kilitlerinden önce) → şablonları belirleyici sırada oku |
 
@@ -474,7 +477,7 @@ Transaction içinde ağ çağrısı yok (storage ve PDF doğrulama dışarıda);
 | INV-10 | Snapshot/yorum/not başka başvuruya bağlanamaz; şablon değişikliği snapshot'ı etkilemez | Bileşik FK'lar; şablona yalnızca `SET NULL` referans | constraints |
 | INV-11 | Personel kullanıcı adı benzersiz, küçük harf; en fazla iki hesap (OD-24) | UNIQUE + CHECK `^[a-z0-9_.]{3,30}$` + `users_one_account_per_role` | auth |
 | INV-12 | IP/UA kalıcı tutulmaz | `sessions` CHECK `ip_address IS NULL AND user_agent IS NULL` + Better Auth hook | auth |
-| INV-13 | Audit değiştirilemez | Runtime: yalnızca SELECT+INSERT; trigger UPDATE/DELETE/TRUNCATE'i herkes için reddeder; metadata anahtar beyaz listesi | privileges |
+| ~~INV-13~~ | ~~Audit değiştirilemez~~ — **kaldırıldı (OD-32)** | Runtime: yalnızca SELECT+INSERT; trigger UPDATE/DELETE/TRUNCATE'i herkes için reddeder; metadata anahtar beyaz listesi | privileges |
 | INV-14 | Geçersiz FK reddedilir | Tüm FK'lar | constraints |
 | INV-15 | Silme bütünlüğü | Başvuru → alt kayıtlar CASCADE; hizmet/kullanıcı RESTRICT; audit'te FK yok | transactions-and-deletion |
 | INV-16 | Optimistic lock | `version >= 1` CHECK; desen §9.3 | constraints, concurrency |
@@ -488,7 +491,7 @@ Transaction içinde ağ çağrısı yok (storage ve PDF doğrulama dışarıda);
 | SELECT, INSERT, DELETE | `upload_session_chunks` (PHASE 12.2 — içerik güncellenemez) |
 | SELECT, INSERT, UPDATE | `users`, `accounts`, `services`, `service_document_requirements`, `application_number_counters`, `application_document_requirements`, `application_document_files`, `application_access_tokens`, `application_deletions`, `application_deletion_objects` (PHASE 10), `storage_write_attempts` (PHASE 10.1) |
 | SELECT, UPDATE | `storage_quota_state` (PHASE 08) |
-| SELECT, INSERT | `document_reviews`, `document_comments`, `application_internal_notes`, `application_status_history`, `audit_logs` |
+| SELECT, INSERT | `document_reviews`, `document_comments`, `application_internal_notes`, `application_status_history` (OD-32: `audit_logs` kaldırıldı) |
 | Hiçbiri | TRUNCATE, REFERENCES, TRIGGER, DDL, `drizzle` şeması, `public`'te CREATE, TEMP |
 
 Bu yetkiler sunucu tarafı yetkilendirmenin yerine geçmez: her erişim yine personel/müşteri oturumuyla uygulama katmanında denetlenir (AUTHORIZATION_MATRIX); müşteri yolu audit veya iç not okumaz.
@@ -541,6 +544,9 @@ Migration eklenmedi (5 migration, 17 tablo). Müşteri oturumu için tablo yoktu
 
 ### 9.17 OD-31 — migration 0013 (hizmet/şablon tablolarının kaldırılması)
 `0013_remove_service_tables.sql` (drizzle-kit üretimi; sıra elle düzeltildi — üretilen `DROP TABLE … CASCADE` bağlı FK'leri sessizce silip sonraki `DROP CONSTRAINT`'i başarısız kılardı; gereksiz `DISABLE ROW LEVEL SECURITY` satırları çıkarıldı): FK'ler, `applications_service_created_at_idx`, `applications.service_id`, `application_document_requirements.source_requirement_id` kaldırılır; `service_document_requirements` ve `services` **CASCADE olmadan** silinir (trigger ve GRANT'ler tabloyla düşer); `applications.service_key text NOT NULL` + CHECK + `(service_key, created_at DESC)` indeksi; `audit_logs_metadata_check` `serviceKey` anahtarıyla yeniden tanımlanır (geçmiş `serviceId` anahtarı geçerli kalır). **Kalıcı veri etkisi:** hizmet ve şablon satırları silinir. `service_key NOT NULL` boş `applications` gerektirir; değilse migration tümüyle geri alınır (sessiz varsayılan yok). `tests/unit/migrations.test.ts` izin listesine gerekçeyle eklendi. 21 tablo. **Development `neondb`'ye 2026-11-29'da Product Owner onayıyla uygulandı** (14 migration; önce: 3 hizmet + 12 şablon, başvuru 0; sonra: iki tablo yok, kalan 21 tablonun verisi değişmedi, audit 155 / son id 970; katalog denetimi 8/8). Geri alma: yeni migration ile tablolar boş olarak yeniden oluşturulabilir; silinen demo satırları geri gelmez (sağlayıcı geri yüklemesi dışında).
+
+### 9.18 OD-32 — migration 0014 (audit tablosunun kaldırılması, D-162)
+`0014_remove_audit_logs.sql` (drizzle-kit üretimi; üretilen `DROP TABLE … CASCADE` elle CASCADE'siz yapıldı — beklenmeyen bağımlılık migration'ı durdurur — ve yalnızca bu tabloya ait trigger fonksiyonu için `DROP FUNCTION audit_logs_block_mutation()` eklendi): `DROP TABLE "audit_logs"` (trigger'lar, indeksler, CHECK'ler ve runtime GRANT'ı tabloyla düşer). Uygulanmış 0001/0002/0010/0013 değiştirilmedi. **Kalıcı veri etkisi:** tüm audit satırları silinir (geri alınamaz; OD-27). İş tabloları etkilenmez. Doğrulama: izole veritabanında 15 migration sıfırdan uygulandı; `to_regclass('public.audit_logs')` ve `to_regprocedure('audit_logs_block_mutation()')` NULL (integration `privileges.test.ts`); unit `migrations.test.ts` CASCADE yokluğunu ve izin listesini denetler.
 
 ### 9.9 PHASE 09 — iş akışı (şema değişikliği yok)
 Migration eklenmedi (6 migration, 18 tablo). Kullanılanlar: `applications` (`status`, `status_changed_at`, `submitted_at`, `version`, `updated_by_user_id`), `application_document_requirements` (`status`, `version`), `document_reviews` (değiştirilemez; bileşik FK dosya → evrak → başvuru), `document_comments`, `application_status_history` (T7–T12 gerekçe CHECK; müşteri aktörü token FK), `application_document_files` (`REMOVED`, `EXPIRED`). Review/yorum/geçmiş tabloları runtime rolünde yalnızca SELECT+INSERT (append-only).

@@ -73,7 +73,7 @@ export default async function setup(): Promise<() => Promise<void>> {
 
 /**
  * Güvenlik ağı: yarıda kalan testlerden geriye geçici (`test-` önekli) hesap ve bunlara bağlı
- * kayıt kalmasın. Gerçek hesaplara ve onların kayıtlarına dokunulmaz. Audit kayıtları silinmez.
+ * kayıt kalmasın. Gerçek hesaplara ve onların kayıtlarına dokunulmaz.
  */
 async function teardown(): Promise<void> {
   const { owner } = resolveDatabaseUrls();

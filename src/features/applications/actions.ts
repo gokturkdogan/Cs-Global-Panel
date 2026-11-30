@@ -106,31 +106,21 @@ export async function updateCustomerInfoAction(input: unknown) {
 }
 
 export async function revealAccessLinkAction(input: unknown) {
-  const staff = await requireStaff();
+  await requireStaff();
   const parsed = applicationRefSchema.safeParse(input);
   if (!parsed.success) return validationFailure(fieldErrorsOf(parsed.error));
   const env = tokenEnv();
   if (env === null) return tokenConfigFailure();
-  return service.revealAccessLink(
-    getDb(),
-    { userId: staff.userId },
-    parsed.data.applicationId,
-    env,
-  );
+  return service.revealAccessLink(getDb(), parsed.data.applicationId, env);
 }
 
 export async function prepareWhatsAppShareAction(input: unknown) {
-  const staff = await requireStaff();
+  await requireStaff();
   const parsed = applicationRefSchema.safeParse(input);
   if (!parsed.success) return validationFailure(fieldErrorsOf(parsed.error));
   const env = tokenEnv();
   if (env === null) return tokenConfigFailure();
-  return service.prepareWhatsAppShare(
-    getDb(),
-    { userId: staff.userId },
-    parsed.data.applicationId,
-    env,
-  );
+  return service.prepareWhatsAppShare(getDb(), parsed.data.applicationId, env);
 }
 
 export async function revokeAccessLinkAction(input: unknown) {

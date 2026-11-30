@@ -12,7 +12,6 @@ import {
 import { MANUAL_DELETION_ERRORS, type DeletionErrorCode } from "@/config/statuses";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { messages } from "@/lib/messages";
-import { writeAuditLog } from "@/server/audit/log";
 import type { Database } from "@/server/db/client";
 import { CONCURRENCY_ERROR_CODES, pgErrorCode } from "@/server/db/errors";
 import {
@@ -21,7 +20,6 @@ import {
   applicationDeletions as deletions,
   applicationDocumentFiles as files,
   applications,
-  auditLogs,
   storageWriteAttempts as attempts,
 } from "@/server/db/schema";
 import { cancelOpenUploadSessions } from "@/features/documents/upload-sessions";
@@ -38,8 +36,8 @@ import type { ObjectVersion, StorageAdapter } from "@/server/storage/types";
  *
  *  1. Talep (kısa TX): başvuru `FOR UPDATE`, `expectedVersion`, başvuru numarası onayı (sunucuda), gerekçe →
  *     `deletion_requested_at` (müşteri erişimi + tüm iş akışı/yükleme/bağlantı mutasyonları anında kapanır),
- *     aktif bağlantı iptali (`APPLICATION_DELETION`), işlem kaydı, audit `APPLICATION_DELETION_REQUESTED`.
- *     Tekrar talep (iki personel aynı anda) → mevcut tek işlem döner, ikinci audit yazılmaz.
+ *     aktif bağlantı iptali (`APPLICATION_DELETION`), işlem kaydı.
+ *     Tekrar talep (iki personel aynı anda) → mevcut tek işlem döner.
  *  2. Bekleme kapısı (`settle_after`): talepten önce rezerve edilmiş yüklemelerin storage yazımlarının
  *     sonuçlanması beklenir (rezervasyon süresi + pay). Bu sürede storage çağrısı yapılmaz.
  *  3. Adım (kira altında; TX DIŞINDA ağ): başvuru öneki (`applications/{id}/`, sondaki ayraçla) listelenir
@@ -50,7 +48,7 @@ import type { ObjectVersion, StorageAdapter } from "@/server/storage/types";
  *  4. Sonlandırma (kısa TX): önek tamamen boş ve liste eksiksizse — başvuru + işlem kaydı kilidi, kalan
  *     yükleme yok, dosya kayıtları `blob_deleted_at` (kota yalnızca şimdi düşer; tek kaynak metadata
  *     olduğundan iki kez düşemez), kota kilidi, başvuru satırı silinir (CASCADE; DB trigger'ı doğrulanmamış
- *     silmeyi reddeder — D-117), audit `APPLICATION_DELETED`. Audit hatası → tamamı geri alınır.
+ *     silmeyi reddeder — D-117). Herhangi bir hata → tamamı geri alınır.
  *
  * Hata/kesinti: işlem kaydı ve envanter kalır; başvuru erişilemez kalır; personel "Silme İşlemini Sürdür"
  * ile güvenle devam eder. Arka plan işi/kuyruk/cron yoktur (sıfır maliyet).
@@ -102,11 +100,6 @@ export async function requestApplicationDeletion(
 
       // Talepten önce rezerve edilmiş yüklemeler: başvuru kilidi altında yeni rezervasyon oluşamaz
       // (rezervasyon başvuruyu kilitleyip silme işaretini kontrol eder) → en geç bitiş tam bilinir.
-      const [versioned] = await tx
-        .select({ value: count() })
-        .from(files)
-        .where(and(eq(files.applicationId, input.applicationId), isNotNull(files.versionNumber)));
-
       await tx
         .update(applications)
         .set({
@@ -148,16 +141,6 @@ export async function requestApplicationDeletion(
           revokedByUserId: staff.userId,
         })
         .where(and(eq(tokens.applicationId, input.applicationId), isNull(tokens.revokedAt)));
-      await writeAuditLog(tx, {
-        action: "APPLICATION_DELETION_REQUESTED",
-        actorType: "USER",
-        actorUserId: staff.userId,
-        resourceType: "application",
-        resourceId: input.applicationId,
-        applicationId: input.applicationId,
-        // BR-154: yalnızca sayı; gerekçe metni, ad, telefon, e-posta, dosya adı yazılmaz.
-        metadata: { fileCount: versioned?.value ?? 0 },
-      });
       return ok({ alreadyRequested: false });
     });
   } catch (error) {
@@ -207,14 +190,12 @@ export function applicationPrefix(applicationId: string): string {
  */
 export async function processApplicationDeletion(
   deps: DeletionDeps,
-  staff: Staff,
   input: { readonly applicationId: string },
 ): Promise<ActionResult<DeletionStepOutcome>> {
   const { db } = deps;
   const leaseId = randomUUID();
-  let lastError: DeletionErrorCode | null;
   try {
-    const rows = await db.execute<{ last_error: DeletionErrorCode | null }>(sql`
+    const rows = await db.execute<{ application_id: string }>(sql`
       UPDATE application_deletions d
          SET lease_id = ${leaseId},
              lease_expires_at = now() + make_interval(secs => ${DELETION_LEASE_SECONDS}),
@@ -225,17 +206,15 @@ export async function processApplicationDeletion(
          AND a.id = d.application_id
          AND a.deletion_requested_at IS NOT NULL
          AND (d.lease_expires_at IS NULL OR d.lease_expires_at <= now())
-      RETURNING d.last_error`);
-    const row = rows.rows[0];
-    if (row === undefined) return await whyNoLease(db, input.applicationId);
-    lastError = row.last_error;
+      RETURNING d.application_id`);
+    if (rows.rows[0] === undefined) return await whyNoLease(db, input.applicationId);
   } catch (error) {
     console.error("[deletion] Kira alınamadı", { code: pgErrorCode(error) ?? "unknown" });
     return fail({ code: "INTERNAL", message: messages.deletion.unavailable });
   }
 
   try {
-    const outcome = await runStep(deps, staff, input.applicationId, leaseId, lastError);
+    const outcome = await runStep(deps, input.applicationId, leaseId);
     return ok(outcome);
   } catch (error) {
     if (error instanceof LeaseLost) {
@@ -252,7 +231,11 @@ export async function processApplicationDeletion(
   }
 }
 
-/** Kira alınamadı: işlem başka istekte mi, tamamlanmış mı, hiç yok mu? */
+/**
+ * Kira alınamadı: işlem başka istekte mi, tamamlanmış mı? Silme kaydı varsa meşgul. Kayıt yoksa başvuru
+ * satırına bakılır: satır hâlâ duruyorsa silme talep edilmemiştir (bulunamadı); satır yoksa silme
+ * tamamlanmıştır (OD-32: ayrı bir "silindi" kaydı tutulmaz — başvurunun yokluğu tek kanıttır).
+ */
 async function whyNoLease(
   db: Database,
   applicationId: string,
@@ -263,14 +246,12 @@ async function whyNoLease(
     .where(eq(deletions.applicationId, applicationId))
     .limit(1);
   if (deletion !== undefined) return fail({ code: "CONFLICT", message: messages.deletion.busy });
-  const [done] = await db
-    .select({ id: auditLogs.id })
-    .from(auditLogs)
-    .where(
-      and(eq(auditLogs.applicationId, applicationId), eq(auditLogs.action, "APPLICATION_DELETED")),
-    )
+  const [application] = await db
+    .select({ id: applications.id })
+    .from(applications)
+    .where(eq(applications.id, applicationId))
     .limit(1);
-  return done !== undefined ? ok({ state: "DELETED" }) : notFound();
+  return application === undefined ? ok({ state: "DELETED" }) : notFound();
 }
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -287,10 +268,8 @@ async function holdLease(tx: Tx, applicationId: string, leaseId: string) {
 
 async function recordError(
   db: Database,
-  staff: Staff,
   applicationId: string,
   leaseId: string,
-  previous: DeletionErrorCode | null,
   error: DeletionErrorCode,
 ): Promise<void> {
   await db.transaction(async (tx) => {
@@ -299,22 +278,6 @@ async function recordError(
       .update(deletions)
       .set({ lastError: error })
       .where(eq(deletions.applicationId, applicationId));
-    // Yalnızca hata kategorisi değişince audit (her yeniden denemede gürültü yok).
-    if (previous !== error) {
-      const [pending] = await tx
-        .select({ value: count() })
-        .from(objects)
-        .where(and(eq(objects.applicationId, applicationId), eq(objects.state, "PENDING")));
-      await writeAuditLog(tx, {
-        action: "APPLICATION_DELETION_FAILED",
-        actorType: "USER",
-        actorUserId: staff.userId,
-        resourceType: "application",
-        resourceId: applicationId,
-        applicationId,
-        metadata: { reason: error, count: pending?.value ?? 0 },
-      });
-    }
   });
 }
 
@@ -332,10 +295,8 @@ async function dbClock(db: Database): Promise<Date> {
 
 async function runStep(
   deps: DeletionDeps,
-  staff: Staff,
   applicationId: string,
   leaseId: string,
-  lastError: DeletionErrorCode | null,
 ): Promise<DeletionStepOutcome> {
   const { db } = deps;
   let storage: StorageAdapter;
@@ -343,15 +304,13 @@ async function runStep(
     storage = await deps.storage();
   } catch (error) {
     const code = storageErrorCode(error);
-    await recordError(db, staff, applicationId, leaseId, lastError, code);
+    await recordError(db, applicationId, leaseId, code);
     return { state: "BLOCKED", error: code };
   }
 
   const prefix = applicationPrefix(applicationId);
-  let previousError = lastError;
   const stop = async (code: DeletionErrorCode): Promise<DeletionStepOutcome> => {
-    await recordError(db, staff, applicationId, leaseId, previousError, code);
-    previousError = code;
+    await recordError(db, applicationId, leaseId, code);
     return MANUAL_DELETION_ERRORS.includes(code)
       ? { state: "BLOCKED", error: code }
       : { state: "IN_PROGRESS", error: code };
@@ -383,7 +342,7 @@ async function runStep(
         listing = await list();
         continue;
       }
-      const done = await finalize(db, staff, applicationId, leaseId, listing.startedAt);
+      const done = await finalize(db, applicationId, leaseId, listing.startedAt);
       if (done === "DELETED") return { state: "DELETED" };
       if (done === "RELIST") {
         // Bir girişim listeleme başladıktan sonra çözüldü → yeni eksiksiz listeleme gerekir.
@@ -678,7 +637,6 @@ async function markAttempts(
 /** Kısa sonlandırma transaction'ı — yalnızca önek boş + liste eksiksiz doğrulandıktan sonra çağrılır. */
 async function finalize(
   db: Database,
-  staff: Staff,
   applicationId: string,
   leaseId: string,
   listingStartedAt: Date,
@@ -750,15 +708,6 @@ async function finalize(
         return "VERIFICATION_PENDING" as const;
       }
 
-      const [versioned] = await tx
-        .select({ value: count() })
-        .from(files)
-        .where(and(eq(files.applicationId, applicationId), isNotNull(files.versionNumber)));
-      const [physical] = await tx
-        .select({ value: count() })
-        .from(objects)
-        .where(and(eq(objects.applicationId, applicationId), eq(objects.isDeleteMarker, false)));
-
       // Kota: kullanım dosya metadata'sından hesaplanır; fiziksel yokluk doğrulandıktan sonra düşer.
       await tx
         .update(files)
@@ -774,17 +723,8 @@ async function finalize(
         })
         .where(eq(deletions.applicationId, applicationId));
       // CASCADE: evraklar, dosya kayıtları, kararlar, yorumlar, iç notlar, statü geçmişi, token'lar,
-      // silme kaydı ve envanter. audit_logs FK içermez → kalır (PII yok, BR-154).
+      // silme kaydı ve envanter.
       await tx.delete(applications).where(eq(applications.id, applicationId));
-      await writeAuditLog(tx, {
-        action: "APPLICATION_DELETED",
-        actorType: "USER",
-        actorUserId: staff.userId,
-        resourceType: "application",
-        resourceId: applicationId,
-        applicationId,
-        metadata: { fileCount: versioned?.value ?? 0, count: physical?.value ?? 0 },
-      });
       return "DELETED" as const;
     });
   } catch (error) {

@@ -99,6 +99,13 @@
       "when": 1795963113615,
       "tag": "0013_remove_service_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796017281703,
+      "tag": "0014_remove_audit_logs",
+      "breakpoints": true
     }
   ]
 }

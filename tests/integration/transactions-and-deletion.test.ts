@@ -120,7 +120,7 @@ describe("Drizzle transaction'ları (node-postgres + Neon pooler)", () => {
 });
 
 describe("silme davranışı (INV-15, BR-150…BR-155)", () => {
-  it("başvuru silinince tüm alt kayıtlar silinir; audit kayıtları kalır", async () => {
+  it("başvuru silinince tüm alt kayıtlar silinir", async () => {
     const applicationId = await createApplication(runtime, created, { userId });
     const requirementId = await createRequirement(runtime, applicationId);
     const file = await insertFile(runtime, {
@@ -147,11 +147,6 @@ describe("silme davranışı (INV-15, BR-150…BR-155)", () => {
       `INSERT INTO application_status_history (application_id, to_status, transition_code, actor_type, actor_user_id)
        VALUES ($1, 'AWAITING_DOCUMENTS', 'CREATE', 'USER', $2)`,
       [applicationId, userId],
-    );
-    await runtime.query(
-      `INSERT INTO audit_logs (action, actor_type, actor_user_id, resource_type, resource_id, application_id, metadata)
-       VALUES ('APPLICATION_DELETED', 'SYSTEM', NULL, 'application', $1::text, $1::uuid, '{"fileCount": 1}')`,
-      [applicationId],
     );
 
     // PHASE 10 (D-117): storage doğrulanmadan runtime rolü başvuru satırını silemez (D-102 koşulu).
@@ -200,10 +195,6 @@ describe("silme davranışı (INV-15, BR-150…BR-155)", () => {
       ]);
       expect(rows.rowCount, table).toBe(0);
     }
-    const audit = await owner.query("SELECT 1 FROM audit_logs WHERE application_id = $1", [
-      applicationId,
-    ]);
-    expect(audit.rowCount).toBe(1);
   });
 
   it("işlem yapmış kullanıcı silinemez (RESTRICT)", async () => {

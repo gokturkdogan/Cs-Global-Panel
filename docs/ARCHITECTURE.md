@@ -1,5 +1,7 @@
 # Teknik Mimari
 
+> **OD-32 (Product Owner, 2026-11-30):** Uygulama ayrı bir işlem kaydı (audit log) tutmaz; "İşlem Geçmişi" ekranı (`/dashboard/audit-logs`) ve `audit_logs` tablosu kaldırıldı (migration 0014, D-162). Bu dokümanda audit kayıtlarına, işlem geçmişi ekranına veya `DOCUMENT_VIEWED`/`USER_LOGIN` gibi olaylara yapılan atıflar **geçmiş içindir**; iş kayıtları (statü geçmişi, evrak kararları, yorumlar, iç notlar, bağlantı iptal bilgisi) geçerlidir.
+
 > Sürümler: [TECH_STACK.md](TECH_STACK.md) · API: [API_CONTRACTS.md](API_CONTRACTS.md) · Güvenlik: [SECURITY.md](SECURITY.md)
 > Revizyon 2026-11-24: OD-01…OD-23 doğrultusunda sadeleştirildi (OTP, e-posta, müşteri profili/eşleştirme, atama, arşiv, ayarlar, harici AV kaldırıldı).
 
@@ -81,7 +83,6 @@ sequenceDiagram
     S->>DB: application_access_tokens INSERT
     S->>DB: application_status_history INSERT (NULL → AWAITING_DOCUMENTS)
     S->>DB: application_internal_notes INSERT (varsa)
-    S->>DB: audit_logs INSERT (APPLICATION_CREATED, ACCESS_LINK_CREATED)
     S->>DB: COMMIT
     S-->>A: {applicationId, number, link, whatsappUrl}
     A-->>UI: Sonuç: başarı mesajı, ad-soyad, no, hizmet, bağlantı,<br/>Kopyala · WhatsApp ile Paylaş · Detaya git
@@ -122,14 +123,14 @@ Ek doğrulama adımı yoktur (OD-01). GET hiçbir veriyi değiştirmez (BR-105).
 | UI (RSC) | `src/app/**/page.tsx`, `src/features/*/components` | Veriyi DAL fonksiyonlarıyla okur; yalnızca DTO alır. |
 | UI (Client) | `"use client"` bileşenler | Yalnızca DTO / serileştirilebilir prop. Secret, DB, storage import edemez. |
 | Giriş noktaları | `src/features/*/actions.ts`, `src/app/**/route.ts` | Zod → aktör → yetki → servis → `ActionResult`. İş kuralı içermez. |
-| Servisler | `src/features/*/service.ts` | Transaction, guard, audit. `server-only`. |
+| Servisler | `src/features/*/service.ts` | Transaction, guard. `server-only`. (OD-32: audit yok) |
 | Domain (saf) | `src/features/*/domain/*.ts` | State machine'ler, tamamlanma hesapları, etiketler. I/O yok; unit test. |
 | Data access | `src/features/*/queries.ts` | Drizzle sorguları, DTO eşleme, `deletion_requested_at IS NULL` filtresi. `server-only`. |
-| Altyapı | `src/server/*` | Auth, DB, storage, PDF doğrulama, kripto, rate limit, audit, env. `server-only`. |
+| Altyapı | `src/server/*` | Auth, DB, storage, PDF doğrulama, kripto, rate limit, env. `server-only`. |
 
 ### DTO kuralı
 - Personel ve müşteri DTO'ları ayrı tipler ve ayrı sorgu fonksiyonlarıdır (`getStaffApplicationDetail`, `getCustomerPortalView`).
-- `src/features/portal/**` `application_internal_notes`, `audit_logs`, `users` şemalarını **import edemez** (ESLint `no-restricted-imports` — PHASE 01).
+- `src/features/portal/**` `application_internal_notes`, `users` şemalarını **import edemez** (ESLint `no-restricted-imports` — PHASE 01).
 - Sorgular açık kolon listesiyle yapılır.
 
 ## 6. Server Actions vs Route Handlers
@@ -175,7 +176,6 @@ Server Actions public endpoint kabul edilir; her action kendi kontrolünü yapar
     │   │   ├── error.tsx, not-found.tsx
     │   │   ├── applications/{page,new/page,[id]/page}.tsx
     │   │   ├── services/{page,new/page,[id]/page}.tsx
-    │   │   └── audit-logs/page.tsx                       # iki hesap eşit (OD-24)
     │   ├── (portal)/
     │   │   ├── b/[token]/route.ts
     │   │   ├── portal/{layout,page}.tsx
@@ -194,7 +194,6 @@ Server Actions public endpoint kabul edilir; her action kendi kontrolünü yapar
     │   ├── services/      {actions, service, queries, schemas, components}
     │   ├── documents/     {service, handlers, http, queries, components, domain/}   # PHASE 08 (actions PHASE 09)
     │   ├── portal/        {actions, service, queries, components}
-    │   └── audit/         {service, queries, components}
     ├── server/                    # Tümü `import 'server-only'`
     │   ├── env.ts
     │   ├── db/{client.ts, settings.ts, schema/*.ts, migrations/}   # PHASE 02
@@ -203,7 +202,6 @@ Server Actions public endpoint kabul edilir; her action kendi kontrolünü yapar
     │   ├── storage/{types, errors, config, b2, local-private, factory, quota}.ts   # PHASE 08 (D-097)
     │   ├── pdf/{pdf-checks, validation-worker, validate}.ts                      # PHASE 08 (D-099)
     │   ├── security/{crypto.ts, rate-limit.ts, headers.ts}
-    │   └── audit/log.ts
     └── lib/                       # İzomorfik saf yardımcılar
         ├── dates.ts, search.ts, phone.ts, result.ts, messages.ts, whatsapp.ts, utils.ts
         └── (upload-client.ts yok — PHASE 08: yükleme `PdfUpload` bileşeninde XHR ile uygulama route'una)
@@ -232,7 +230,7 @@ Server Actions public endpoint kabul edilir; her action kendi kontrolünü yapar
 | `/dashboard/applications/new` | Başvuru oluşturma + sonuç ekranı | Personel | ✅ | `requireStaff` | RSC + client form | no-store | Yüksek |
 | `/dashboard/applications/[id]` | Detay: müşteri bilgisi, evraklar, inceleme, yorum, not, geçmiş, bağlantı, geri alma/yeniden açma/silme | Personel | ✅ | `requireStaff` + kaynak kontrolü | RSC + client adalar | no-store | **Çok yüksek** |
 | ~~`/dashboard/services` · `/new` · `/[serviceId]`~~ (kaldırıldı — OD-31; hizmetler `src/config/service-catalog.ts`) | Hizmet listesi (arama, durum filtresi) · yeni hizmet · genel bilgiler + durum + evrak şablonları (PHASE 05 — uygulandı) | Personel | ✅ | `requireStaff` | RSC + client form | no-store | Düşük |
-| `/dashboard/audit-logs` | Genel işlem geçmişi | Personel | ✅ | `requireStaff` | RSC | no-store | Orta |
+| ~~`/dashboard/audit-logs`~~ | ~~Genel işlem geçmişi~~ — **kaldırıldı (OD-32)**; adres panel içi 404 | — | — | — | — | — | — |
 | `GET /b/[token]` | Token doğrula → cookie → 303 `/portal/<ctx>` (PHASE 07 — uygulandı) | Anonim | Token | Token geçerliliği | Route Handler | no-store | Token |
 | `/portal/[context]` | Müşteri paneli (PHASE 07 — uygulandı, salt okunur) | CUSTOMER | Portal cookie + URL bağlamı | Tek başvuru, `requireCustomerAccess` | RSC + küçük client adalar | no-store | **Çok yüksek** |
 | `/portal` | Bağlamsız eski adres: bilgi ekranı, oturum açmaz | Herkes | — | — | RSC | no-store | Yok |
@@ -346,21 +344,21 @@ Kurallar (D-016):
 - **Storage (OD-25, D-096, D-097):** `src/server/storage/{types,errors,config,b2,local-private,factory,quota}.ts`. Domain AWS SDK'yi bilmez; B2 adapter S3 API (path-style, `WHEN_REQUIRED` checksum, SSE-B2, sınırlı zaman aşımı/1 yeniden deneme, versiyona özgü silme); yerel private adapter yalnızca izole test/yerel geliştirme. Lazy yapılandırma: eksikse yalnızca dosya işlemleri 503.
 - **Yükleme (D-100, D-103):** `src/features/documents/{handlers,http,service,queries}.ts` + 4 Route Handler. Akış: köken → kimlik → Zod → başlık → rate limit → kilitsiz ön kontrol → eşzamanlılık slotu → sınırlı gövde okuma → izole PDF doğrulama → SHA-256 → TX1 rezervasyon (başvuru → evrak → dosyalar → `storage_quota_state` kilidi) → B2 PutObject (TX dışı) → TX2 aktivasyon (yeniden doğrulama, SUPERSEDED/ACTIVE, evrak statüsü, audit) → yanıt. Proxy matcher'ı `api/documents/`, `api/portal/`, `api/files/` yollarını dışlar (gövde tamponu/kesme).
 - **PDF doğrulama (D-099):** `src/server/pdf/{pdf-checks,validation-worker,validate}.ts`; worker `new Worker(...)` ile (Turbopack paketler), `pdfjs-dist` `serverExternalPackages`; worker env boş, bellek/süre sınırlı.
-- **Görüntüleme (D-104):** ayrı personel/müşteri route'ları; audit → `GetObject(key, versionId)` → akış; boyut kontrolü.
+- **Görüntüleme (D-104):** ayrı personel/müşteri route'ları; `GetObject(key, versionId)` → akış (OD-32: görüntüleme kaydı yok); boyut kontrolü.
 - **UI:** `PdfUpload` (XHR gerçek ilerleme, hydration sonrası etkin), `StaffDocumentCard` (aktif dosya, v, yükleyen, tarih, görüntüle/indir, değiştir onayı, geçmiş), müşteri `DocumentCard` (aktif dosya + yükle/değiştir), dashboard `StorageCapacityCard` (yalnızca DB).
 - **Bakım (D-105):** `scripts/storage/{verify,reconcile,cleanup,maintenance,common}.ts`, `scripts/env/configure-b2.ts`. Ücretli cron yok.
 - **Kilit sırası:** applications → application_document_requirements → application_document_files → storage_quota_state.
 
 ## PHASE 09 Notları (uygulandı)
 - **Domain:** `src/features/applications/domain/application-status.ts` (T1–T12 tablosu, guard'lar, `staffActions`), `src/features/documents/domain/document-status.ts` (karar, kaldırma), `transition-labels.ts` (etiketler).
-- **Mutasyonlar:** `src/features/workflow/service.ts` (tek transaction: başvuru kilidi → müşteri token/süre → sürüm → evraklar id sırasıyla → dosyalar → guard → yazma → geçmiş → audit). Personel: `workflow/actions.ts`; müşteri: `customer-portal/actions.ts` → `workflow/customer-entry.ts` (dar giriş noktası).
+- **Mutasyonlar:** `src/features/workflow/service.ts` (tek transaction: başvuru kilidi → müşteri token/süre → sürüm → evraklar id sırasıyla → dosyalar → guard → yazma → geçmiş). Personel: `workflow/actions.ts`; müşteri: `customer-portal/actions.ts` → `workflow/customer-entry.ts` (dar giriş noktası).
 - **Okuma:** `workflow/queries.ts` (inceleme geçmişi + dosya versiyonu, yorumlar, statü geçmişi + gerekçe, guard girdileri); müşteri portalı sorgusu yorumlar + herkese açık zaman çizelgesi ile genişletildi.
 - **UI:** personel `WorkflowPanel` (yalnızca matristeki aksiyonlar, pasifler nedenleriyle, onay + gerekçe; T12 evrak seçimi), `ReviewActions` (incelenen versiyon gösterilir), inceleme geçmişi, yorum formu, statü geçmişi; müşteri `SubmitPanel`, "incelemeye gönderildi" bilgisi, `RemoveFileButton`, yorumlar, süreç geçmişi.
 - Hiçbir iş akışı işlemi storage/PDF çağrısı yapmaz; yeni migration ve bağımlılık yok.
 
 ## PHASE 10 Notları (uygulandı)
-- **İç notlar:** `src/features/internal-notes/{schemas,service,queries,actions}.ts` + `components/` — `addInternalNote` tek transaction (başvuru kilidi → evrak kapsamı → idempotent INSERT → audit); ortak `src/server/idempotency/payload-hash.ts`. Müşteri modülleri içe aktaramaz (ESLint).
-- **İşlem geçmişi:** `src/features/audit-logs/{domain/labels,domain/url,schemas,queries,actions}.ts` + `components/` — salt okunur, keyset sayfalama, allowlist sunum; sayfa `/dashboard/audit-logs` (RSC, `searchParams`).
+- **İç notlar:** `src/features/internal-notes/{schemas,service,queries,actions}.ts` + `components/` — `addInternalNote` tek transaction (başvuru kilidi → evrak kapsamı → idempotent INSERT); ortak `src/server/idempotency/payload-hash.ts`. Müşteri modülleri içe aktaramaz (ESLint).
+- ~~**İşlem geçmişi:** `src/features/audit-logs/…`~~ — **kaldırıldı (OD-32, 2026-11-30)**: modül, sayfa ve `audit_logs` tablosu yok (migration 0014).
 - **Kalıcı silme:** `src/features/deletion/{schemas,service,queries,actions}.ts` + `components/`. Talep (kısa TX) → kiralı sınırlı adımlar (TX dışında storage: listeleme → sahiplik → envanter → versiyona özgü silme → doğrulama listelemesi) → sonlandırma (kısa TX: blob_deleted_at → kota kilidi → DELETE applications → audit). Yalnızca bu modül iş akışı dışında storage'a yazar/siler; `GetObject` kullanmaz. DB trigger'ı `applications_guard_delete` (D-117). Kilit sırası: applications → application_deletions → application_document_files → storage_quota_state.
 - Silme sürecindeki başvuru: personel sorguları (`deletion_requested_at IS NULL`) normal verileri döndürmez; detay sayfası yalnızca `getDeletionProgress` ile ilerleme gösterir; liste sayfasında `listDeletionQueue`.
 
@@ -373,7 +371,7 @@ Kurallar (D-016):
 - **Range (D-135):** `src/features/documents/domain/byte-range.ts` (saf ayrıştırıcı/politika), `src/server/storage/exact-length.ts` (uzunluk korumalı akış), `StorageAdapter.getObject(key, versionId, { range, signal })` (B2: `GetObject` `Range` + `VersionId`; yerel: `createReadStream({ start, end })`), `openDocumentFile(deps, actor, FileRequest)` sırası: kayıt + yetki → aralık kararı → sınıf bazlı rate limit → HEAD/416 (sağlayıcı yok) → audit → sağlayıcıdan yalnızca aralık → yanıt doğrulaması → akış. Route'lar `GET` + `HEAD` (aynı işleyici, `request.method`).
 - **Görüntüleyici (D-136):** `src/features/documents/components/pdf-viewer/` (`pdf-viewer-dialog.tsx` istemci düğme + Dialog, `pdf-viewer.tsx` tembel, `range-fetch.ts`, `pdf.worker.ts`). Müşteri tarafı aynı ortak bileşeni kullanır (müşteri ESLint sınırı korunur). `src/components/csp-nonce.tsx` her iki düzende.
 - **Ön-getirme (D-137):** yalnızca ana gezinme/breadcrumb; diğer `Link`'ler `prefetch={false}`. Ölçüm: PHASE 11 raporu.
-- **Veritabanı (D-138):** migration 0010 bileşik audit indeksi; başvuru sorgularına indeks eklenmedi (ölçüm).
+- **Veritabanı (D-138 — Superseded by OD-32):** migration 0010 bileşik audit indeksi (tabloyla birlikte 0014'te kaldırıldı); başvuru sorgularına indeks eklenmedi (ölçüm).
 - **Keep-alive / ısıtma sorgusu yok;** soğuk başlangıç kabul edilir (sağlayıcı ölçeklemesi).
 
 ## 12e. PHASE 12.1 — Kapsam sadeleştirmesi (OD-27)

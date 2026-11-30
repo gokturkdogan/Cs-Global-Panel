@@ -291,11 +291,11 @@ test.describe("parçalı yükleme (izole veritabanı)", () => {
     expect(record.records.filter((entry) => entry.kind === "chunk")).toHaveLength(2);
     expect(record.records.filter((entry) => entry.kind === "finalize")).toHaveLength(1);
     expect(record.records.filter((entry) => entry.kind === "session").length).toBeGreaterThan(0);
-    const audits = await runtimeDb.query(
-      "SELECT 1 FROM audit_logs WHERE application_id = $1 AND action = 'DOCUMENT_UPLOADED'",
+    const active = await runtimeDb.query(
+      "SELECT 1 FROM application_document_files WHERE application_id = $1 AND status = 'ACTIVE'",
       [app.applicationId],
     );
-    expect(audits.rowCount).toBe(1);
+    expect(active.rowCount).toBe(1);
   });
 
   test("HTTP sözleşmesi: köken, oturum, kapsam, boyut, uzunluk, özet ve içerik türü her uç noktada denetlenir", async ({

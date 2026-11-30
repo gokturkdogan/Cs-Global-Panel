@@ -61,8 +61,8 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
     employee = await ensure("employee");
   });
   afterAll(async () => {
-    await owner.query("DROP TRIGGER IF EXISTS test_fail_comment_audit ON audit_logs");
-    await owner.query("DROP FUNCTION IF EXISTS test_fail_comment_audit()");
+    await owner.query("DROP TRIGGER IF EXISTS test_fail_comment_insert ON document_comments");
+    await owner.query("DROP FUNCTION IF EXISTS test_fail_comment_insert()");
     await owner.query("DELETE FROM applications WHERE created_by_user_id = ANY($1::text[])", [
       createdUsers,
     ]);
@@ -229,13 +229,8 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
       count("SELECT count(*) AS n FROM document_comments WHERE application_id = $1", [
         applicationId,
       ]);
-    const audits = (applicationId: string) =>
-      count(
-        "SELECT count(*) AS n FROM audit_logs WHERE application_id = $1 AND action = 'DOCUMENT_COMMENT_ADDED'",
-        [applicationId],
-      );
 
-    it("aynı anahtar sıralı iki istek (yanıt kaybı sonrası tekrar): tek yorum, tek audit, aynı kimlik", async () => {
+    it("aynı anahtar sıralı iki istek (yanıt kaybı sonrası tekrar): tek yorum, aynı kimlik", async () => {
       const app = await seed();
       const key = randomUUID();
       const first = await comment(app.applicationId, key);
@@ -244,10 +239,9 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
       expect(retry).toMatchObject({ ok: true, data: { created: false } });
       if (first.ok && retry.ok) expect(retry.data.commentId).toBe(first.data.commentId);
       expect(await comments(app.applicationId)).toBe(1);
-      expect(await audits(app.applicationId)).toBe(1);
     });
 
-    it("aynı anahtar gerçek eşzamanlı istekler (kilit altında sıraya giren 4 bağlantı): tek yorum, tek audit", async () => {
+    it("aynı anahtar gerçek eşzamanlı istekler (kilit altında sıraya giren 4 bağlantı): tek yorum", async () => {
       const app = await seed();
       const key = randomUUID();
       const results = await raceUnderLock(
@@ -258,7 +252,6 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
       expect(results.filter((r) => r.ok && r.data.created)).toHaveLength(1);
       expect(results.filter((r) => r.ok && !r.data.created)).toHaveLength(3);
       expect(await comments(app.applicationId)).toBe(1);
-      expect(await audits(app.applicationId)).toBe(1);
     });
 
     it("aynı anahtar farklı başvurularda eşzamanlı (başvuru kilidi ayrı → veritabanı UNIQUE devrede): tek yorum, diğeri çakışma", async () => {
@@ -288,7 +281,6 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
       });
       expect((await comment(app.applicationId, randomUUID(), "İlk metin")).ok).toBe(true);
       expect(await comments(app.applicationId)).toBe(2);
-      expect(await audits(app.applicationId)).toBe(2);
     });
 
     it("başka personel aynı anahtarı kullanırsa çakışma (sonuç ifşa edilmez); yetkisiz/silinmekte başvuruda tekrar reddedilir", async () => {
@@ -307,13 +299,13 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
       });
     });
 
-    it("audit yazılamazsa tamamı geri alınır; aynı anahtarla güvenli tekrar tek yorum oluşturur", async () => {
+    it("yazma başarısızsa hiçbir şey kalmaz; aynı anahtarla güvenli tekrar tek yorum oluşturur", async () => {
       const app = await seed();
       const key = randomUUID();
-      await owner.query(`CREATE OR REPLACE FUNCTION test_fail_comment_audit() RETURNS trigger LANGUAGE plpgsql AS $$
-        BEGIN IF NEW.action = 'DOCUMENT_COMMENT_ADDED' AND NEW.application_id = '${app.applicationId}' THEN RAISE EXCEPTION 'test audit failure'; END IF; RETURN NEW; END $$`);
+      await owner.query(`CREATE OR REPLACE FUNCTION test_fail_comment_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN IF NEW.application_id = '${app.applicationId}' THEN RAISE EXCEPTION 'test insert failure'; END IF; RETURN NEW; END $$`);
       await owner.query(
-        "CREATE TRIGGER test_fail_comment_audit BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE FUNCTION test_fail_comment_audit()",
+        "CREATE TRIGGER test_fail_comment_insert BEFORE INSERT ON document_comments FOR EACH ROW EXECUTE FUNCTION test_fail_comment_insert()",
       );
       try {
         expect(await comment(app.applicationId, key)).toMatchObject({
@@ -322,15 +314,14 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
         });
         expect(await comments(app.applicationId)).toBe(0);
       } finally {
-        await owner.query("DROP TRIGGER IF EXISTS test_fail_comment_audit ON audit_logs");
-        await owner.query("DROP FUNCTION IF EXISTS test_fail_comment_audit()");
+        await owner.query("DROP TRIGGER IF EXISTS test_fail_comment_insert ON document_comments");
+        await owner.query("DROP FUNCTION IF EXISTS test_fail_comment_insert()");
       }
       expect(await comment(app.applicationId, key)).toMatchObject({
         ok: true,
         data: { created: true },
       });
       expect(await comments(app.applicationId)).toBe(1);
-      expect(await audits(app.applicationId)).toBe(1);
     });
   });
 
@@ -365,12 +356,6 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
         [passport],
       );
       expect(reviews.rows).toEqual([{ file_id: v1 }]);
-      expect(
-        await count(
-          "SELECT count(*) AS n FROM audit_logs WHERE application_id = $1 AND action = 'DOCUMENT_APPROVAL_INVALIDATED'",
-          [app.applicationId],
-        ),
-      ).toBe(1);
       // v1'e verilen yeni karar reddedilir (aktif dosya değil).
       const stale = await workflow.reviewDocument(
         db,
@@ -421,12 +406,6 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
       expect(
         await count(
           "SELECT count(*) AS n FROM application_status_history WHERE application_id = $1 AND transition_code = 'APPROVE_DOCUMENTS'",
-          [app.applicationId],
-        ),
-      ).toBe(1);
-      expect(
-        await count(
-          "SELECT count(*) AS n FROM audit_logs WHERE application_id = $1 AND action = 'APPLICATION_STATUS_CHANGED'",
           [app.applicationId],
         ),
       ).toBe(1);

@@ -203,8 +203,7 @@ test.describe("müşteri portalı (izole veritabanı)", () => {
     (
       await db.query(
         `SELECT a.status, a.version, a.updated_at, (SELECT array_agg(t.revoked_at ORDER BY t.created_at) FROM application_access_tokens t WHERE t.application_id = a.id) AS tokens,
-              (SELECT array_agg(r.status ORDER BY r.sort_order) FROM application_document_requirements r WHERE r.application_id = a.id) AS docs,
-              (SELECT count(*)::int FROM audit_logs WHERE application_id = a.id) AS audits
+              (SELECT array_agg(r.status ORDER BY r.sort_order) FROM application_document_requirements r WHERE r.application_id = a.id) AS docs
        FROM applications a WHERE a.id = $1`,
         [applicationId],
       )

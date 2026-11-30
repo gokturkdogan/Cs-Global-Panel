@@ -1,4 +1,4 @@
-/** Bu projenin public şemasındaki tablolar (DATABASE_SCHEMA.md — 21 tablo). */
+/** Bu projenin public şemasındaki tablolar (DATABASE_SCHEMA.md — 20 tablo). */
 export const EXPECTED_TABLES: readonly string[] = [
   "users",
   "sessions",
@@ -14,7 +14,6 @@ export const EXPECTED_TABLES: readonly string[] = [
   "application_status_history",
   "application_access_tokens",
   "rate_limit_buckets",
-  "audit_logs",
   "storage_quota_state",
   "application_deletions",
   "application_deletion_objects",

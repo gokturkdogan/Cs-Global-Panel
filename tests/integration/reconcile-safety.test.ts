@@ -210,7 +210,6 @@ describe.runIf(isIsolatedTestDatabase())(`mutabakat ↔ silme — ${ISOLATION_SK
     ).toBe(true);
     return processApplicationDeletion(
       { db, storage: async () => storage },
-      { userId: admin },
       {
         applicationId,
       },
@@ -349,11 +348,8 @@ describe.runIf(isIsolatedTestDatabase())(`mutabakat ↔ silme — ${ISOLATION_SK
     }
   });
 
-  it("R5: iki eşzamanlı mutabakat → eski sonuç yeninin üzerine yazmaz (tek uygulama, tek audit)", async () => {
+  it("R5: iki eşzamanlı mutabakat → eski sonuç yeninin üzerine yazmaz (tek uygulama)", async () => {
     await freshUntracked();
-    const auditBefore = await count(
-      "SELECT count(*) AS n FROM audit_logs WHERE action = 'STORAGE_RECONCILED'",
-    );
     const ga = gate();
     const gb = gate();
     const a = reconcileStorage(runtime, storage, {
@@ -377,9 +373,6 @@ describe.runIf(isIsolatedTestDatabase())(`mutabakat ↔ silme — ${ISOLATION_SK
     const second = await b;
     expect(first).toMatchObject({ applied: true });
     expect(second).toMatchObject({ applied: false, stale: true });
-    expect(
-      await count("SELECT count(*) AS n FROM audit_logs WHERE action = 'STORAGE_RECONCILED'"),
-    ).toBe(auditBefore + 1);
   });
 
   it("R6: envanter sayfalaması ortasında sağlayıcı hatası / eksik liste → kesin hesap sayılmaz, kota durumu değişmez", async () => {
@@ -438,7 +431,6 @@ describe.runIf(isIsolatedTestDatabase())(`mutabakat ↔ silme — ${ISOLATION_SK
       const step = () =>
         processApplicationDeletion(
           { db, storage: async () => storage },
-          { userId: admin },
           {
             applicationId: app.applicationId,
           },

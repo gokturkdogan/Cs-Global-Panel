@@ -5,7 +5,7 @@ import { messages } from "@/lib/messages";
 
 /**
  * İş akışı girdileri (PHASE 09). Hepsi `.strict()`: aktör, rol, statü, hedef statü, dosya yaşam döngüsü,
- * storage anahtarı veya audit metadata'sı istemciden alınmaz (mass assignment yok). Serbest metinler düz
+ * veya storage anahtarı istemciden alınmaz (mass assignment yok). Serbest metinler düz
  * metindir: satır sonları normalize edilir, kontrol karakterleri (satır sonu/sekme hariç) reddedilir;
  * HTML olarak hiçbir yerde render edilmez (React metni).
  */

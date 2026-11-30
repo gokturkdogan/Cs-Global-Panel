@@ -1,5 +1,7 @@
 # Tehdit Modeli
 
+> **OD-32 (Product Owner, 2026-11-30):** Uygulama ayrı bir işlem kaydı (audit log) tutmaz; "İşlem Geçmişi" ekranı (`/dashboard/audit-logs`) ve `audit_logs` tablosu kaldırıldı (migration 0014, D-162). Bu dokümanda audit kayıtlarına, işlem geçmişi ekranına veya `DOCUMENT_VIEWED`/`USER_LOGIN` gibi olaylara yapılan atıflar **geçmiş içindir**; iş kayıtları (statü geçmişi, evrak kararları, yorumlar, iç notlar, bağlantı iptal bilgisi) geçerlidir.
+
 > Revizyon: 2026-11-24 (OD-01…OD-23 sonrası). Tehdit kimlikleri statü geçişleriyle (T1–T12) çakışmaması için `T01…` → **`TM-01…`** olarak yeniden adlandırıldı. Yöntem: varlık + güven sınırı analizi, STRIDE, OWASP Top 10 eşlemesi.
 > Olasılık / Etki: Düşük · Orta · Yüksek · Kritik. **Kalan risk**, önlemler uygulandıktan sonraki değerlendirmedir.
 > Kullanıcının kabul ettiği ürün kararları riskleri ortadan kaldırmaz; aşağıdaki "Production blocker" sütunu gerçek müşteri verisi kullanımından önce ne gerektiğini gösterir.

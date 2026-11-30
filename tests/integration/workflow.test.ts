@@ -336,22 +336,6 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       "REOPEN_CANCELLED",
     ]);
     expect(hist.rows.find((r) => r.transition_code === "CANCEL")!.reason).toBe("Müşteri vazgeçti");
-    // Audit: yorum/gerekçe metni, token yok.
-    const audit = await owner.query(
-      "SELECT action, metadata FROM audit_logs WHERE application_id = $1",
-      [app.applicationId],
-    );
-    const serialized = JSON.stringify(audit.rows);
-    expect(serialized).not.toMatch(/vazgeçti|okunaklı/);
-    expect(audit.rows.map((r) => r.action)).toEqual(
-      expect.arrayContaining([
-        "APPLICATION_SUBMITTED",
-        "APPLICATION_RESUBMITTED",
-        "DOCUMENT_APPROVED",
-        "DOCUMENT_REVISION_REQUESTED",
-        "APPLICATION_STATUS_CHANGED",
-      ]),
-    );
     // Müşteri zaman çizelgesi: yalnızca statü + tarih.
     const after = await getCustomerPortalView(db, {
       applicationId: app.applicationId,
@@ -435,11 +419,12 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       [passport],
     );
     expect(reviewsRows.rows).toEqual([{ decision: "APPROVED", file_id: v1 }]);
-    const audit = await owner.query(
-      "SELECT 1 FROM audit_logs WHERE application_id = $1 AND action = 'DOCUMENT_APPROVAL_INVALIDATED'",
-      [app.applicationId],
+    // BR-48: yeni versiyon önceki onayı devralmaz.
+    const passportState = await owner.query<{ status: string }>(
+      "SELECT status FROM application_document_requirements WHERE id = $1",
+      [passport],
     );
-    expect(audit.rowCount).toBe(1);
+    expect(passportState.rows[0]!.status).not.toBe("APPROVED");
   });
 
   // ------------------------------------------------------------------ eşzamanlılık
@@ -668,12 +653,11 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
     if (staffOpen.ok) await staffOpen.file.stream?.cancel();
     expect(
       await owner
-        .query(
-          "SELECT 1 FROM audit_logs WHERE application_id = $1 AND action = 'DOCUMENT_DELETED'",
-          [app.applicationId],
-        )
-        .then((r) => r.rowCount),
-    ).toBe(1);
+        .query<{ status: string }>("SELECT status FROM application_document_files WHERE id = $1", [
+          file,
+        ])
+        .then((r) => r.rows[0]!.status),
+    ).toBe("REMOVED");
 
     // İncelemede kaldırma yok (personel dahil); düzeltmede zorunlu evrak REVISION_REQUIRED'da kalır, isteğe bağlı NOT_UPLOADED olur.
     await upload(app.customer, passport);
@@ -711,7 +695,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
     ).toMatchObject({ ok: true, data: { status: "NOT_UPLOADED" } });
   });
 
-  it("müşteriye görünür yorum: personel ekler, müşteri görür, audit'te metin yok; başka başvuruya sızmaz", async () => {
+  it("müşteriye görünür yorum: personel ekler, müşteri görür; başka başvuruya sızmaz", async () => {
     const a = await seed();
     const b = await seed();
     const result = await workflow.addCustomerComment(
@@ -753,11 +737,6 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       tokenId: b.tokenId,
     });
     expect(viewB!.comments).toEqual([]);
-    const audit = await owner.query(
-      "SELECT metadata FROM audit_logs WHERE application_id = $1 AND action = 'DOCUMENT_COMMENT_ADDED'",
-      [a.applicationId],
-    );
-    expect(JSON.stringify(audit.rows)).not.toContain("ulaştı");
     expect((await appState(a.applicationId)).status).toBe("AWAITING_DOCUMENTS");
   });
 
@@ -830,7 +809,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
     expect(await activeFile(req!)).toBeDefined();
   });
 
-  it("geçmiş/audit yazılamazsa (işlem içi hata) tüm mutasyon geri alınır", async () => {
+  it("geçmiş yazılamazsa (işlem içi hata) tüm mutasyon geri alınır", async () => {
     const app = await seed();
     for (const id of app.reqIds) await upload(app.customer, id);
     await owner.query("UPDATE applications SET version = 2147483647 WHERE id = $1", [

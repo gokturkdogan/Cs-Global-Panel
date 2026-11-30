@@ -28,7 +28,6 @@ const EXPECTED_PRIVILEGES: Record<string, Privilege[]> = {
   document_comments: ["SELECT", "INSERT"],
   application_internal_notes: ["SELECT", "INSERT"],
   application_status_history: ["SELECT", "INSERT"],
-  audit_logs: ["SELECT", "INSERT"],
   rate_limit_buckets: ["SELECT", "INSERT", "UPDATE", "DELETE"],
   // PHASE 08: tek satırlık kota kilidi/mutabakat durumu — ekleme/silme yok.
   storage_quota_state: ["SELECT", "UPDATE"],
@@ -170,9 +169,6 @@ describe("runtime rolü — en az yetki (D-054)", () => {
     ["tablo silemez", "DROP TABLE application_number_counters", "42501"],
     ["tablo değiştiremez", "ALTER TABLE applications ADD COLUMN intruder int", "42501"],
     ["TRUNCATE yapamaz", "TRUNCATE rate_limit_buckets", "42501"],
-    ["audit kaydını güncelleyemez", "UPDATE audit_logs SET action = 'TAMPERED'", "42501"],
-    ["audit kaydını silemez", "DELETE FROM audit_logs", "42501"],
-    ["audit trigger'ını kapatamaz", "ALTER TABLE audit_logs DISABLE TRIGGER ALL", "42501"],
     ["migration kayıtlarını okuyamaz", "SELECT * FROM drizzle.__drizzle_migrations", "42501"],
     [
       "değiştirilemez inceleme kaydını güncelleyemez",
@@ -216,63 +212,13 @@ describe("runtime rolü — en az yetki (D-054)", () => {
     );
     expect(rows.rows.every((row) => !row.has)).toBe(true);
   });
-
-  it("audit kaydı ekleyebilir ve okuyabilir (geri alınan transaction — kalıcı test kaydı yok)", async () => {
-    await runtime.query("BEGIN");
-    try {
-      const inserted = await runtime.query<{ id: string }>(
-        `INSERT INTO audit_logs (action, actor_type, resource_type, metadata)
-         VALUES ('TEST_EVENT', 'SYSTEM', 'session', '{"count": 1}') RETURNING id`,
-      );
-      expect(inserted.rows[0]!.id).toBeDefined();
-      const read = await runtime.query("SELECT 1 FROM audit_logs WHERE id = $1", [
-        inserted.rows[0]!.id,
-      ]);
-      expect(read.rowCount).toBe(1);
-    } finally {
-      await runtime.query("ROLLBACK");
-    }
-  });
 });
 
-describe("audit_logs değiştirilemezliği (INV-13)", () => {
-  it("tablo sahibi rol için de UPDATE/DELETE/TRUNCATE trigger ile engellenir (geri alınan transaction — kalıcı test kaydı yok)", async () => {
-    // Satır düzeyi trigger'ın tetiklenmesi için en az bir kayıt gerekir; kayıt yalnızca bu transaction'da
-    // vardır ve ROLLBACK ile kaybolur (ortak veritabanına kalıcı yazım yok — D-086).
-    await owner.query("BEGIN");
-    try {
-      await owner.query(
-        "INSERT INTO audit_logs (action, actor_type, resource_type, metadata) VALUES ('TEST_EVENT', 'SYSTEM', 'session', '{}'::jsonb)",
-      );
-      const rejects = async (statement: string) => {
-        await owner.query("SAVEPOINT attempt");
-        await expect(owner.query(statement)).rejects.toThrow(/yalnızca eklemeye açıktır/);
-        await owner.query("ROLLBACK TO SAVEPOINT attempt");
-      };
-      await expect(
-        owner.query("UPDATE audit_logs SET action = 'TAMPERED' WHERE false"),
-      ).resolves.toBeDefined();
-      await rejects("UPDATE audit_logs SET action = 'TAMPERED'");
-      await rejects("DELETE FROM audit_logs");
-      await rejects("TRUNCATE audit_logs");
-    } finally {
-      await owner.query("ROLLBACK");
-    }
-  });
-
-  it.each([
-    ["e-posta", '{"email": "a@example.invalid"}'],
-    ["telefon", '{"phone": "+905550000001"}'],
-    ["token", '{"token": "x"}'],
-    ["IP", '{"ip": "192.0.2.1"}'],
-    ["dizi", "[]"],
-  ])("izinli olmayan metadata reddedilir: %s", async (_label, metadata) => {
-    await expectPgError(
-      runtime.query(
-        "INSERT INTO audit_logs (action, actor_type, resource_type, metadata) VALUES ('TEST_EVENT', 'SYSTEM', 'session', $1::jsonb)",
-        [metadata],
-      ),
-      "23514",
+describe("OD-32: audit tablosu yok", () => {
+  it("audit_logs tablosu ve trigger fonksiyonu veritabanında bulunmaz", async () => {
+    const rows = await owner.query<{ tbl: string | null; fn: string | null }>(
+      "SELECT to_regclass('public.audit_logs')::text AS tbl, to_regprocedure('audit_logs_block_mutation()')::text AS fn",
     );
+    expect(rows.rows[0]).toEqual({ tbl: null, fn: null });
   });
 });

@@ -80,8 +80,7 @@ describe.runIf(isIsolatedTestDatabase())(`müşteri portalı — ${ISOLATION_SKI
   const state = async (applicationId: string) =>
     (
       await owner.query(
-        `SELECT a.status, a.version, a.updated_at, (SELECT json_agg(json_build_object('id', t.id, 'revoked', t.revoked_at) ORDER BY t.created_at) FROM application_access_tokens t WHERE t.application_id = a.id) AS tokens,
-              (SELECT count(*)::int FROM audit_logs WHERE application_id = a.id) AS audits
+        `SELECT a.status, a.version, a.updated_at, (SELECT json_agg(json_build_object('id', t.id, 'revoked', t.revoked_at) ORDER BY t.created_at) FROM application_access_tokens t WHERE t.application_id = a.id) AS tokens
        FROM applications a WHERE a.id = $1`,
         [applicationId],
       )

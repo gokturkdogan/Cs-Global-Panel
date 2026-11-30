@@ -28,7 +28,7 @@ import {
 
 /**
  * PHASE 11 sayfa ve PDF performans ölçümü (D-134). YALNIZCA izole veritabanı. Sentetik veri:
- * 100 başvuru (5 hizmet, 3 evrak), 1 000 audit satırı ve bir müşteri başvurusuna gerçek yükleme hattından
+ * 100 başvuru (5 hizmet, 3 evrak) ve bir müşteri başvurusuna gerçek yükleme hattından
  * geçen 4 sentetik PDF. Soğuk = yeni tarayıcı bağlamı (HTTP önbelleği boş); sıcak = aynı bağlamda tekrar.
  */
 const isolated = isIsolatedTestDatabase();
@@ -62,12 +62,6 @@ async function bulkSeed(db: pg.Client, userId: string) {
        SELECT a.id, t.title, true, t.ord * 10, 'NOT_UPLOADED'
          FROM applications a CROSS JOIN (VALUES ('Pasaport', 1), ('Fotoğraf', 2), ('Banka Dökümü', 3)) AS t(title, ord)
         WHERE a.application_number LIKE 'CS-2094-%'`,
-  );
-  await db.query(
-    `INSERT INTO audit_logs (action, actor_type, actor_user_id, resource_type, resource_id, application_id)
-       SELECT 'APPLICATION_CREATED', 'USER', $1, 'application', a.id::text, a.id
-         FROM applications a CROSS JOIN generate_series(1, 10) WHERE a.application_number LIKE 'CS-2094-%'`,
-    [userId],
   );
 }
 
@@ -244,13 +238,12 @@ test.describe("PHASE 11 performans ölçümü (izole)", () => {
           url: "/dashboard/applications/new",
           ready: heading("Yeni Başvuru"),
         },
-        { name: "audit-logs", url: "/dashboard/audit-logs", ready: heading("İşlem Geçmişi") },
       ];
 
       const results: Record<string, unknown> = {
         label: PERF_LABEL,
         project,
-        dataset: { applications: 101, auditRows: "≥1000", pdfs: PDF_CASES },
+        dataset: { applications: 101, pdfs: PDF_CASES },
       };
 
       // Sunucu soğuk: build sonrası ilk istek (bu projenin ilk gezinmesi).

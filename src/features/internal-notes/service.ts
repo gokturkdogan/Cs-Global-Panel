@@ -4,7 +4,6 @@ import { and, eq, isNull } from "drizzle-orm";
 
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { messages } from "@/lib/messages";
-import { writeAuditLog } from "@/server/audit/log";
 import type { Database } from "@/server/db/client";
 import { CONCURRENCY_ERROR_CODES, pgErrorCode } from "@/server/db/errors";
 import {
@@ -17,7 +16,7 @@ import { textPayloadHash } from "@/server/idempotency/payload-hash";
 /**
  * Şirket içi not ekleme (PHASE 10, BR-120…BR-123, D-115). Yalnızca personel; iki hesap eşit (OD-24).
  * Tek transaction: başvuru `FOR UPDATE` (silme sürecinde değil) → evrak kapsamı → idempotent INSERT
- * (`ON CONFLICT (idempotency_key) DO NOTHING`) → audit `INTERNAL_NOTE_ADDED { id }` (not metni YOK).
+ * (`ON CONFLICT (idempotency_key) DO NOTHING`).
  * Not her başvuru statüsünde eklenebilir (BR-120…123 statü kısıtı koymaz); statü değişmez. Düzenleme ve
  * silme yoktur; notlar yalnızca kalıcı başvuru silmede başvuruyla birlikte silinir (BR-123, BR-152).
  */
@@ -81,18 +80,6 @@ export async function addInternalNote(
         }
         return ok({ noteId: existing.id, created: false });
       }
-      await writeAuditLog(tx, {
-        action: "INTERNAL_NOTE_ADDED",
-        actorType: "USER",
-        actorUserId: staff.userId,
-        resourceType: "application",
-        resourceId: input.applicationId,
-        applicationId: input.applicationId,
-        metadata: {
-          id: inserted.id,
-          ...(input.requirementId ? { requirementId: input.requirementId } : {}),
-        },
-      });
       return ok({ noteId: inserted.id, created: true });
     });
   } catch (error) {

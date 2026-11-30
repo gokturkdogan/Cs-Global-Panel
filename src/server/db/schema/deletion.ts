@@ -27,11 +27,11 @@ import { auditTimestamps, inList, timestamptz } from "./helpers";
 /**
  * Kalıcı başvuru silme işlemi (PHASE 10, D-116; BR-150…BR-155). Başvuru başına en fazla bir kayıt
  * (PK = başvuru). Silme ilerlemesi süreç belleğinde değil burada tutulur: süreç çökse de kaldığı yerden
- * sürdürülür. Başvuru satırıyla birlikte (son aşamada) CASCADE silinir; audit kayıtları kalır.
+ * sürdürülür. Başvuru satırıyla birlikte (son aşamada) CASCADE silinir.
  * - `settle_after`: devam eden yüklemelerin storage yazımlarının sonuçlanması için en erken envanter zamanı.
  * - `lease_*`: aynı anda tek adım çalışır (iki personel / iki sekme); süre dolunca başkası devralır.
  * - `storage_verified_at`: başvuru önekinde hiçbir fiziksel versiyon kalmadığı doğrulandı.
- * - Gerekçe personel içidir; audit'e yazılmaz ve başvuruyla birlikte silinir.
+ * - Gerekçe personel içidir ve başvuruyla birlikte silinir.
  */
 export const applicationDeletions = pgTable(
   "application_deletions",

@@ -21,7 +21,6 @@ import {
 import { customerStillAllowed, type FileActor } from "@/features/documents/service";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { messages } from "@/lib/messages";
-import { writeAuditLog } from "@/server/audit/log";
 import type { Database } from "@/server/db/client";
 import { CONCURRENCY_ERROR_CODES, pgErrorCode } from "@/server/db/errors";
 import { textPayloadHash } from "@/server/idempotency/payload-hash";
@@ -39,7 +38,7 @@ import {
  * BR-50…BR-62, BR-44, BR-120…BR-123). Her işlem tek transaction:
  *   başvuru `FOR UPDATE` (silme sürecinde değil) → müşteri: token aktif + oturum süresi (kilit altında)
  *   → sürüm (`expectedVersion`) → evraklar `FOR UPDATE` (id sırasıyla) → dosyalar → guard'lar (saf
- *   domain) → yazma → statü geçmişi → audit (aynı transaction; biri başarısızsa tamamı geri alınır).
+ *   domain) → yazma → statü geçmişi (aynı transaction; biri başarısızsa tamamı geri alınır).
  * Kilit sırası (BR-91, D-074): applications → application_document_requirements →
  * application_document_files. Transaction içinde storage/ağ çağrısı yok; PDF baytı okunmaz.
  * Statü geçişleri manueldir (BR-61); hedef statü istemciden alınmaz.
@@ -74,12 +73,6 @@ async function guarded<T>(label: string, run: () => Promise<ActionResult<T>>) {
 }
 
 function historyActor(actor: WorkflowActor) {
-  return actor.kind === "STAFF"
-    ? ({ actorType: "USER", actorUserId: actor.userId } as const)
-    : ({ actorType: "CUSTOMER", actorAccessTokenId: actor.tokenId } as const);
-}
-
-function auditActor(actor: WorkflowActor) {
   return actor.kind === "STAFF"
     ? ({ actorType: "USER", actorUserId: actor.userId } as const)
     : ({ actorType: "CUSTOMER", actorAccessTokenId: actor.tokenId } as const);
@@ -234,20 +227,6 @@ export function submitApplication(
         code,
         submitted: true,
       });
-      await writeAuditLog(tx, {
-        action: code === "SUBMIT" ? "APPLICATION_SUBMITTED" : "APPLICATION_RESUBMITTED",
-        ...auditActor(actor),
-        resourceType: "application",
-        resourceId: input.applicationId,
-        applicationId: input.applicationId,
-        metadata: {
-          from: app.status,
-          to: "UNDER_REVIEW",
-          transitionCode: code,
-          count: moving.length,
-          onBehalfOfCustomer: actor.kind === "STAFF",
-        },
-      });
       return ok({ status: "UNDER_REVIEW" as const, version });
     }),
   );
@@ -327,20 +306,6 @@ export function reviewDocument(
         })
         .where(eq(requirements.id, input.requirementId))
         .returning({ version: requirements.version });
-      await writeAuditLog(tx, {
-        action: input.decision === "APPROVED" ? "DOCUMENT_APPROVED" : "DOCUMENT_REVISION_REQUESTED",
-        ...auditActor(actor),
-        resourceType: "document",
-        resourceId: input.requirementId,
-        applicationId: owner.applicationId,
-        metadata: {
-          requirementId: input.requirementId,
-          fileId: input.fileId,
-          reviewId: review!.id,
-          from: req.status,
-          to: target,
-        },
-      });
       return ok({ status: target, version: updated!.version, reviewId: review!.id });
     }),
   );
@@ -423,14 +388,6 @@ export function transitionApplication(
         code: input.code,
         reason: rule.reasonRequired ? input.reason!.trim() : null,
       });
-      await writeAuditLog(tx, {
-        action: "APPLICATION_STATUS_CHANGED",
-        ...auditActor(actor),
-        resourceType: "application",
-        resourceId: input.applicationId,
-        applicationId: input.applicationId,
-        metadata: { from: app.status, to: target, transitionCode: input.code },
-      });
       return ok({ status: target, version });
     }),
   );
@@ -482,17 +439,14 @@ export function revertForRevision(
         }
       }
       for (const doc of input.documents) {
-        const [review] = await tx
-          .insert(reviews)
-          .values({
-            applicationId: input.applicationId,
-            requirementId: doc.requirementId,
-            fileId: doc.fileId,
-            decision: "REVISION_REQUIRED",
-            customerMessage: doc.customerMessage,
-            reviewedByUserId: staff.userId,
-          })
-          .returning({ id: reviews.id });
+        await tx.insert(reviews).values({
+          applicationId: input.applicationId,
+          requirementId: doc.requirementId,
+          fileId: doc.fileId,
+          decision: "REVISION_REQUIRED",
+          customerMessage: doc.customerMessage,
+          reviewedByUserId: staff.userId,
+        });
         await tx
           .update(requirements)
           .set({
@@ -501,21 +455,6 @@ export function revertForRevision(
             version: sql`${requirements.version} + 1`,
           })
           .where(eq(requirements.id, doc.requirementId));
-        await writeAuditLog(tx, {
-          action: "DOCUMENT_REVISION_REQUESTED",
-          ...auditActor(actor),
-          resourceType: "document",
-          resourceId: doc.requirementId,
-          applicationId: input.applicationId,
-          metadata: {
-            requirementId: doc.requirementId,
-            fileId: doc.fileId,
-            reviewId: review!.id,
-            from: "APPROVED",
-            to: "REVISION_REQUIRED",
-            transitionCode: "REVERT_FOR_REVISION",
-          },
-        });
       }
       const version = await changeApplicationStatus(tx, actor, {
         applicationId: input.applicationId,
@@ -523,19 +462,6 @@ export function revertForRevision(
         to: "REVISION_REQUIRED",
         code: "REVERT_FOR_REVISION",
         reason: input.reason.trim(),
-      });
-      await writeAuditLog(tx, {
-        action: "APPLICATION_STATUS_CHANGED",
-        ...auditActor(actor),
-        resourceType: "application",
-        resourceId: input.applicationId,
-        applicationId: input.applicationId,
-        metadata: {
-          from: app.status,
-          to: "REVISION_REQUIRED",
-          transitionCode: "REVERT_FOR_REVISION",
-          count: input.documents.length,
-        },
       });
       return ok({ status: "REVISION_REQUIRED" as const, version });
     }),
@@ -612,21 +538,6 @@ export function removeDocumentFile(
         })
         .where(eq(requirements.id, file.requirementId))
         .returning({ version: requirements.version });
-      await writeAuditLog(tx, {
-        action: "DOCUMENT_DELETED",
-        ...auditActor(actor),
-        resourceType: "file",
-        resourceId: input.fileId,
-        applicationId: file.applicationId,
-        metadata: {
-          fileId: input.fileId,
-          requirementId: file.requirementId,
-          versionNumber: locked.versionNumber,
-          from: req.status,
-          to: after,
-          ...(actor.kind === "STAFF" ? { onBehalfOfCustomer: true } : {}),
-        },
-      });
       return ok({ status: after, version: updated!.version });
     }),
   );
@@ -639,12 +550,12 @@ export const commentPayloadHash = textPayloadHash;
 
 /**
  * Müşteriye görünür yorum (BR-120…BR-123): yalnızca personel; düz metin; düzenleme/silme yok; statü
- * değiştirmez. Silme sürecindeki başvuruya eklenemez. Audit metadata'sına yorum metni yazılmaz.
+ * değiştirmez. Silme sürecindeki başvuruya eklenemez.
  *
  * Idempotency (PHASE 09.1, D-113): istemci her mantıksal yorum işlemi için bir `idempotencyKey` üretir ve
  * tekrarlarda korur. Yetki/başvuru kontrolü HER istekte önce yapılır; ardından `INSERT … ON CONFLICT
  * (idempotency_key) DO NOTHING` — eşzamanlı tekrarlar veritabanında tek satıra iner. Anahtar zaten
- * kullanılmışsa: aynı kapsam + aynı metin → mevcut sonuç (`created: false`, yeni yorum/audit yok);
+ * kullanılmışsa: aynı kapsam + aynı metin → mevcut sonuç (`created: false`, yeni yorum yok);
  * farklı kapsam veya metin → genel `CONFLICT` (başka işlemin sonucu ifşa edilmez). Metin üzerinden
  * global tekilleştirme yapılmaz: aynı metin yeni anahtarla yeni yorumdur.
  */
@@ -700,17 +611,6 @@ export function addCustomerComment(
         }
         return ok({ commentId: existing.id, created: false });
       }
-      await writeAuditLog(tx, {
-        action: "DOCUMENT_COMMENT_ADDED",
-        ...auditActor(actor),
-        resourceType: "application",
-        resourceId: input.applicationId,
-        applicationId: input.applicationId,
-        metadata: {
-          id: inserted.id,
-          ...(input.requirementId ? { requirementId: input.requirementId } : {}),
-        },
-      });
       return ok({ commentId: inserted.id, created: true });
     }),
   );

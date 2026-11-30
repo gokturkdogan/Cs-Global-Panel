@@ -26,7 +26,7 @@
 | Enumeration | Tek tip hata: "Kullanıcı adı veya şifre hatalı." Better Auth var olmayan kullanıcıda da şifre hash'ler (zamanlama farkı yok — kaynak koddan doğrulandı; aynı yanıt testli). |
 | Şifre hash | Better Auth varsayılanı **scrypt** (`hashPassword` — CLI aynı fonksiyonu kullanır). Düz şifre hiçbir yerde saklanmaz/loglanmaz. |
 | Şifre politikası | Min **8**, maks 128 (OD-22); baş/son boşluk yok; kullanıcı adını içeremez; en az 4 farklı karakter; iki hesabın şifreleri farklı (CLI, diğer hesabın hash'iyle karşılaştırır). 12+ karakterlik rastgele şifre önerilir. |
-| Şifre sıfırlama | Yalnızca yerel CLI `pnpm auth:reset-password` (gizli giriş, tekrar): hash günceller, **yalnızca o hesabın** tüm oturumlarını siler (BR-135), audit `USER_PASSWORD_SET` + `USER_SESSIONS_REVOKED {count}`. Uygulama içinde şifre değişimi yok. |
+| Şifre sıfırlama | Yalnızca yerel CLI `pnpm auth:reset-password` (gizli giriş, tekrar): hash günceller, **yalnızca o hesabın** tüm oturumlarını siler (BR-135); silinen oturum sayısı yalnızca komut çıktısında gösterilir (OD-32: audit yok). Uygulama içinde şifre değişimi yok. |
 | E-posta alanı | Better Auth zorunlu kılar; kişisel veri değil: `<id>@staff.invalid` (CHECK ile zorunlu, değişmez — TD-05 çözüldü). E-posta gönderimi yok. |
 | Oturum süresi | `expiresIn = 7 gün`, `disableSessionRefresh: true` → kullanımla **uzamaz** (2 gün eski oturumda tekrarlı doğrulamayla `expires_at` değişmediği testli). Hareketsizlik zaman aşımı ve "beni hatırla" yok. |
 | Oturum doğrulama | Cookie cache **kapalı**; her istekte veritabanından doğrulama (iptal/sıfırlama anında etkili). Değiştirilmiş, süresi dolmuş, silinmiş oturum reddedilir (testli). |
@@ -63,7 +63,7 @@ export async function requireStaff() { const s = await getCurrentStaff(); if (!s
 - **Tekrar görüntüleme:** `AES-256-GCM` (authenticated encryption), 96-bit rastgele IV, 128-bit tag, biçim `v1:<keyId>:<iv>:<ct>:<tag>` (base64url parçalar). **AAD (PHASE 06, D-080): `cs-access-token:v1:<applicationId>:<tokenId>`** — şifreli kopya başka başvuruya veya token satırına taşınırsa çözülmez.
 - **Anahtarlar:** `ACCESS_TOKEN_HMAC_KEY`, `ACCESS_TOKEN_ENCRYPTION_KEYS` (JSON `{"k1":"<base64 32B>"}`), `ACCESS_TOKEN_ENCRYPTION_ACTIVE_KEY_ID` — yalnızca sunucu env'inde, ortam başına ayrı değer, DB'de değil, repoda değil.
 - **Rotasyon:** yeni şifreleme anahtarı ekle → aktif ID değiştir → yeniden şifreleme script'i → eskiyi kaldır. HMAC anahtarı rotasyonu tüm bağlantıların yenilenmesini gerektirir (yalnızca sızıntıda).
-- Düz token: DB'de yok; uygulama logu, audit, hata mesajı, analytics'te yok. Yalnızca yetkili personel isteğinde sunucuda çözülür ve yanıt olarak döner (`ACCESS_LINK_VIEWED` audit'i, token'sız).
+- Düz token: DB'de yok; uygulama logu, hata mesajı, analytics'te yok. Yalnızca yetkili personel isteğinde sunucuda çözülür ve yanıt olarak döner (OD-32: gösterme kaydedilmez).
 
 ### 3.3 Yaşam döngüsü
 | Olay | Etki |
@@ -80,7 +80,7 @@ Tek aktif bağlantı: DB partial unique index + `applications FOR UPDATE` (OD-18
 1. PHASE 12.1 (D-141): `GET /b/[token]` yalnızca veritabanısız genel ara sayfadır (oturum yok). Açık giriş `POST /b/enter`: köken kontrolü → token biçim kontrolü (veritabanından önce) → `HMAC(token)` ile arama → `revoked_at IS NULL` ve başvuru silinme sürecinde değil → geçerli token başına 30/saat (D-150; geçersiz token sayaç satırı üretmez). *İstemci kimliğine (IP) dayalı sınır TD-04 çözülene kadar uygulanmaz — hosting edge koruması (D-093, PB-01).*
 2. Geçerliyse: **müşteri oturum cookie'si** set edilir ve `303 → APP_URL/portal/<bağlam>` (D-087, D-090). Token adres çubuğunda kalmaz (ilk URL tarayıcı geçmişinde kalabilir). Geçici yapılandırma/veritabanı hatası → `303 /link-unavailable`.
 3. Geçersizse: `303 → /link-invalid` — "Bu bağlantı geçerli değil. Lütfen CS Global ile iletişime geçin." Geçersiz/iptal/silinmiş arasında ayrım yapılmaz; token hata mesajında yer almaz.
-4. GET/HEAD veritabanına erişmez, oturum açmaz, hiçbir veriyi değiştirmez ve audit kaydı oluşturmaz (BR-105) — cookie saklayan önizleme botları da müşteri verisine ulaşamaz (D-141). Ara sayfa ikinci faktör değildir: bağlantıyı ele geçiren ve bilinçli POST yapan istemci erişir (PB-04).
+4. GET/HEAD veritabanına erişmez, oturum açmaz, hiçbir veriyi değiştirmez ve kayıt oluşturmaz (BR-105) — cookie saklayan önizleme botları da müşteri verisine ulaşamaz (D-141). Ara sayfa ikinci faktör değildir: bağlantıyı ele geçiren ve bilinçli POST yapan istemci erişir (PB-04).
 
 **Müşteri oturumu (D-032, D-088 — PHASE 07'de uygulandı):** `__Host-cs_portal` cookie'si (yerel http'de `cs_portal`, `Secure` yok); değer = `base64url(payload).base64url(HMAC-SHA256(CUSTOMER_SESSION_SECRET, payloadPart))`; `payload = { v:1, typ:"cs-portal", aid: applicationId, tid: accessTokenId, ctx: bağlamKimliği, iat, exp: iat + 7 gün }`. `HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800`. **Uzatılmaz.**
 - Her müşteri isteğinde (`requireCustomerAccess(context)`): imza (timing-safe) → şema + `exp` (sunucuda) → URL bağlamı = `ctx` → DB'den `tid` ile token: `revoked_at IS NULL`, `application_id = aid`, başvurunun `deletion_requested_at IS NULL`. Bu sunucu tarafı doğrulama, iptal/yenileme/silmenin **anında** etkili olmasını sağlar (BR-104).
@@ -153,6 +153,9 @@ Limit aşımı: Türkçe genel mesaj (girişte "Çok fazla giriş denemesi…").
 
 ## 8. Audit Log
 
+> **SUPERSEDED by OD-32 (Product Owner, 2026-11-30):** Uygulama ayrı bir işlem kaydı (audit log) **tutmaz**; `audit_logs` tablosu, trigger'ları ve "İşlem Geçmişi" ekranı kaldırıldı (migration 0014, D-162). Aşağıdaki §8.1–§8.2 yalnızca geçmiş için korunur. Geçerli kurallar: (1) iş kayıtları (statü geçmişi, evrak kararları, yorumlar, iç notlar, bağlantı iptal bilgisi) aktörü doğrulanmış oturumdan alır ve runtime rolüyle değiştirilemez/silinemez; (2) token, şifre, cookie, PDF içeriği, dosya adı, ad/telefon/e-posta, IP ve user-agent hiçbir kayda ve loga yazılmaz (değişmedi).
+> **Bilinçli kabul edilen güvenlik sonucu:** giriş/başarısız giriş, bağlantı gösterme/paylaşma, dosya görüntüleme/indirme ve hesap CLI işlemleri için sonradan inceleme kanıtı yoktur. Çalınan bağlantı (OPERATIONS_RUNBOOK §4.1) ve KVKK ihlal değerlendirmesinde (PB-03) "hangi dosya ne zaman açıldı" sorusu uygulama içinden yanıtlanamaz; yalnızca barındırma sağlayıcısının (Vercel/Neon/B2) kendi kayıtları — varsa — kullanılabilir. Rate limit ve oturum güvenliği değişmedi.
+
 ### 8.1 Event listesi
 
 Genel Bakış (PHASE 04) okumaları audit'e yazılmaz. PHASE 03'te uygulanan: `USER_LOGIN`, `USER_LOGIN_FAILED` (`{ reason: INVALID_CREDENTIALS | RATE_LIMITED }`, aktör ANONYMOUS), `USER_LOGOUT`, `USER_CREATED` (SYSTEM, bootstrap), `USER_PASSWORD_SET` (SYSTEM), `USER_SESSIONS_REVOKED` (`{ count }`). `USER_UPDATED`, `USER_ROLE_CHANGED`, `USER_DEACTIVATED/REACTIVATED` OD-24 ile kullanılmaz.
@@ -194,7 +197,7 @@ Kaldırılan event'ler: `CUSTOMER_OTP_*`, `CUSTOMER_ACCESS_GRANTED`, `ACCESS_LIN
 
 ### 8.2 Kurallar
 - Asla: token, şifre, cookie/session değeri, PDF içeriği, dosya adı, ad/telefon/e-posta değerleri, IP, user-agent.
-- Audit yazımı iş işlemiyle **aynı transaction**'da. İstisna: başarısız giriş (best-effort).
+- ~~Audit yazımı iş işlemiyle **aynı transaction**'da. İstisna: başarısız giriş (best-effort).~~ (OD-32)
 - Değiştirilemezlik: [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) §4.13. Otomatik saklama süresi yok.
 
 ## 9. Secret Yönetimi
@@ -209,7 +212,7 @@ Kaldırılan event'ler: `CUSTOMER_OTP_*`, `CUSTOMER_ACCESS_GRANTED`, `ACCESS_LIN
 ## 9a. Veritabanı Güvenliği (PHASE 02)
 - **En az yetki (D-054):** uygulama `cs_app_runtime` ile çalışır (SQL ile oluşturulmuş; `neon_superuser` üyesi değil, süper kullanıcı değil, rol/veritabanı oluşturamaz, hiçbir nesnenin sahibi değil). Tablo bazında yalnızca gereken yetkiler; DDL/TRUNCATE yok; audit yalnızca SELECT+INSERT. Runtime adresi başka rol kullanırsa uygulama bağlanmaz (D-055). Migration/yönetim rolü yalnızca CLI'da.
 - **Aktarım:** uzak bağlantılarda `sslmode=verify-full` zorunlu (sertifika + ana makine doğrulaması).
-- **Audit değiştirilemezliği:** runtime rolüne karşı yetki + trigger; tablo sahibi role karşı mutlak değildir (TM-41).
+- ~~**Audit değiştirilemezliği:** runtime rolüne karşı yetki + trigger; tablo sahibi role karşı mutlak değildir (TM-41).~~ OD-32: audit tablosu yok; iş kayıtlarının değiştirilemezliği yetkiyle (UPDATE/DELETE yok) sağlanır.
 - **Hedef koruması:** tek veritabanı (D-059); `db:init` bu projeye ait olmayan tablo varsa durur; testler yalnızca kendi sentetik kayıtlarını siler; seed mevcut kayıtlara dokunmaz; `db:reset`/`db:drop` yok; Drizzle Studio yalnızca `127.0.0.1`. Gerçek veri öncesi ayrı production veritabanı: PB-06/TM-43.
 - **Gizlilik:** bağlantı adresi/şifre loglanmaz, hata mesajlarında yer almaz; build sırasında canary secret değerleriyle client bundle taranır (`pnpm check:bundle`).
 - RLS kullanılmaz; kaynak bazlı yetkilendirme sunucu tarafında zorunludur (§1).
@@ -300,6 +303,8 @@ Gerçek müşteri verisiyle production **açılmaz**, şunlar tamamlanana kadar:
 - Yorum idempotency (PHASE 09.1, D-113): istemci işlem anahtarı + veritabanı UNIQUE + içerik özeti; ağ tekrarı/eşzamanlı tekrar tek yorum ve tek audit üretir; anahtarın başka kapsamda kullanımı genel çakışma döner (sonuç ifşa edilmez).
 
 ## 18. PHASE 10 Güvenlik Notları (iç notlar, işlem geçmişi, kalıcı silme)
+
+> OD-32 (2026-11-30): bu bölümdeki "Audit ekranı" ve audit'e yapılan atıflar geçmiş içindir; ekran ve kayıt kaldırıldı.
 - **Yetki:** her yeni Server Action/sayfa kendi içinde `requireStaff()` (unit testle statik doğrulanır); iki hesap aynı menü, ekran ve aksiyonlar (E2E: ADMIN ve EMPLOYEE). `requireAdmin`, rol bazlı menü, hesap yönetimi yok.
 - **İç not izolasyonu:** ayrı tablo; müşteri modülleri (`src/features/customer-portal`, `src/app/(customer)`, `src/app/api/portal`) `@/features/internal-notes|audit-logs|deletion` ve `applicationInternalNotes`/`applicationDeletion*` tablolarını içe aktaramaz (ESLint + unit statik test). Müşteri DTO'su (`getCustomerPortalView`) notları okumaz; sentinel testleri: integration (DTO JSON) ve E2E S16 (tüm projelerde müşteri HTML + RSC/fetch/script yanıt gövdeleri). Not metni audit/log/hata mesajına yazılmaz; Server Action yanıtı yalnızca `{ noteId, created }`.
 - **Audit ekranı:** salt okunur; listeleme audit'e yazılmaz (özyineleme yok); ham metadata yerine allowlist sunumu; bilinmeyen anahtar/değer/eski event güvenli fallback; parametreli sorgu; PII araması yok; başvuru numarası URL'ye yazılmaz. Append-only korumalar (GRANT + trigger) değişmedi; integration testi runtime rolünün UPDATE/DELETE/TRUNCATE denemelerinin reddini doğrular. Tablo sahibi için mutlak değiştirilemezlik garantisi değildir (D-039).

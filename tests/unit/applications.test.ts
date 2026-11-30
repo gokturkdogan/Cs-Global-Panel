@@ -512,13 +512,8 @@ describe("başvuru katmanı statik güvenceleri", () => {
     }
   });
 
-  it("audit aynı transaction'da; token/bağlantı/kişisel veri log veya audit metadata'sına yazılmaz", () => {
-    expect(service).not.toContain("writeAuditLog(db");
-    for (const match of service.matchAll(/metadata: \{([^}]*)\}/g)) {
-      expect(match[1]).toMatch(
-        /^\s*(serviceKey: service\.key|accessTokenId: [\w.]+|changedFields)\s*,?\s*$/,
-      );
-    }
+  it("token/bağlantı/kişisel veri log'a yazılmaz; ayrı işlem kaydı (audit) tutulmaz (OD-32)", () => {
+    expect(service).not.toMatch(/writeAuditLog|auditLogs|metadata:/);
     for (const source of [actions, service, queries]) {
       expect(source).not.toMatch(/console\.(log|info|debug)/);
       // Log çağrılarının veri kısmı (sabit etiket metni hariç) yalnızca hata kodu/değişken adı içerir.

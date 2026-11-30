@@ -13,7 +13,6 @@ import {
 import {
   canUploadDocument,
   documentStatusAfterUpload,
-  invalidatesApproval,
 } from "@/features/documents/domain/upload-rules";
 import { classifyB2Error } from "@/server/storage/b2";
 import { parseStorageConfig, StorageConfigError } from "@/server/storage/config";
@@ -55,8 +54,6 @@ describe("yükleme izin matrisi (BR-44, D1/D7/D9)", () => {
       "UPLOADED",
     );
     expect(documentStatusAfterUpload("CUSTOMER", "UNDER_REVIEW", "UPLOADED")).toBeNull();
-    expect(invalidatesApproval("APPROVED", "PENDING_REVIEW")).toBe(true);
-    expect(invalidatesApproval("UPLOADED", "UPLOADED")).toBe(false);
   });
 });
 

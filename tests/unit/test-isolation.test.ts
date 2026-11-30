@@ -26,16 +26,16 @@ function fakeClient(failOn?: RegExp) {
 describe("ifade sınıflandırması", () => {
   it.each([
     ["SELECT 1", "read"],
-    ["  -- yorum\n select * from audit_logs", "read"],
+    ["  -- yorum\n select * from document_comments", "read"],
     ["/* x */ SHOW server_version", "read"],
     ["WITH x AS (SELECT 1) SELECT * FROM x", "read"],
     ["WITH x AS (DELETE FROM t RETURNING *) SELECT * FROM x", "write"],
     ["EXPLAIN SELECT 1", "read"],
     ["EXPLAIN ANALYZE DELETE FROM t", "write"],
     ["SELECT * INTO TEMP t FROM x", "write"],
-    ["INSERT INTO audit_logs VALUES (1)", "write"],
+    ["INSERT INTO document_comments VALUES (1)", "write"],
     ["update t set a = 1", "write"],
-    ["TRUNCATE audit_logs", "write"],
+    ["TRUNCATE document_comments", "write"],
     ["CREATE TRIGGER x", "write"],
     ["GRANT SELECT ON t TO r", "write"],
     ["BEGIN ISOLATION LEVEL REPEATABLE READ", "begin"],
@@ -52,17 +52,17 @@ describe("ifade sınıflandırması", () => {
 describe("ortak veritabanı istemci koruması (D-129)", () => {
   it("transaction dışındaki yazma BEGIN…ROLLBACK içine alınır (kalıcı etki yok)", async () => {
     const { client, sent } = fakeClient();
-    await client.query("INSERT INTO audit_logs (action) VALUES ('TEST_EVENT')");
+    await client.query("INSERT INTO document_comments (body) VALUES ('TEST_EVENT')");
     expect(sent).toEqual([
       "BEGIN",
-      "INSERT INTO audit_logs (action) VALUES ('TEST_EVENT')",
+      "INSERT INTO document_comments (body) VALUES ('TEST_EVENT')",
       "ROLLBACK",
     ]);
   });
 
   it("yetki hatası korunur ve yine ROLLBACK gönderilir", async () => {
     const { client, sent } = fakeClient(/^UPDATE/);
-    await expect(client.query("UPDATE audit_logs SET action = 'X'")).rejects.toMatchObject({
+    await expect(client.query("UPDATE document_comments SET body = 'X'")).rejects.toMatchObject({
       code: "42501",
     });
     expect(sent.at(-1)).toBe("ROLLBACK");
@@ -96,12 +96,12 @@ describe("ortak veritabanı istemci koruması (D-129)", () => {
       'insert into "rate_limit_buckets" ("key") values ($1) on conflict do update',
     );
     await client.query("DELETE FROM sessions WHERE id = 'test-session-x'");
-    await client.query('UPDATE "public"."audit_logs" SET action = $1');
+    await client.query('UPDATE "public"."document_comments" SET body = $1');
     expect(sent).toEqual([
       'insert into "rate_limit_buckets" ("key") values ($1) on conflict do update',
       "DELETE FROM sessions WHERE id = 'test-session-x'",
       "BEGIN",
-      'UPDATE "public"."audit_logs" SET action = $1',
+      'UPDATE "public"."document_comments" SET body = $1',
       "ROLLBACK",
     ]);
   });
@@ -145,7 +145,9 @@ describe("izolasyon hedefi (fail-closed)", () => {
   });
 
   it("parmak izi farkı yalnızca değişen anahtarları verir", () => {
-    expect(fingerprintDiff({ audit: 155, users: 2 }, { audit: 156, users: 2 })).toEqual(["audit"]);
+    expect(fingerprintDiff({ comments: 155, users: 2 }, { comments: 156, users: 2 })).toEqual([
+      "comments",
+    ]);
   });
 });
 
@@ -165,7 +167,7 @@ describe("E2E konsol hatası toplayıcı — dar WebKit istisnası (D-131)", asy
     const response = (url: string) => emit("response", { url: () => url });
     return { page, consoleError, failed, response, emit };
   }
-  const rsc = "http://localhost:3200/dashboard/audit-logs?_rsc=abc123";
+  const rsc = "http://localhost:3200/dashboard/applications?_rsc=abc123";
   const blocked = `Fetch API cannot load ${rsc} due to access control checks.`;
 
   it("WebKit + yerel RSC önceden yükleme + yanıtsız ağ hatası → yok sayılır (iki olay sırasında da)", () => {

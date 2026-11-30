@@ -1,5 +1,7 @@
 # Test Stratejisi
 
+> **OD-32 (Product Owner, 2026-11-30):** Uygulama ayrı bir işlem kaydı (audit log) tutmaz; "İşlem Geçmişi" ekranı (`/dashboard/audit-logs`) ve `audit_logs` tablosu kaldırıldı (migration 0014, D-162). Bu dokümanda audit kayıtlarına, işlem geçmişi ekranına veya `DOCUMENT_VIEWED`/`USER_LOGIN` gibi olaylara yapılan atıflar **geçmiş içindir**; iş kayıtları (statü geçmişi, evrak kararları, yorumlar, iç notlar, bağlantı iptal bilgisi) geçerlidir.
+
 > Araçlar: **Vitest 5.1.1** (unit + integration), **Playwright 1.65.1** (E2E, desktop + mobil). PHASE 01'de altyapı kuruldu ve ilk testler yazıldı (§10).
 > Güvenlik ve test her fazın parçasıdır; PHASE 12 tam regresyon + denetim fazıdır.
 

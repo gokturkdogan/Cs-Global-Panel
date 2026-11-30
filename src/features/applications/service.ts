@@ -15,7 +15,6 @@ import {
   generateAccessToken,
   hashAccessToken,
 } from "@/server/access-tokens/crypto";
-import { writeAuditLog } from "@/server/audit/log";
 import type { Database } from "@/server/db/client";
 import { CONCURRENCY_ERROR_CODES, constraintName, pgErrorCode } from "@/server/db/errors";
 import {
@@ -32,10 +31,10 @@ import { buildWhatsAppMessage, buildWhatsAppUrl } from "./domain/whatsapp";
 
 /**
  * Başvuru ve müşteri bağlantısı mutasyonları (PHASE 06, D-078…D-086). Her işlem tek transaction:
- * kilit → varlık/ilişki → guard (version, aktif token kimliği) → yazma → audit (aynı transaction).
+ * kilit → varlık/ilişki → guard (version, aktif token kimliği) → yazma (aynı transaction).
  *
  * Kilit sırası (D-074 sözleşmesi): sayaç → başvuru kayıtları (hizmet kataloğu kod içindedir — OD-31); bağlantı işlemlerinde applications (FOR UPDATE) → application_access_tokens (FOR UPDATE).
- * Düz token yalnızca bellekte ve yetkili personel yanıtında bulunur; log/audit/hata mesajına yazılmaz.
+ * Düz token yalnızca bellekte ve yetkili personel yanıtında bulunur; log veya hata mesajına yazılmaz.
  */
 
 export type Actor = { readonly userId: string };
@@ -155,7 +154,7 @@ async function replay(
 /**
  * BR-30, BR-10/11, OD-31: hizmet ve evrak listesi kod içi katalogdan (`findCatalogService`; "yakında"
  * veya bilinmeyen anahtar → reddedilir). Tek transaction'da yıllık sayaç → başvuru → evrak snapshot'ı →
- * statü geçmişi → token → audit. Herhangi bir adım başarısızsa hiçbiri kalmaz (sayaç artışı dahil).
+ * statü geçmişi → token. Herhangi bir adım başarısızsa hiçbiri kalmaz (sayaç artışı dahil).
  */
 export async function createApplication(
   db: Runner & Reader,
@@ -231,24 +230,6 @@ export async function createApplication(
           actorUserId: actor.userId,
         });
         const link = await issueToken(tx, env, applicationId, actor);
-        await writeAuditLog(tx, {
-          action: "APPLICATION_CREATED",
-          actorType: "USER",
-          actorUserId: actor.userId,
-          resourceType: "application",
-          resourceId: applicationId,
-          applicationId,
-          metadata: { serviceKey: service.key },
-        });
-        await writeAuditLog(tx, {
-          action: "ACCESS_LINK_CREATED",
-          actorType: "USER",
-          actorUserId: actor.userId,
-          resourceType: "access_link",
-          resourceId: link.tokenId,
-          applicationId,
-          metadata: { accessTokenId: link.tokenId },
-        });
         return ok({
           applicationId,
           applicationNumber,
@@ -342,16 +323,6 @@ export function updateCustomerInfo(
             updatedByUserId: actor.userId,
           })
           .where(eq(applications.id, input.applicationId));
-        await writeAuditLog(tx, {
-          action: "APPLICATION_UPDATED",
-          actorType: "USER",
-          actorUserId: actor.userId,
-          resourceType: "application",
-          resourceId: input.applicationId,
-          applicationId: input.applicationId,
-          // Yalnızca alan adları; eski/yeni değerler audit'e yazılmaz.
-          metadata: { changedFields },
-        });
         return ok({
           version,
           changed: true,
@@ -391,10 +362,9 @@ export type RevealedLink =
   | { readonly accessLink: string; readonly accessTokenId: string }
   | { readonly accessLink: null; readonly accessTokenId: null };
 
-/** Bağlantıyı sunucuda çözer; yalnızca kullanıcı aksiyonuyla çağrılır ve audit'lenir (token'sız). */
+/** Bağlantıyı sunucuda çözer; yalnızca personelin açık aksiyonuyla çağrılır (listeye/URL'ye konmaz). */
 export function revealAccessLink(
   db: Runner,
-  actor: Actor,
   applicationId: string,
   env: AccessTokenEnv,
 ): Promise<ActionResult<RevealedLink>> {
@@ -409,15 +379,6 @@ export function revealAccessLink(
         { applicationId, tokenId: token.id },
         env.encryptionKeys,
       );
-      await writeAuditLog(tx, {
-        action: "ACCESS_LINK_VIEWED",
-        actorType: "USER",
-        actorUserId: actor.userId,
-        resourceType: "access_link",
-        resourceId: token.id,
-        applicationId,
-        metadata: { accessTokenId: token.id },
-      });
       return ok({ accessLink: buildAccessLink(env.appUrl, raw), accessTokenId: token.id });
     }),
   );
@@ -434,11 +395,10 @@ export type WhatsAppShare = {
 
 /**
  * WhatsApp paylaşım hazırlığı (BR-160/161): mesaj ve `wa.me` bağlantısı sunucuda üretilir, yalnızca
- * personelin açık aksiyonuyla döner. Audit "paylaşım hazırlandı" der; gönderim/teslim iddia edilmez.
+ * personelin açık aksiyonuyla döner; gönderim/teslim iddia edilmez.
  */
 export function prepareWhatsAppShare(
   db: Runner,
-  actor: Actor,
   applicationId: string,
   env: AccessTokenEnv,
 ): Promise<ActionResult<WhatsAppShare>> {
@@ -462,15 +422,6 @@ export function prepareWhatsAppShare(
         accessLink: buildAccessLink(env.appUrl, raw),
       });
       const whatsappUrl = buildWhatsAppUrl(application.phone, message);
-      await writeAuditLog(tx, {
-        action: "ACCESS_LINK_SHARE_PREPARED",
-        actorType: "USER",
-        actorUserId: actor.userId,
-        resourceType: "access_link",
-        resourceId: token.id,
-        applicationId,
-        metadata: { accessTokenId: token.id },
-      });
       return ok({
         whatsappUrl,
         message,
@@ -510,15 +461,6 @@ export function revokeAccessLink(
         { applicationId: input.applicationId, accessTokenId: token.id },
         "ACCESS_REVOKED",
       );
-      await writeAuditLog(tx, {
-        action: "ACCESS_LINK_REVOKED",
-        actorType: "USER",
-        actorUserId: actor.userId,
-        resourceType: "access_link",
-        resourceId: token.id,
-        applicationId: input.applicationId,
-        metadata: { accessTokenId: token.id },
-      });
       return ok({ revokedTokenId: token.id });
     }),
   );
@@ -555,15 +497,6 @@ export function rotateAccessLink(
         );
       }
       const link = await issueToken(tx, env, input.applicationId, actor);
-      await writeAuditLog(tx, {
-        action: token !== undefined ? "ACCESS_LINK_ROTATED" : "ACCESS_LINK_CREATED",
-        actorType: "USER",
-        actorUserId: actor.userId,
-        resourceType: "access_link",
-        resourceId: link.tokenId,
-        applicationId: input.applicationId,
-        metadata: { accessTokenId: link.tokenId },
-      });
       return ok({
         accessLink: link.accessLink,
         accessTokenId: link.tokenId,

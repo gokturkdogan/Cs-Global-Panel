@@ -17,11 +17,11 @@ import {
 /**
  * Müşteri portalı okuma sorgusu (PHASE 07, D-091). YALNIZCA doğrulanmış erişimin başvurusu
  * (`access.applicationId`); istemciden başvuru kimliği alınmaz. Açık kolon seçimi; DTO'da telefon,
- * e-posta, token, iç not, personel, audit, storage anahtarı/sağlayıcı bilgisi, eski dosya versiyonları
+ * e-posta, token, iç not, personel, storage anahtarı/sağlayıcı bilgisi, eski dosya versiyonları
  * yoktur. PHASE 08: evrak kimliği + sürümü (yalnızca bu başvurunun evrakları; yükleme hedefi ve
  * `expectedVersion`) ve yalnızca ACTIVE dosyanın görünen adı/boyutu/tarihi eklendi (D-091 güncellemesi).
  * Evraklar başvuru anındaki snapshot'tan (BR-30), belirleyici sırada.
- * Bu modül iç not, audit, kullanıcı ve token tablolarını import etmez (ESLint kuralı).
+ * Bu modül iç not, kullanıcı ve token tablolarını import etmez (ESLint kuralı).
  */
 
 type Reader = Pick<Database, "select" | "selectDistinctOn">;

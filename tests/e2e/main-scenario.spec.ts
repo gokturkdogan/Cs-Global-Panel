@@ -248,7 +248,7 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await expect(customer.getByTestId("portal-timeline")).toContainText("Süreç Tamamlandı");
     await shot(customer, testInfo, "customer-completed");
 
-    // Bütünlük: dosya versiyonları, kararlar, statü geçmişi, audit, bağlantı.
+    // Bütünlük: dosya versiyonları, kararlar, statü geçmişi, bağlantı.
     const db = await connect(resolveDatabaseUrls().runtime, "cs-global-e2e-main");
     try {
       const files = await db.query<{ title: string; status: string; version_number: number }>(
@@ -296,27 +296,6 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
         "START_PROCESSING:USER",
         "COMPLETE:USER",
       ]);
-      const audit = await db.query<{ action: string; n: number }>(
-        "SELECT action, count(*)::int AS n FROM audit_logs WHERE application_id = $1 GROUP BY action",
-        [applicationId],
-      );
-      const counts = Object.fromEntries(audit.rows.map((r) => [r.action, r.n]));
-      expect(counts).toMatchObject({
-        APPLICATION_CREATED: 1,
-        DOCUMENT_UPLOADED: required.length,
-        DOCUMENT_REPLACED: 1,
-        APPLICATION_SUBMITTED: 1,
-        APPLICATION_RESUBMITTED: 1,
-        DOCUMENT_APPROVED: required.length,
-        DOCUMENT_REVISION_REQUESTED: 1,
-        APPLICATION_STATUS_CHANGED: 4,
-      });
-      const auditText = JSON.stringify(
-        await db
-          .query("SELECT metadata FROM audit_logs WHERE application_id = $1", [applicationId])
-          .then((r) => r.rows),
-      );
-      expect(auditText).not.toMatch(/bulanık|Ece|Kaya|kimlik-v|evrak-\d\.pdf/);
       const tokenRow = await db.query(
         "SELECT count(*)::int AS n FROM application_access_tokens WHERE application_id = $1 AND revoked_at IS NULL",
         [applicationId],

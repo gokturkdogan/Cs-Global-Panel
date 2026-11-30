@@ -1,5 +1,7 @@
 # Veri Gizliliği ve KVKK
 
+> **OD-32 (Product Owner, 2026-11-30):** Uygulama ayrı bir işlem kaydı (audit log) tutmaz; "İşlem Geçmişi" ekranı (`/dashboard/audit-logs`) ve `audit_logs` tablosu kaldırıldı (migration 0014, D-162). Bu dokümanda audit kayıtlarına, işlem geçmişi ekranına veya `DOCUMENT_VIEWED`/`USER_LOGIN` gibi olaylara yapılan atıflar **geçmiş içindir**; iş kayıtları (statü geçmişi, evrak kararları, yorumlar, iç notlar, bağlantı iptal bilgisi) geçerlidir.
+
 > ⚠️ **Bu doküman hukuki görüş değildir.** Teknik tasarımın KVKK (6698 sayılı Kanun) ve ikincil mevzuat açısından değerlendirilmesi gereken noktalarını listeler. Nihai kararlar için şirketin **KVKK konusunda uzman bir hukukçudan** görüş alması gerekir. Kullanılan sağlayıcılar (Vercel, Neon vb.) tek başına KVKK uyumu sağlamaz. Product Owner'ın OD-01…OD-23 kararlarını kabul etmesi, bu kararların hukuki uygunluğunun doğrulandığı anlamına gelmez.
 
 ## 1. Roller
