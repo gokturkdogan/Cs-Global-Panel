@@ -109,7 +109,7 @@ export function JourneyTrack({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "absolute top-12 bottom-1 left-[1.3125rem] w-0.5 rounded-full",
+                  "absolute top-10 bottom-1 left-[1.125rem] w-0.5 rounded-full",
                   h.vertical,
                   progress.steps[index + 1]!.state !== "upcoming"
                     ? "bg-success"
@@ -122,7 +122,7 @@ export function JourneyTrack({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "absolute top-[1.3125rem] right-[calc(50%+1.75rem)] left-[calc(-50%+1.75rem)] h-0.5 rounded-full",
+                  "absolute top-[1.125rem] right-[calc(50%+1.5rem)] left-[calc(-50%+1.5rem)] h-0.5 rounded-full",
                   h.horizontal,
                   reached
                     ? step.state === "done"
@@ -137,7 +137,7 @@ export function JourneyTrack({
             <span
               aria-hidden="true"
               className={cn(
-                "relative z-[1] inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-[background-color,box-shadow] duration-(--duration-slow)",
+                "relative z-[1] inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,box-shadow] duration-(--duration-slow)",
                 step.state === "done" && "bg-success text-white shadow-xs",
                 step.state === "current" &&
                   (revisionHere
@@ -148,38 +148,22 @@ export function JourneyTrack({
               )}
             >
               {step.state === "done" ? (
-                <Check className="size-5" strokeWidth={2.5} />
+                <Check className="size-4" strokeWidth={2.5} />
               ) : revisionHere ? (
-                <FilePen className="size-5" />
+                <FilePen className="size-4" />
               ) : (
-                <Icon className="size-5" />
+                <Icon className="size-4" />
               )}
             </span>
-            <span className="grid min-w-0 gap-0.5 pt-1.5">
+            <span className="grid min-w-0 gap-0 pt-1">
               <span
                 className={cn(
-                  "text-[0.9375rem] leading-snug font-semibold",
+                  "text-xs leading-snug font-medium",
                   step.state === "upcoming" ? "text-muted-foreground" : "text-foreground",
+                  step.state === "current" && revisionHere && "text-warning-strong",
                 )}
               >
                 {step.label}
-              </span>
-              <span
-                className={cn(
-                  "text-sm",
-                  step.state === "done" && "text-success-strong",
-                  step.state === "current" &&
-                    (revisionHere ? "font-medium text-warning-strong" : "font-medium text-primary"),
-                  step.state === "upcoming" && "text-subtle-foreground",
-                )}
-              >
-                {step.state === "done"
-                  ? "Tamamlandı"
-                  : step.state === "current"
-                    ? revisionHere
-                      ? "Düzeltme bekleniyor"
-                      : "Devam ediyor"
-                    : "Sırada"}
               </span>
             </span>
           </li>
@@ -199,32 +183,13 @@ export function JourneyMeter({ status }: { readonly status: ApplicationStatus })
   if (summary.kind === "cancelled") return null;
   const percent = (summary.done * 100) / summary.total;
   return (
-    <div className="grid gap-2">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-        <p className="text-muted-foreground">
-          {summary.focus === null ? (
-            <span className="font-medium text-success-strong">Tüm aşamalar tamamlandı</span>
-          ) : (
-            <>
-              {summary.focusIsCurrent ? "Şu anki aşama: " : "Sıradaki aşama: "}
-              <span
-                className={cn(
-                  "font-semibold",
-                  summary.revision ? "text-warning-strong" : "text-foreground",
-                )}
-              >
-                {summary.focus}
-              </span>
-            </>
-          )}
-        </p>
-        <p className="text-subtle-foreground tabular-nums">
-          {summary.total} aşamadan {summary.done} tamamlandı
-        </p>
-      </div>
-      <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-muted">
+    <div className="grid gap-1.5">
+      <p className="text-xs text-subtle-foreground tabular-nums">
+        {summary.done}/{summary.total} aşama tamamlandı
+      </p>
+      <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-muted">
         <svg className="block h-full w-full">
-          <rect width={`${percent}%`} height="100%" rx="3" className="fill-success" />
+          <rect width={`${percent}%`} height="100%" rx="2" className="fill-success" />
         </svg>
       </div>
     </div>

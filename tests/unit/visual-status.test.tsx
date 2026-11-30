@@ -67,10 +67,11 @@ describe("başvuru yolculuğu (stepper)", () => {
     expect(html).toContain("Evrak İnceleme");
   });
 
-  it("düzeltme: 2. aşama aktif + 'Düzeltme bekleniyor'; sonraki aşamalar tamamlanmış görünmez", () => {
+  it("düzeltme: 2. aşama aktif (cs-step-warning) + amber metin; sonraki aşamalar tamamlanmış görünmez", () => {
     const html = renderToStaticMarkup(<JourneyTrack status="REVISION_REQUIRED" layout="portal" />);
     expect(count(html, 'data-state="done"')).toBe(1);
-    expect(html).toContain("Düzeltme bekleniyor");
+    // Durum metni kaldırıldı; renk sınıfı ve ikon (FilePen) düzeltme modunu gösterir.
+    expect(html).toContain("cs-step-warning");
     expect(count(html, 'data-state="upcoming"')).toBe(3);
   });
 
@@ -106,12 +107,10 @@ describe("başvuru yolculuğu (stepper)", () => {
 
   it("sayaç metni ve çubuk yalnızca tamamlanan aşama sayısını taşır; progressbar rolü yok", () => {
     const html = renderToStaticMarkup(<JourneyMeter status="AWAITING_DOCUMENTS" />);
-    expect(html).toContain("5 aşamadan 1 tamamlandı");
+    // Kompakt format: "N/5 aşama tamamlandı"
+    expect(html).toContain("1/5 aşama tamamlandı");
     expect(html).toContain('width="20%"');
     expect(html).not.toContain("progressbar");
-    expect(renderToStaticMarkup(<JourneyMeter status="COMPLETED" />)).toContain(
-      "Tüm aşamalar tamamlandı",
-    );
   });
 });
 

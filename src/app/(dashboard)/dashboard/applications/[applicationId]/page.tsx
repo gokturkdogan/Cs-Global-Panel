@@ -1,4 +1,4 @@
-import { FolderCheck, Info, MessageSquareText, Route, Star } from "lucide-react";
+import { FolderCheck, MessageSquareText, Route, Star } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -9,10 +9,7 @@ import { AccessLinkCard } from "@/features/applications/components/access-link-c
 import { ApplicationStatusBadge } from "@/features/applications/components/application-status-badge";
 import { CustomerInfoCard } from "@/features/applications/components/customer-info-card";
 import { staffActions } from "@/features/applications/domain/application-status";
-import {
-  APPLICATION_STATUS_PRESENTATION,
-  APPLICATION_STATUS_STAFF_HINT,
-} from "@/features/applications/domain/status-labels";
+import { APPLICATION_STATUS_PRESENTATION } from "@/features/applications/domain/status-labels";
 import { getApplicationDetail, type ApplicationDetail } from "@/features/applications/queries";
 import { revealAccessLink } from "@/features/applications/service";
 import { DeletionProgressCard } from "@/features/deletion/components/deletion-progress-card";
@@ -36,13 +33,12 @@ import { Breadcrumb } from "@/components/dashboard/breadcrumb";
 import { InitialsAvatar } from "@/components/shared/initials-avatar";
 import { TONE } from "@/components/ui/tone";
 import { getApplicationFileVersions } from "@/features/documents/queries";
-import { InternalNotesSection } from "@/features/internal-notes/components/internal-notes-section";
-import { listInternalNotes, type InternalNoteList } from "@/features/internal-notes/queries";
+// InternalNotesSection şimdilik bu sayfada yok — bileşen, action ve sorgular korunur (ileride uygun alana eklenecek).
 import { CommentForm } from "@/features/workflow/components/comment-form";
 import { WorkflowPanel } from "@/features/workflow/components/workflow-panel";
 import { getWorkflowDetail, type WorkflowDetail } from "@/features/workflow/queries";
 import { messages } from "@/lib/messages";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { requireStaff } from "@/server/auth/staff";
 import { getDb } from "@/server/db/client";
 import { pgErrorCode } from "@/server/db/errors";
@@ -79,7 +75,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
   let application: ApplicationDetail | null;
   let fileVersions: Awaited<ReturnType<typeof getApplicationFileVersions>> = new Map();
   let workflow: WorkflowDetail | null = null;
-  let notes: InternalNoteList = { items: [], total: 0, nextCursor: null };
+
   let deletion: DeletionProgress | null = null;
   let accessLink: string | null = null;
   try {
@@ -90,7 +86,6 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
     } else {
       fileVersions = await getApplicationFileVersions(getDb(), applicationId);
       workflow = await getWorkflowDetail(getDb(), applicationId);
-      notes = await listInternalNotes(getDb(), applicationId);
       if (application.activeLink !== null) accessLink = await readAccessLink(applicationId);
     }
   } catch (error) {
@@ -184,40 +179,42 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
               </span>
             </div>
             <dl
-              className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border ring-1 ring-border lg:grid-cols-[max-content_repeat(4,minmax(0,1fr))]"
+              className="grid grid-cols-2 gap-2 border-t pt-4 sm:grid-cols-4"
               data-testid="application-summary"
             >
-              <div className="hidden gap-1 bg-card px-4 py-3 sm:grid">
-                <dt className="text-xs text-subtle-foreground">Başvuru numarası</dt>
-                {/* PHASE 11: numara tire noktasında bölünmez (tek satır, tabular). */}
-                <dd className="font-semibold whitespace-nowrap tabular-nums">
-                  {application.applicationNumber}
-                </dd>
-              </div>
-              <div className="col-span-2 grid gap-1 bg-card px-4 py-3 sm:col-span-1">
-                <dt className="text-xs text-subtle-foreground">Durum</dt>
-                <dd className={`font-semibold ${TONE[statusPresentation.tone].text}`}>
+              <div className="grid gap-1 rounded-xl bg-muted/50 px-4 py-3">
+                <dt className="text-[0.6875rem] font-medium tracking-wide text-subtle-foreground uppercase">
+                  Durum
+                </dt>
+                <dd className={`text-sm font-semibold ${TONE[statusPresentation.tone].text}`}>
                   {statusPresentation.label}
                 </dd>
               </div>
-              <div className="col-span-2 grid gap-1 bg-card px-4 py-3 sm:col-span-1">
-                <dt className="text-xs text-subtle-foreground">Hizmet</dt>
-                <dd className="font-medium wrap-anywhere">{application.serviceName}</dd>
-              </div>
-              <div className="grid gap-1 bg-card px-4 py-3">
-                <dt className="text-xs text-subtle-foreground">Oluşturulma</dt>
-                <dd className="tabular-nums">
-                  <time dateTime={application.createdAt}>
-                    {formatDateTime(application.createdAt)}
-                  </time>
+              <div className="grid gap-1 rounded-xl bg-muted/50 px-4 py-3 sm:col-span-1">
+                <dt className="text-[0.6875rem] font-medium tracking-wide text-subtle-foreground uppercase">
+                  Hizmet
+                </dt>
+                <dd
+                  className="min-w-0 truncate text-sm font-medium"
+                  title={application.serviceName}
+                >
+                  {application.serviceName}
                 </dd>
               </div>
-              <div className="grid gap-1 bg-card px-4 py-3 sm:col-span-2 lg:col-span-1">
-                <dt className="text-xs text-subtle-foreground">Son güncelleme</dt>
-                <dd className="tabular-nums">
-                  <time dateTime={application.updatedAt}>
-                    {formatDateTime(application.updatedAt)}
-                  </time>
+              <div className="grid gap-1 rounded-xl bg-muted/50 px-4 py-3">
+                <dt className="text-[0.6875rem] font-medium tracking-wide text-subtle-foreground uppercase">
+                  Oluşturulma
+                </dt>
+                <dd className="text-sm tabular-nums">
+                  <time dateTime={application.createdAt}>{formatDate(application.createdAt)}</time>
+                </dd>
+              </div>
+              <div className="grid gap-1 rounded-xl bg-muted/50 px-4 py-3">
+                <dt className="text-[0.6875rem] font-medium tracking-wide text-subtle-foreground uppercase">
+                  Güncelleme
+                </dt>
+                <dd className="text-sm tabular-nums">
+                  <time dateTime={application.updatedAt}>{formatDate(application.updatedAt)}</time>
                 </dd>
               </div>
             </dl>
@@ -247,33 +244,23 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             {application.status === "CANCELLED" ? (
               <JourneyCancelled>
                 <p className="font-medium">Başvuru iptal edildi.</p>
-                <p className="text-sm text-muted-foreground">
-                  {APPLICATION_STATUS_STAFF_HINT.CANCELLED}
-                </p>
               </JourneyCancelled>
             ) : (
               <>
                 <JourneyMeter status={application.status} />
                 <JourneyTrack status={application.status} layout="staff" />
-                <p className="flex items-start gap-2 rounded-xl bg-muted/60 px-4 py-3 text-sm text-foreground">
-                  <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
-                  {APPLICATION_STATUS_STAFF_HINT[application.status]}
-                </p>
               </>
             )}
-            <div className="grid gap-3 border-t pt-5">
-              <h3 className="text-sm font-semibold text-foreground">Kullanılabilir işlemler</h3>
-              {actions.length > 0 ? (
+            {actions.length > 0 ? (
+              <div className="border-t pt-4">
                 <WorkflowPanel
                   applicationId={application.id}
                   version={application.version}
                   actions={actions}
                   approvedDocuments={approvedDocuments}
                 />
-              ) : (
-                <p className="text-sm text-muted-foreground">Bu durumda yapılabilecek işlem yok.</p>
-              )}
-            </div>
+              </div>
+            ) : null}
           </section>
 
           <section
@@ -374,7 +361,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             initialLink={accessLink}
             lastRevokedAt={application.lastRevokedAt}
           />
-          <InternalNotesSection applicationId={application.id} notes={notes} />
+          {/* InternalNotesSection şimdilik panelde yok — ileride uygun alana eklenecek. */}
         </aside>
       </div>
     </div>

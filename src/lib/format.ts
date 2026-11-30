@@ -8,10 +8,22 @@ const DATE_TIME = new Intl.DateTimeFormat("tr-TR", {
   minute: "2-digit",
 });
 
+const DATE_ONLY = new Intl.DateTimeFormat("tr-TR", {
+  timeZone: "Europe/Istanbul",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
 const NUMBER = new Intl.NumberFormat("tr-TR");
 
 export function formatDateTime(iso: string): string {
   return DATE_TIME.format(new Date(iso));
+}
+
+/** Yalnızca tarih — saat yok; başvuru özeti gibi alanlarda kullanılır. */
+export function formatDate(iso: string): string {
+  return DATE_ONLY.format(new Date(iso));
 }
 
 export function formatCount(value: number): string {
