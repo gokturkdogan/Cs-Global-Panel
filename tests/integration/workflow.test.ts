@@ -116,15 +116,14 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
         [requirementId],
       )
     ).rows[0]?.id;
-  const historyCount = async (id: string) =>
-    Number(
-      (
-        await owner.query<{ n: string }>(
-          "SELECT count(*) AS n FROM application_status_history WHERE application_id = $1",
-          [id],
-        )
-      ).rows[0]!.n,
-    );
+  /** OD-33: statü geçmişi yok — her geçiş başvuru sürümünü tam bir artırır; gönderim `submitted_at` yazar. */
+  const submittedAt = async (id: string) =>
+    (
+      await owner.query<{ submitted_at: Date | null }>(
+        "SELECT submitted_at FROM applications WHERE id = $1",
+        [id],
+      )
+    ).rows[0]!.submitted_at;
 
   async function upload(actor: FileActor, requirementId: string) {
     const result = await uploadDocumentFile(
@@ -167,21 +166,11 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
     );
   }
 
-  async function transition(
-    id: string,
-    code: workflow.StaffTransitionCode,
-    reason: string | null = null,
-    userId = admin,
-  ) {
+  async function transition(id: string, code: workflow.StaffTransitionCode, userId = admin) {
     return workflow.transitionApplication(
       db,
       { userId },
-      {
-        applicationId: id,
-        expectedVersion: (await appState(id)).version,
-        code,
-        reason,
-      },
+      { applicationId: id, expectedVersion: (await appState(id)).version, code },
     );
   }
 
@@ -211,23 +200,14 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       "PENDING_REVIEW",
       "NOT_UPLOADED",
     ]);
-    const firstHistory = await owner.query(
-      "SELECT transition_code, actor_type, actor_access_token_id, on_behalf_of_customer FROM application_status_history WHERE application_id = $1 ORDER BY created_at DESC LIMIT 1",
-      [app.applicationId],
-    );
-    expect(firstHistory.rows[0]).toMatchObject({
-      transition_code: "SUBMIT",
-      actor_type: "CUSTOMER",
-      actor_access_token_id: app.tokenId,
-      on_behalf_of_customer: false,
-    });
+    expect(await submittedAt(app.applicationId)).not.toBeNull();
     // BR-53: ikinci gönderim yan etkisiz.
-    const before = await historyCount(app.applicationId);
+    const before = await appState(app.applicationId);
     expect(await submit(app.customer, app.applicationId)).toMatchObject({
       ok: false,
       error: { code: "NOT_ALLOWED" },
     });
-    expect(await historyCount(app.applicationId)).toBe(before);
+    expect(await appState(app.applicationId)).toEqual(before);
     // İnceleme sırasında müşteri yükleyemez / kaldıramaz.
     await expect(upload(app.customer, passport)).rejects.toThrow("NOT_ALLOWED");
 
@@ -246,7 +226,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       ok: false,
       error: { code: "NOT_ALLOWED" },
     });
-    expect(await transition(app.applicationId, "REQUEST_REVISION", null, employee)).toMatchObject({
+    expect(await transition(app.applicationId, "REQUEST_REVISION", employee)).toMatchObject({
       ok: true,
       data: { status: "REVISION_REQUIRED" },
     });
@@ -279,7 +259,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       ok: true,
       data: { status: "DOCUMENTS_APPROVED" },
     });
-    expect(await transition(app.applicationId, "START_PROCESSING", null, employee)).toMatchObject({
+    expect(await transition(app.applicationId, "START_PROCESSING", employee)).toMatchObject({
       ok: true,
       data: { status: "IN_PROCESS" },
     });
@@ -287,22 +267,20 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       ok: true,
       data: { status: "COMPLETED" },
     });
-    // T9 gerekçesiz reddedilir; gerekçeli kabul.
-    expect(await transition(app.applicationId, "REOPEN_COMPLETED", "  ")).toMatchObject({
-      ok: false,
-      error: { code: "VALIDATION" },
+    // T9 (OD-33: gerekçe alanı yok).
+    expect(await transition(app.applicationId, "REOPEN_COMPLETED", employee)).toMatchObject({
+      ok: true,
+      data: { status: "IN_PROCESS" },
     });
-    expect(
-      await transition(app.applicationId, "REOPEN_COMPLETED", "Ek işlem gerekti", employee),
-    ).toMatchObject({ ok: true, data: { status: "IN_PROCESS" } });
     // T7 iptal → T8 iptal öncesi statüye (IN_PROCESS).
-    expect(await transition(app.applicationId, "CANCEL", "Müşteri vazgeçti")).toMatchObject({
+    expect(await transition(app.applicationId, "CANCEL")).toMatchObject({
       ok: true,
       data: { status: "CANCELLED" },
     });
-    expect(
-      await transition(app.applicationId, "REOPEN_CANCELLED", "Müşteri devam etmek istedi"),
-    ).toMatchObject({ ok: true, data: { status: "IN_PROCESS" } });
+    expect(await transition(app.applicationId, "REOPEN_CANCELLED")).toMatchObject({
+      ok: true,
+      data: { status: "IN_PROCESS" },
+    });
     // Matriste olmayan geçiş reddedilir.
     expect(await transition(app.applicationId, "REQUEST_REVISION")).toMatchObject({
       ok: false,
@@ -320,32 +298,15 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       [app.applicationId],
     );
     expect(reviewsCount.rows[0].n).toBe(3);
-    const hist = await owner.query<{ transition_code: string; reason: string | null }>(
-      "SELECT transition_code, reason FROM application_status_history WHERE application_id = $1 ORDER BY created_at, id",
+    // OD-33: statü geçmişi yok; T8 sonrası iptal öncesi statü temizlenir.
+    const row = await owner.query<{ status: string; cancelled_from_status: string | null }>(
+      "SELECT status, cancelled_from_status FROM applications WHERE id = $1",
       [app.applicationId],
     );
-    expect(hist.rows.map((r) => r.transition_code).filter((code) => code !== "CREATE")).toEqual([
-      "SUBMIT",
-      "REQUEST_REVISION",
-      "RESUBMIT",
-      "APPROVE_DOCUMENTS",
-      "START_PROCESSING",
-      "COMPLETE",
-      "REOPEN_COMPLETED",
-      "CANCEL",
-      "REOPEN_CANCELLED",
-    ]);
-    expect(hist.rows.find((r) => r.transition_code === "CANCEL")!.reason).toBe("Müşteri vazgeçti");
-    // Müşteri zaman çizelgesi: yalnızca statü + tarih.
-    const after = await getCustomerPortalView(db, {
-      applicationId: app.applicationId,
-      tokenId: app.tokenId,
-    });
-    expect(JSON.stringify(after!.timeline)).not.toMatch(/vazgeçti|USER|CUSTOMER/);
-    expect(after!.timeline.at(-1)!.status).toBe("IN_PROCESS");
+    expect(row.rows[0]).toEqual({ status: "IN_PROCESS", cancelled_from_status: null });
   });
 
-  it("personel müşteri adına gönderir (on_behalf_of_customer); eksik evrakı atlayamaz", async () => {
+  it("personel müşteri adına gönderir; eksik evrakı atlayamaz", async () => {
     const app = await seed();
     expect(await submit(staffActor(employee), app.applicationId)).toMatchObject({
       ok: false,
@@ -354,14 +315,10 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
     for (const id of app.reqIds) await upload(staffActor(), id);
     expect(await submit(staffActor(employee), app.applicationId)).toMatchObject({ ok: true });
     const row = await owner.query(
-      "SELECT actor_type, actor_user_id, on_behalf_of_customer FROM application_status_history WHERE application_id = $1 AND transition_code = 'SUBMIT'",
+      "SELECT status, updated_by_user_id FROM applications WHERE id = $1",
       [app.applicationId],
     );
-    expect(row.rows[0]).toMatchObject({
-      actor_type: "USER",
-      actor_user_id: employee,
-      on_behalf_of_customer: true,
-    });
+    expect(row.rows[0]).toEqual({ status: "UNDER_REVIEW", updated_by_user_id: employee });
   });
 
   it("devam eden yükleme gönderimi engeller; süresi dolmuş bekleyen kayıt engellemez", async () => {
@@ -429,23 +386,17 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
 
   // ------------------------------------------------------------------ eşzamanlılık
 
-  it("eşzamanlı: iki onay / onay+düzeltme / iki gönderim / iki yeniden açma — tek etkili sonuç, mükerrer geçmiş yok", async () => {
+  it("eşzamanlı: iki onay / onay+düzeltme / iki gönderim / iki yeniden açma — tek etkili sonuç (sürüm tek artar)", async () => {
     const app = await seed();
     const [passport, bank] = app.reqIds as [string, string];
     for (const id of app.reqIds) await upload(app.customer, id);
+    const beforeSubmit = (await appState(app.applicationId)).version;
     const subs = await Promise.all([
       submit(app.customer, app.applicationId),
       submit(staffActor(), app.applicationId),
     ]);
     expect(subs.filter((r) => r.ok)).toHaveLength(1);
-    expect(
-      await owner
-        .query(
-          "SELECT 1 FROM application_status_history WHERE application_id = $1 AND transition_code = 'SUBMIT'",
-          [app.applicationId],
-        )
-        .then((r) => r.rowCount),
-    ).toBe(1);
+    expect((await appState(app.applicationId)).version).toBe(beforeSubmit + 1);
 
     const fileP = (await activeFile(passport))!;
     const vP = await reqVersion(passport);
@@ -501,7 +452,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
     ).toBe(2);
 
     // İptal ve yeniden açma yarışları.
-    const cancelled = await transition(app.applicationId, "CANCEL", "Test iptali");
+    const cancelled = await transition(app.applicationId, "CANCEL");
     expect(cancelled.ok).toBe(true);
     const version = (await appState(app.applicationId)).version;
     const reopen = await Promise.all(
@@ -513,20 +464,12 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
             applicationId: app.applicationId,
             expectedVersion: version,
             code: "REOPEN_CANCELLED",
-            reason: "Yeniden açıldı",
           },
         ),
       ),
     );
     expect(reopen.filter((r) => r.ok)).toHaveLength(1);
-    expect(
-      await owner
-        .query(
-          "SELECT 1 FROM application_status_history WHERE application_id = $1 AND transition_code = 'REOPEN_CANCELLED'",
-          [app.applicationId],
-        )
-        .then((r) => r.rowCount),
-    ).toBe(1);
+    expect((await appState(app.applicationId)).version).toBe(version + 1);
   });
 
   it("eşzamanlı: karar ↔ iptal; gönderim ↔ bağlantı iptali — tutarlı sonuç", async () => {
@@ -556,7 +499,6 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
           applicationId: app.applicationId,
           expectedVersion: version,
           code: "CANCEL",
-          reason: "Yarış testi",
         },
       ),
     ]);
@@ -740,7 +682,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
     expect((await appState(a.applicationId)).status).toBe("AWAITING_DOCUMENTS");
   });
 
-  it("T12: seçilen onaylı evraklar düzeltmeye; diğer onaylar korunur; T10/T11 gerekçeli", async () => {
+  it("T12: seçilen onaylı evraklar düzeltmeye; diğer onaylar korunur; T10/T11", async () => {
     const app = await seed();
     const [passport, bank] = app.reqIds as [string, string];
     for (const id of app.reqIds) await upload(app.customer, id);
@@ -749,12 +691,14 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
     await review(bank, "APPROVED");
     await transition(app.applicationId, "APPROVE_DOCUMENTS");
     await transition(app.applicationId, "START_PROCESSING");
-    expect(
-      await transition(app.applicationId, "REVERT_TO_DOCUMENTS_APPROVED", "Eksik bilgi"),
-    ).toMatchObject({ ok: true, data: { status: "DOCUMENTS_APPROVED" } });
-    expect(
-      await transition(app.applicationId, "REVERT_TO_REVIEW", "Tekrar bakılacak"),
-    ).toMatchObject({ ok: true, data: { status: "UNDER_REVIEW" } });
+    expect(await transition(app.applicationId, "REVERT_TO_DOCUMENTS_APPROVED")).toMatchObject({
+      ok: true,
+      data: { status: "DOCUMENTS_APPROVED" },
+    });
+    expect(await transition(app.applicationId, "REVERT_TO_REVIEW")).toMatchObject({
+      ok: true,
+      data: { status: "UNDER_REVIEW" },
+    });
     await transition(app.applicationId, "APPROVE_DOCUMENTS");
     const result = await workflow.revertForRevision(
       db,
@@ -762,7 +706,6 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       {
         applicationId: app.applicationId,
         expectedVersion: (await appState(app.applicationId)).version,
-        reason: "Banka dökümü güncel değil",
         documents: [
           {
             requirementId: bank,
@@ -799,7 +742,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       ],
     );
     const docsBefore = await docStates(app.applicationId);
-    expect(await transition(app.applicationId, "CANCEL", "İptal")).toMatchObject({ ok: true });
+    expect(await transition(app.applicationId, "CANCEL")).toMatchObject({ ok: true });
     expect(await docStates(app.applicationId)).toEqual(docsBefore);
     const pending = await owner.query(
       "SELECT status FROM application_document_files WHERE id = $1",
@@ -822,14 +765,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
     expect(result).toMatchObject({ ok: false, error: { code: "INTERNAL" } });
     expect((await appState(app.applicationId)).status).toBe("AWAITING_DOCUMENTS");
     expect(await docStates(app.applicationId)).toEqual(["UPLOADED", "UPLOADED"]);
-    expect(
-      await owner
-        .query(
-          "SELECT 1 FROM application_status_history WHERE application_id = $1 AND transition_code = 'SUBMIT'",
-          [app.applicationId],
-        )
-        .then((r) => r.rowCount),
-    ).toBe(0);
+    expect(await submittedAt(app.applicationId)).toBeNull();
   });
 
   it("silme sürecindeki başvuruda iş akışı mutasyonu yok", async () => {
@@ -838,7 +774,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       "UPDATE applications SET deletion_requested_at = now(), deletion_requested_by_user_id = $1 WHERE id = $2",
       [admin, app.applicationId],
     );
-    expect(await transition(app.applicationId, "CANCEL", "x")).toMatchObject({
+    expect(await transition(app.applicationId, "CANCEL")).toMatchObject({
       ok: false,
       error: { code: "NOT_FOUND" },
     });

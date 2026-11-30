@@ -14,7 +14,6 @@ import {
   APPLICATION_STATUS_PRESENTATION,
   APPLICATION_STATUS_STAFF_HINT,
 } from "@/features/applications/domain/status-labels";
-import { TRANSITION_HISTORY_LABELS } from "@/features/applications/domain/transition-labels";
 import { getApplicationDetail, type ApplicationDetail } from "@/features/applications/queries";
 import { DeletionDangerZone } from "@/features/deletion/components/deletion-danger-zone";
 import { DeletionProgressCard } from "@/features/deletion/components/deletion-progress-card";
@@ -299,59 +298,6 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
                 ))}
               </ol>
             </UploadQueueProvider>
-          </section>
-
-          <section
-            aria-labelledby="history-title"
-            className="grid gap-4 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
-          >
-            <h2 id="history-title" className="text-base leading-6 font-semibold tracking-tight">
-              Başvuru geçmişi
-            </h2>
-            <ol className="grid" data-testid="application-history">
-              {workflow.history.map((entry, index) => {
-                const status = entry.toStatus as keyof typeof APPLICATION_STATUS_PRESENTATION;
-                const presentation = APPLICATION_STATUS_PRESENTATION[status];
-                const Icon = APPLICATION_STATUS_ICON[status];
-                const last = index === workflow.history.length - 1;
-                return (
-                  <li key={entry.id} className="relative flex gap-3 pb-5 text-sm last:pb-0">
-                    {last ? null : (
-                      <span
-                        aria-hidden="true"
-                        className="absolute top-9 bottom-1 left-[1.0625rem] w-px bg-border-strong"
-                      />
-                    )}
-                    <StatusTile icon={Icon} tone={presentation.tone} />
-                    <div className="grid min-w-0 flex-1 gap-0.5 pt-1">
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                        <span>
-                          {TRANSITION_HISTORY_LABELS[
-                            entry.transitionCode as keyof typeof TRANSITION_HISTORY_LABELS
-                          ] ?? entry.transitionCode}{" "}
-                          → <strong className="font-semibold">{presentation.label}</strong>
-                        </span>
-                        <time
-                          dateTime={entry.createdAt}
-                          className="text-xs text-subtle-foreground tabular-nums"
-                        >
-                          {formatDateTime(entry.createdAt)}
-                        </time>
-                      </div>
-                      <span className="text-xs text-muted-foreground">
-                        {entry.actor}
-                        {entry.onBehalfOfCustomer ? " (müşteri adına)" : ""}
-                      </span>
-                      {entry.reason ? (
-                        <p className="mt-1 rounded-lg bg-muted/60 px-3 py-2 text-xs wrap-anywhere whitespace-pre-line text-muted-foreground">
-                          Gerekçe (personel içi): {entry.reason}
-                        </p>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
           </section>
 
           <section

@@ -20,16 +20,13 @@ import {
 import { reviewSchema, transitionSchema, commentSchema } from "@/features/workflow/schemas";
 
 /** STATE_TRANSITIONS §1.2 — beklenen matris (kaynak dokümandan bağımsız olarak burada yazılı). */
-const EXPECTED: Record<
-  WorkflowTransition,
-  { from: ApplicationStatus[]; to: string; reason: boolean }
-> = {
-  SUBMIT: { from: ["AWAITING_DOCUMENTS"], to: "UNDER_REVIEW", reason: false },
-  RESUBMIT: { from: ["REVISION_REQUIRED"], to: "UNDER_REVIEW", reason: false },
-  REQUEST_REVISION: { from: ["UNDER_REVIEW"], to: "REVISION_REQUIRED", reason: false },
-  APPROVE_DOCUMENTS: { from: ["UNDER_REVIEW"], to: "DOCUMENTS_APPROVED", reason: false },
-  START_PROCESSING: { from: ["DOCUMENTS_APPROVED"], to: "IN_PROCESS", reason: false },
-  COMPLETE: { from: ["IN_PROCESS"], to: "COMPLETED", reason: false },
+const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: string }> = {
+  SUBMIT: { from: ["AWAITING_DOCUMENTS"], to: "UNDER_REVIEW" },
+  RESUBMIT: { from: ["REVISION_REQUIRED"], to: "UNDER_REVIEW" },
+  REQUEST_REVISION: { from: ["UNDER_REVIEW"], to: "REVISION_REQUIRED" },
+  APPROVE_DOCUMENTS: { from: ["UNDER_REVIEW"], to: "DOCUMENTS_APPROVED" },
+  START_PROCESSING: { from: ["DOCUMENTS_APPROVED"], to: "IN_PROCESS" },
+  COMPLETE: { from: ["IN_PROCESS"], to: "COMPLETED" },
   CANCEL: {
     from: [
       "AWAITING_DOCUMENTS",
@@ -39,16 +36,14 @@ const EXPECTED: Record<
       "IN_PROCESS",
     ],
     to: "CANCELLED",
-    reason: true,
   },
-  REOPEN_CANCELLED: { from: ["CANCELLED"], to: "PREVIOUS", reason: true },
-  REOPEN_COMPLETED: { from: ["COMPLETED"], to: "IN_PROCESS", reason: true },
-  REVERT_TO_DOCUMENTS_APPROVED: { from: ["IN_PROCESS"], to: "DOCUMENTS_APPROVED", reason: true },
-  REVERT_TO_REVIEW: { from: ["DOCUMENTS_APPROVED"], to: "UNDER_REVIEW", reason: true },
+  REOPEN_CANCELLED: { from: ["CANCELLED"], to: "PREVIOUS" },
+  REOPEN_COMPLETED: { from: ["COMPLETED"], to: "IN_PROCESS" },
+  REVERT_TO_DOCUMENTS_APPROVED: { from: ["IN_PROCESS"], to: "DOCUMENTS_APPROVED" },
+  REVERT_TO_REVIEW: { from: ["DOCUMENTS_APPROVED"], to: "UNDER_REVIEW" },
   REVERT_FOR_REVISION: {
     from: ["DOCUMENTS_APPROVED", "IN_PROCESS"],
     to: "REVISION_REQUIRED",
-    reason: true,
   },
 };
 
@@ -64,7 +59,6 @@ describe("başvuru geçiş matrisi (T1–T12) — her statü × her aksiyon", ()
   it.each(Object.keys(EXPECTED) as WorkflowTransition[])("%s", (code) => {
     expect([...TRANSITIONS[code].from].sort()).toEqual([...EXPECTED[code].from].sort());
     expect(TRANSITIONS[code].to).toBe(EXPECTED[code].to);
-    expect(TRANSITIONS[code].reasonRequired).toBe(EXPECTED[code].reason);
     expect(TRANSITIONS[code].customer).toBe(code === "SUBMIT" || code === "RESUBMIT");
   });
 

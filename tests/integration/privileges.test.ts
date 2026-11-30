@@ -27,7 +27,6 @@ const EXPECTED_PRIVILEGES: Record<string, Privilege[]> = {
   document_reviews: ["SELECT", "INSERT"],
   document_comments: ["SELECT", "INSERT"],
   application_internal_notes: ["SELECT", "INSERT"],
-  application_status_history: ["SELECT", "INSERT"],
   rate_limit_buckets: ["SELECT", "INSERT", "UPDATE", "DELETE"],
   // PHASE 08: tek satırlık kota kilidi/mutabakat durumu — ekleme/silme yok.
   storage_quota_state: ["SELECT", "UPDATE"],

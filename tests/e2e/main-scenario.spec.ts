@@ -204,7 +204,7 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await expect(staffDocs.nth(revised)).toContainText("Düzeltme Gerekli");
     await page.locator('[data-action="REQUEST_REVISION"]').click();
     await confirm(page, "Düzeltmeye Gönder");
-    await expect(page.getByTestId("application-history")).toContainText("Düzeltme talep edildi");
+    await expect(page.getByTestId("application-summary")).toContainText("Düzeltme Bekleniyor");
 
     // 13. Müşteri açıklamayı görür.
     await customer.reload();
@@ -245,10 +245,13 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await expect(customer.getByTestId("pdf-upload")).toHaveCount(0);
     await expect(customer.getByTestId("submit-panel")).toHaveCount(0);
     await expect(customer.getByRole("button", { name: "Dosyayı Kaldır" })).toHaveCount(0);
-    await expect(customer.getByTestId("portal-timeline")).toContainText("Süreç Tamamlandı");
+    await expect(customer.getByTestId("process-steps").locator('[data-state="done"]')).toHaveCount(
+      5,
+    );
+    await expect(customer.getByTestId("portal-timeline")).toHaveCount(0); // OD-33
     await shot(customer, testInfo, "customer-completed");
 
-    // Bütünlük: dosya versiyonları, kararlar, statü geçmişi, bağlantı.
+    // Bütünlük: dosya versiyonları, kararlar, başvuru durumu, bağlantı.
     const db = await connect(resolveDatabaseUrls().runtime, "cs-global-e2e-main");
     try {
       const files = await db.query<{ title: string; status: string; version_number: number }>(
@@ -283,19 +286,15 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
         [revisedTitle, "REVISION_REQUIRED", 1],
         [revisedTitle, "APPROVED", 2],
       ]);
-      const history = await db.query<{ transition_code: string; actor_type: string }>(
-        "SELECT transition_code, actor_type FROM application_status_history WHERE application_id = $1 ORDER BY created_at, id",
+      const state = await db.query<{
+        status: string;
+        submitted: boolean;
+        cancelled_from: string | null;
+      }>(
+        "SELECT status, submitted_at IS NOT NULL AS submitted, cancelled_from_status AS cancelled_from FROM applications WHERE id = $1",
         [applicationId],
       );
-      expect(history.rows.map((r) => `${r.transition_code}:${r.actor_type}`)).toEqual([
-        "CREATE:USER",
-        "SUBMIT:CUSTOMER",
-        "REQUEST_REVISION:USER",
-        "RESUBMIT:CUSTOMER",
-        "APPROVE_DOCUMENTS:USER",
-        "START_PROCESSING:USER",
-        "COMPLETE:USER",
-      ]);
+      expect(state.rows[0]).toEqual({ status: "COMPLETED", submitted: true, cancelled_from: null });
       const tokenRow = await db.query(
         "SELECT count(*)::int AS n FROM application_access_tokens WHERE application_id = $1 AND revoked_at IS NULL",
         [applicationId],

@@ -20,7 +20,6 @@ export async function dataFingerprint(client: Pick<pg.Client, "query">) {
     (SELECT count(*) FROM document_reviews)::int AS reviews,
     (SELECT count(*) FROM document_comments)::int AS comments,
     (SELECT count(*) FROM application_internal_notes)::int AS notes,
-    (SELECT count(*) FROM application_status_history)::int AS history,
     (SELECT md5(row(untracked_bytes, reconciled_at)::text) FROM storage_quota_state WHERE id = 1) AS quota`);
   return result.rows[0]!;
 }

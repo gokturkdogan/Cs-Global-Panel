@@ -3,6 +3,8 @@
 > Her faz sonunda güncellenir. Son güncelleme: **2026-11-29** (PHASE 12.2 kabul + Neon migration 0012 — onay bekliyor)
 
 ## Current Phase
+**Ek değişiklik — OD-33: Başvuru statü geçmişi kaldırıldı** (Product Owner talimatı, 2026-11-30) — personel "Başvuru geçmişi" bölümü, müşteri süreç zaman çizelgesi, geçiş gerekçesi alanları ve `application_status_history` tablosu kaldırıldı; T8 hedefi `applications.cancelled_from_status` (migration **0015**). **Product Owner onayı bekleniyor** (D-163 Proposed).
+
 **Ek değişiklik — OD-32: İşlem Geçmişi (audit) kaldırıldı** (Product Owner talimatı, 2026-11-30) — uygulandı, izole ortamda doğrulandı, migration **0014** development `neondb`'ye uygulandı; **Product Owner onayı bekleniyor** (D-162 Proposed). "İşlem Geçmişi" menüsü/sayfası, başvuru detayındaki bağlantı, `src/features/audit-logs`, `src/server/audit`, tüm audit yazımları (uygulama + CLI) ve `audit_logs` tablosu kaldırıldı. İş kayıtları (statü geçmişi, kararlar, yorumlar, iç notlar) değişmedi. PHASE 13.2 görsel onayı ayrıca beklenmektedir.
 
 **PHASE 13.2 — Complete Premium Visual Redesign (SVG, görsel statü ve ilerleme sistemi)** — uygulandı ve izole ortamda doğrulandı; **Product Owner görsel onayı bekleniyor** (D-161 Proposed; D-160 Proposed). Yalnızca sunum katmanı: backend, API, şema, migration, iş kuralı, yetki, yükleme/görüntüleyici algoritması, CSP değişikliği yok; yeni bağımlılık yok. Önce/sonra ekran görüntüleri `screenshots/phase-13.2/{before,after}/` (git dışı). Tasarım: DESIGN_SYSTEM §00.
@@ -76,7 +78,7 @@ Altyapı:
 Tüm ürün özellikleri — [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) PHASE 02–13.
 
 ## Product Decisions
-**OD-32 — ayrıntılı işlem kaydı (audit) ve İşlem Geçmişi ekranı yok** ACCEPTED (Product Owner talimatı, 2026-11-30). **OD-31 — hizmetler kod içinde sabit** ACCEPTED (2026-11-29). OD-26 — Backblaze B2 bütçesi ~10 USD/yıl ve 100 GB / 90 GB kapasite hedefi ACCEPTED (kullanıcı kararı, 2026-11-27). OD-01…OD-24 ACCEPTED (Product Owner, 2026-11-24); **OD-25 — Backblaze B2** ACCEPTED (kullanıcı kararı, 2026-11-25) — [DECISION_LOG.md](DECISION_LOG.md) Bölüm A. Açık ürün kararı **yoktur**.
+**OD-33 — statü geçmişi ve geçiş gerekçesi tutulmaz** ACCEPTED (Product Owner talimatı, 2026-11-30). **OD-32 — ayrıntılı işlem kaydı (audit) ve İşlem Geçmişi ekranı yok** ACCEPTED (Product Owner talimatı, 2026-11-30). **OD-31 — hizmetler kod içinde sabit** ACCEPTED (2026-11-29). OD-26 — Backblaze B2 bütçesi ~10 USD/yıl ve 100 GB / 90 GB kapasite hedefi ACCEPTED (kullanıcı kararı, 2026-11-27). OD-01…OD-24 ACCEPTED (Product Owner, 2026-11-24); **OD-25 — Backblaze B2** ACCEPTED (kullanıcı kararı, 2026-11-25) — [DECISION_LOG.md](DECISION_LOG.md) Bölüm A. Açık ürün kararı **yoktur**.
 > Ürün kararlarının tamamlanması production güvenliğinin veya hukuki uygunluğun onaylandığı anlamına gelmez (bkz. Production Blockers).
 
 ## Technical Decisions
@@ -206,7 +208,13 @@ Blocker dışı açık doğrulamalar: gerçek cihaz + WhatsApp (VERIFICATION_PLA
 5. **Production/staging URL'inde** gerçek cihaz + WhatsApp kontrol listesi (ara sayfa adımı dahil).
 6. **Nihai GO/NO-GO** kararı.
 
-## Latest Verification Results (2026-11-30, OD-32 — audit / İşlem Geçmişi kaldırıldı, migration 0014)
+## Latest Verification Results (2026-11-30, OD-33 — statü geçmişi kaldırıldı, migration 0015)
+- lint ✓ · typecheck ✓ · format:check ✓ · unit **530/530** · db:check ✓ · build ✓ · check:bundle ✓ (41 dosya) · audit: 1 moderate (değişmedi; yüksek/kritik yok).
+- İzole integration (16 migration sıfırdan): **281 / 10 atlandı / 0 başarısız**. İzole E2E tam paket: **530 / 0 başarısız / 106 atlandı**.
+- Neon (development `neondb`): ön kontrol (salt okunur) 1 başvuru, 0 iptal edilmiş, 1 geçmiş satırı; `pnpm db:migrate` → 1 yeni, toplam 16; `pnpm db:verify` → 19 tablo (beklenen 19). Statü geçmişi satırı kalıcı olarak silindi.
+- Doğrulanamayan: 0015'teki iptal öncesi statü kopyalama adımı gerçek bir iptal edilmiş satırla çalıştırılmadı (izole DB boş başlar; Neon'da iptal edilmiş başvuru yoktu).
+
+## Previous Verification Results (2026-11-30, OD-32 — audit / İşlem Geçmişi kaldırıldı, migration 0014)
 - lint ✓ · typecheck ✓ · format:check ✓ · unit **529/529** · db:check ✓ · build ✓ · check:bundle ✓ (41 dosya) · audit: 1 moderate (esbuild ← drizzle-kit, değişmedi; yüksek/kritik yok).
 - İzole integration (15 migration sıfırdan): **282 / 10 atlandı / 0 başarısız**.
 - İzole E2E tam paket: **526 / 4 başarısız / 106** — dört başarısızlık aynı testti (`dashboard.spec` "iki hesap birebir aynı menü": beklenen menü sabiti hâlâ "İşlem Geçmişi" içeriyordu) → sabit iki öğeye güncellendi ve "İşlem Geçmişi" yokluğu eklendi; `dashboard.spec` yeniden: **53 / 0 / 27**. Tam paket bu düzeltmeden sonra yeniden çalıştırılmadı.

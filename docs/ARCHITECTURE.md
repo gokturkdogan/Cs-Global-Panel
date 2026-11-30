@@ -81,7 +81,6 @@ sequenceDiagram
     S->>DB: application_document_requirements INSERT (snapshot)
     S->>S: token = CSPRNG 256 bit · hash = HMAC · enc = AES-256-GCM
     S->>DB: application_access_tokens INSERT
-    S->>DB: application_status_history INSERT (NULL → AWAITING_DOCUMENTS)
     S->>DB: application_internal_notes INSERT (varsa)
     S->>DB: COMMIT
     S-->>A: {applicationId, number, link, whatsappUrl}
@@ -352,8 +351,8 @@ Kurallar (D-016):
 ## PHASE 09 Notları (uygulandı)
 - **Domain:** `src/features/applications/domain/application-status.ts` (T1–T12 tablosu, guard'lar, `staffActions`), `src/features/documents/domain/document-status.ts` (karar, kaldırma), `transition-labels.ts` (etiketler).
 - **Mutasyonlar:** `src/features/workflow/service.ts` (tek transaction: başvuru kilidi → müşteri token/süre → sürüm → evraklar id sırasıyla → dosyalar → guard → yazma → geçmiş). Personel: `workflow/actions.ts`; müşteri: `customer-portal/actions.ts` → `workflow/customer-entry.ts` (dar giriş noktası).
-- **Okuma:** `workflow/queries.ts` (inceleme geçmişi + dosya versiyonu, yorumlar, statü geçmişi + gerekçe, guard girdileri); müşteri portalı sorgusu yorumlar + herkese açık zaman çizelgesi ile genişletildi.
-- **UI:** personel `WorkflowPanel` (yalnızca matristeki aksiyonlar, pasifler nedenleriyle, onay + gerekçe; T12 evrak seçimi), `ReviewActions` (incelenen versiyon gösterilir), inceleme geçmişi, yorum formu, statü geçmişi; müşteri `SubmitPanel`, "incelemeye gönderildi" bilgisi, `RemoveFileButton`, yorumlar, süreç geçmişi.
+- **Okuma:** `workflow/queries.ts` (inceleme geçmişi + dosya versiyonu, yorumlar, guard girdileri; OD-33: statü geçmişi yok); müşteri portalı sorgusu yorumlar + herkese açık zaman çizelgesi ile genişletildi.
+- **UI:** personel `WorkflowPanel` (yalnızca matristeki aksiyonlar, pasifler nedenleriyle, onay penceresi; OD-33: gerekçe yok; T12 evrak seçimi), `ReviewActions` (incelenen versiyon gösterilir), inceleme geçmişi, yorum formu, statü geçmişi; müşteri `SubmitPanel`, "incelemeye gönderildi" bilgisi, `RemoveFileButton`, yorumlar, süreç geçmişi.
 - Hiçbir iş akışı işlemi storage/PDF çağrısı yapmaz; yeni migration ve bağımlılık yok.
 
 ## PHASE 10 Notları (uygulandı)

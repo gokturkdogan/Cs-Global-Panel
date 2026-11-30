@@ -101,7 +101,8 @@ test.describe("PHASE 10 operasyonlar (izole veritabanı)", () => {
       documents: [{ title: "Pasaport" }],
     });
     await page.goto(`/dashboard/applications/${app.applicationId}`);
-    await expect(page.getByRole("heading", { level: 2, name: "Başvuru geçmişi" })).toBeVisible();
+    await expect(page.getByTestId("application-summary")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Başvuru geçmişi" })).toHaveCount(0); // OD-33
     await expect(page.getByTestId("application-audit-link")).toHaveCount(0);
     await expect(page.getByRole("link", { name: /İşlem Geçmişi/ })).toHaveCount(0);
 

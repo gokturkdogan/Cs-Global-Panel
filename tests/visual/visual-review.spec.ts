@@ -141,12 +141,6 @@ test.describe("görsel inceleme (izole)", () => {
       "UPDATE application_document_requirements SET status = 'APPROVED' WHERE id = $1",
       [requirementIds[0]],
     );
-    await runtimeDb.query(
-      `INSERT INTO application_status_history (application_id, from_status, to_status, transition_code, actor_type, actor_user_id, created_at)
-       VALUES ($1, NULL, 'AWAITING_DOCUMENTS', 'CREATE', 'USER', $2, now() - interval '2 days'),
-              ($1, 'AWAITING_DOCUMENTS', 'UNDER_REVIEW', 'SUBMIT', 'USER', $2, now() - interval '1 day')`,
-      [rich.applicationId, admin.userId],
-    );
     await runtimeDb.query("UPDATE applications SET status = 'UNDER_REVIEW' WHERE id = $1", [
       rich.applicationId,
     ]);

@@ -46,6 +46,8 @@ describe("migration dosyaları", () => {
         /(ALTER TABLE "applications" DROP CONSTRAINT "applications_service_id_services_id_fk";|ALTER TABLE "application_document_requirements" DROP CONSTRAINT "app_doc_reqs_source_requirement_fk";|DROP INDEX "applications_service_created_at_idx";|ALTER TABLE "applications" DROP COLUMN "service_id";|ALTER TABLE "application_document_requirements" DROP COLUMN "source_requirement_id";|DROP TABLE "service_document_requirements";|DROP TABLE "services";|ALTER TABLE "audit_logs" DROP CONSTRAINT "audit_logs_metadata_check";)/g,
       // OD-32: ayrıntılı işlem kaydı (audit) tutulmaz — Product Owner kararıyla tablo kaldırılır (CASCADE yok).
       "0014_remove_audit_logs.sql": /DROP TABLE "audit_logs";/g,
+      // OD-33: statü geçmişi tutulmaz — iptal öncesi statü aynı migration'da başvuru satırına taşınır.
+      "0015_remove_status_history.sql": /DROP TABLE "application_status_history";/g,
     };
     for (const file of sqlFiles) {
       const allowed = ALLOWED_DESTRUCTIVE[file];
@@ -118,6 +120,19 @@ describe("migration dosyaları", () => {
     expect(sql).toContain("DROP FUNCTION audit_logs_block_mutation();");
     expect(sql.replace(/^--.*$/gm, "")).not.toMatch(/CASCADE/i);
     expect(EXPECTED_TABLES).not.toContain("audit_logs");
+  });
+
+  it("OD-33: statü geçmişi kaldırılmadan önce iptal öncesi statü kopyalanır; CASCADE kullanılmaz", () => {
+    const sql = readFileSync(join(MIGRATIONS_DIR, "0015_remove_status_history.sql"), "utf8");
+    const statements = sql.replace(/^--.*$/gm, "");
+    expect(statements).not.toMatch(/CASCADE/i);
+    const add = statements.indexOf('ADD COLUMN "cancelled_from_status"');
+    const copy = statements.indexOf('SET "cancelled_from_status"');
+    const drop = statements.indexOf('DROP TABLE "application_status_history";');
+    expect(add).toBeGreaterThan(-1);
+    expect(copy).toBeGreaterThan(add);
+    expect(drop).toBeGreaterThan(copy);
+    expect(EXPECTED_TABLES).not.toContain("application_status_history");
   });
 });
 

@@ -433,9 +433,7 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
       SERVICE_DOCUMENTS,
     );
     await expect(page.getByTestId("application-requirements")).toContainText("Yüklenmedi");
-    await expect(page.getByTestId("application-history")).toContainText(
-      "Başvuru oluşturuldu → Evrak Bekleniyor",
-    );
+    await expect(page.getByTestId("application-history")).toHaveCount(0); // OD-33
     // PHASE 08: personel müşteri adına yükleyebilir (her evrak için bir buton).
     await expect(page.getByRole("button", { name: "Müşteri Adına PDF Yükle" })).toHaveCount(
       SERVICE_DOCUMENTS,

@@ -121,7 +121,6 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
     JSON.stringify(
       await one(
         `SELECT
-           (SELECT count(*) FROM application_status_history WHERE application_id = $1)::int AS history,
            (SELECT count(*) FROM document_reviews WHERE application_id = $1)::int AS reviews,
            (SELECT count(*) FROM document_comments WHERE application_id = $1)::int AS comments,
            (SELECT count(*) FROM application_internal_notes WHERE application_id = $1)::int AS notes,
@@ -935,7 +934,6 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
               applicationId: app.applicationId,
               expectedVersion: version,
               code: "CANCEL",
-              reason: "Yarış iptali",
             },
           ),
       };
@@ -1005,7 +1003,6 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
               applicationId: app.applicationId,
               expectedVersion: await appVersion(app.applicationId),
               code: "REQUEST_REVISION",
-              reason: null,
             },
           )
         ).ok,
@@ -1033,7 +1030,6 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
               applicationId: app.applicationId,
               expectedVersion: await appVersion(app.applicationId),
               code: "CANCEL",
-              reason: "İptal",
             },
           )
         ).ok,
@@ -1049,7 +1045,6 @@ describe.runIf(isIsolatedTestDatabase())(`silme ↔ geç yazım — ${ISOLATION_
               applicationId: app.applicationId,
               expectedVersion: version,
               code: "REOPEN_CANCELLED",
-              reason: "Yeniden açma yarışı",
             },
           ),
       };

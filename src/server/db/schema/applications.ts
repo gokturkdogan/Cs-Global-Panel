@@ -12,7 +12,11 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { SERVICE_KEY_MAX_LENGTH } from "../../../config/service-catalog";
-import { ACCESS_TOKEN_REVOKE_REASONS, APPLICATION_STATUSES } from "../../../config/statuses";
+import {
+  ACCESS_TOKEN_REVOKE_REASONS,
+  APPLICATION_STATUSES,
+  CANCELLABLE_STATUSES,
+} from "../../../config/statuses";
 import { users } from "./auth";
 import { auditTimestamps, inList, timestamptz } from "./helpers";
 
@@ -51,6 +55,11 @@ export const applications = pgTable(
     serviceNameSnapshot: text("service_name_snapshot").notNull(),
     status: text("status", { enum: APPLICATION_STATUSES }).notNull().default("AWAITING_DOCUMENTS"),
     statusChangedAt: timestamptz("status_changed_at").notNull().defaultNow(),
+    /**
+     * T8 (OD-33): iptal anındaki statü — yeniden açmanın hedefi. Statü geçmişi tutulmadığından tek kaynak
+     * budur; yalnızca `CANCELLED` iken dolu, yeniden açılınca temizlenir. İstemciden alınmaz.
+     */
+    cancelledFromStatus: text("cancelled_from_status", { enum: APPLICATION_STATUSES }),
     submittedAt: timestamptz("submitted_at"),
     createdByUserId: text("created_by_user_id")
       .notNull()
@@ -105,6 +114,10 @@ export const applications = pgTable(
       sql`char_length(${t.serviceNameSnapshot}) BETWEEN 2 AND 150`,
     ),
     check("applications_status_check", inList(t.status, APPLICATION_STATUSES)),
+    check(
+      "applications_cancelled_from_status_check",
+      sql`${t.cancelledFromStatus} IS NULL OR (${t.status} = 'CANCELLED' AND ${inList(t.cancelledFromStatus, CANCELLABLE_STATUSES)})`,
+    ),
     check("applications_version_check", sql`${t.version} >= 1`),
     check(
       "applications_deletion_actor_check",

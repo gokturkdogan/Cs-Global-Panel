@@ -143,11 +143,6 @@ describe("silme davranışı (INV-15, BR-150…BR-155)", () => {
       "INSERT INTO application_internal_notes (application_id, body, author_user_id) VALUES ($1, 'Not', $2)",
       [applicationId, userId],
     );
-    await runtime.query(
-      `INSERT INTO application_status_history (application_id, to_status, transition_code, actor_type, actor_user_id)
-       VALUES ($1, 'AWAITING_DOCUMENTS', 'CREATE', 'USER', $2)`,
-      [applicationId, userId],
-    );
 
     // PHASE 10 (D-117): storage doğrulanmadan runtime rolü başvuru satırını silemez (D-102 koşulu).
     await expectPgError(
@@ -185,7 +180,6 @@ describe("silme davranışı (INV-15, BR-150…BR-155)", () => {
       "application_access_tokens",
       "document_comments",
       "application_internal_notes",
-      "application_status_history",
       "application_deletions",
       "storage_write_attempts",
     ];

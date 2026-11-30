@@ -235,7 +235,6 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
       "document_reviews",
       "document_comments",
       "application_internal_notes",
-      "application_status_history",
       "application_access_tokens",
       "application_deletions",
       "application_deletion_objects",
@@ -486,7 +485,6 @@ describe.runIf(isIsolatedTestDatabase())(`PHASE 10 operasyonlar — ${ISOLATION_
             applicationId: app.applicationId,
             expectedVersion: version,
             code: "CANCEL",
-            reason: "x",
           },
         ),
       ).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });

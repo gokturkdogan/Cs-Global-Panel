@@ -16,9 +16,9 @@
 | `COMPLETED` | Süreç Tamamlandı | CS Global danışmanlık süreciniz tamamlandı. *(Resmî vize sonucu değildir.)* | Evet* |
 | `CANCELLED` | İptal Edildi | Bu başvuru iptal edilmiştir. | Evet* |
 
-\* "Terminal": normal akışta çıkışı olmayan, müşteri paneli salt okunur statü. Personel yalnızca gerekçeli yeniden açma geçişleriyle (T8, T9) çıkarabilir.
+\* "Terminal": normal akışta çıkışı olmayan, müşteri paneli salt okunur statü. Personel yalnızca yeniden açma geçişleriyle (T8, T9) çıkarabilir.
 
-Başlangıç statüsü: `AWAITING_DOCUMENTS` (`application_status_history`'ye `from_status = NULL`). **PHASE 06'da uygulandı:** başvuru oluşturma transaction'ında `NULL → AWAITING_DOCUMENTS` (`CREATE`, aktör personel) yazılır; snapshot evrakları `NOT_UPLOADED` başlar. T1–T12 geçişleri **PHASE 09'da uygulandı** (D-108…D-110). Arşiv statüsü **yoktur** (OD-23). **PHASE 07:** müşteri paneli yukarıdaki müşteri açıklamalarını birebir gösterir (`CUSTOMER_STATUS_MESSAGE`, unit testli); hiçbir statü geçişi yapmaz; yükleme yer tutucusu yalnızca `AWAITING_DOCUMENTS`/`REVISION_REQUIRED`'da görünür, diğer statüler salt okunurdur (D-092).
+Başlangıç statüsü: `AWAITING_DOCUMENTS` (OD-33: geçmiş satırı yazılmaz). **PHASE 06'da uygulandı:** başvuru oluşturma transaction'ında `NULL → AWAITING_DOCUMENTS` (`CREATE`, aktör personel) yazılır; snapshot evrakları `NOT_UPLOADED` başlar. T1–T12 geçişleri **PHASE 09'da uygulandı** (D-108…D-110). Arşiv statüsü **yoktur** (OD-23). **PHASE 07:** müşteri paneli yukarıdaki müşteri açıklamalarını birebir gösterir (`CUSTOMER_STATUS_MESSAGE`, unit testli); hiçbir statü geçişi yapmaz; yükleme yer tutucusu yalnızca `AWAITING_DOCUMENTS`/`REVISION_REQUIRED`'da görünür, diğer statüler salt okunurdur (D-092).
 
 ### 1.1 Diyagram
 
@@ -50,7 +50,7 @@ stateDiagram-v2
 
 ### 1.2 Geçiş Matrisi
 
-> **OD-32 (2026-11-30):** "Audit event" sütunu geçmiş için korunur; bu olaylar artık **yazılmaz** (ayrı işlem kaydı yok). Her geçiş yalnızca `application_status_history`'ye (aktör, kod, iç gerekçe) yazılır. Matris, roller, guard'lar ve yan etkiler değişmedi.
+> **OD-32 / OD-33 (2026-11-30):** "Audit event" ve "Gerekçe" sütunları geçmiş için korunur; olaylar **yazılmaz**, gerekçe **toplanmaz**, statü geçmişi **tutulmaz**. Her geçiş yalnızca başvuru satırını günceller (`status`, `status_changed_at`, `version`, `updated_by_user_id`; T1/T4 `submitted_at`; T7 `cancelled_from_status`). Matris, roller, guard'lar ve yan etkiler değişmedi.
 
 | # | From → To | Aksiyon kodu | Roller | Gerekçe | Guard | Yan etkiler | Audit event |
 |---|---|---|---|---|---|---|---|
@@ -61,7 +61,7 @@ stateDiagram-v2
 | T5 | `DOCUMENTS_APPROVED → IN_PROCESS` | `START_PROCESSING` | Personel | — | — | — | `APPLICATION_STATUS_CHANGED` |
 | T6 | `IN_PROCESS → COMPLETED` | `COMPLETE` | Personel | — | — | Panel salt okunur (bağlantı açık kalır) | `APPLICATION_STATUS_CHANGED` |
 | T7 | `{AWAITING_DOCUMENTS, UNDER_REVIEW, REVISION_REQUIRED, DOCUMENTS_APPROVED, IN_PROCESS} → CANCELLED` | `CANCEL` | Personel | **Zorunlu** | — | Panel salt okunur; devam eden yüklemeler iptal (`EXPIRED`); evrak statüleri **değişmez**; bağlantı açık kalır | `APPLICATION_STATUS_CHANGED` |
-| T8 | `CANCELLED → <iptal öncesi statü>` | `REOPEN_CANCELLED` | Personel | **Zorunlu** | Hedef = son `→ CANCELLED` geçmiş kaydının `from_status`'u (sunucu belirler; istemci hedef seçemez) | Evrak statüleri iptal öncesindeki gibi olduğundan tutarlılık korunur | `APPLICATION_STATUS_CHANGED` (`metadata.action = REOPEN_CANCELLED`) |
+| T8 | `CANCELLED → <iptal öncesi statü>` | `REOPEN_CANCELLED` | Personel | **Zorunlu** | Hedef = `applications.cancelled_from_status` (T7'de yazılır; OD-33 — eskiden son `→ CANCELLED` geçmiş kaydı; sunucu belirler; istemci hedef seçemez) | Evrak statüleri iptal öncesindeki gibi olduğundan tutarlılık korunur | `APPLICATION_STATUS_CHANGED` (`metadata.action = REOPEN_CANCELLED`) |
 | T9 | `COMPLETED → IN_PROCESS` | `REOPEN_COMPLETED` | Personel | **Zorunlu** | — | Evraklar/onaylar korunur | `APPLICATION_STATUS_CHANGED` |
 | T10 | `IN_PROCESS → DOCUMENTS_APPROVED` | `REVERT_TO_DOCUMENTS_APPROVED` | Personel | **Zorunlu** | — | — | `APPLICATION_STATUS_CHANGED` |
 | T11 | `DOCUMENTS_APPROVED → UNDER_REVIEW` | `REVERT_TO_REVIEW` | Personel | **Zorunlu** | — | Evrak kararları korunur; personel D6 ile kararları değiştirebilir, D9 ile dosya değiştirebilir | `APPLICATION_STATUS_CHANGED` |
@@ -84,6 +84,9 @@ stateDiagram-v2
 Personel bir başvuruyu yeniden açtığında/geri aldığında (T8–T12), hedef statünün satırındaki işlemler otomatik olarak yeniden açılır.
 
 ### 1.4 Statü geçmişi
+
+> **Superseded by OD-33 (2026-11-30):** statü geçmişi tutulmaz (`application_status_history` migration 0015 ile kaldırıldı). Aşağıdaki tanım geçmiş için korunur.
+
 Her geçiş `application_status_history`'ye yazılır: `from_status`, `to_status`, `actor_type`, `actor_user_id`, `actor_access_token_id`, `on_behalf_of_customer`, `reason` (T7–T12'de zorunlu), `created_at`. Kayıtlar değiştirilemez (başvuru silinmesi hariç). Müşteri paneli geçmişten yalnızca statü + tarih gösterir; gerekçe ve aktör gösterilmez.
 
 ## 2. Evrak (Başvuru Evrak Gereksinimi) Statüleri
@@ -176,11 +179,11 @@ Domain modülü `(actor, application, requirements)` için izin verilen aksiyon 
 ## 5. PHASE 09 Uygulama Notları (D-108…D-112)
 - Tablolar `src/features/applications/domain/application-status.ts` (T1–T12, BR-50/59/60 guard'ları, `staffActions`) ve `src/features/documents/domain/document-status.ts` (D4–D6 karar, D2/D8 kaldırma) içindedir; mutasyonlar `src/features/workflow/service.ts`'te aynı fonksiyonları kilit altında yeniden çağırır. Her satır unit testle kapsanır.
 - **Otomatik geçiş yok (BR-61):** tüm zorunlu evraklar onaylansa da başvuru `UNDER_REVIEW`'da kalır; personel T3 ile ilerletir. Düzeltme kararı evrak statüsünü değiştirir; başvuru T2 ile `REVISION_REQUIRED` olur.
-- İstemci hedef statü göndermez; aksiyon kodu gönderir. T8 hedefi statü geçmişinden.
+- İstemci hedef statü göndermez; aksiyon kodu gönderir. T8 hedefi `cancelled_from_status`'tan (OD-33).
 - Evrak kararı (D4–D6) yalnızca ekranda görünen `fileId` hâlâ aktifse (BR-57) ve evrak sürümü güncelse.
 - Kaldırma: dosya `ACTIVE → REMOVED` (fiziksel silme yok); D2/D8 statü kuralları; `UNDER_REVIEW` ve sonrasında kaldırma yok.
 - T7 iptal: `UPLOAD_PENDING`/`VALIDATING` → `EXPIRED`; evrak statüleri, dosyalar, kararlar, bağlantı değişmez.
-- No-op geçiş yok: her geçiş statü değiştirir ve tek geçmiş kaydı yazar; tekrar istekleri sürüm/statü kontrolünde reddedilir.
+- No-op geçiş yok: her geçiş statü değiştirir ve başvuru sürümünü tam bir artırır; tekrar istekleri sürüm/statü kontrolünde reddedilir.
 
 **PHASE 10 uygulama notu (D-116):** Kalıcı silme durumu (`deletion_requested_at` + `application_deletions`) T1–T12 başvuru statülerinden **ayrı bir eksendir**; yeni statü değeri eklenmedi ve silme `CANCELLED` ile eşdeğer değildir. Silme her statüde başlatılabilir; silme talebinden sonra hiçbir T1–T12 geçişi (T8/T9 yeniden açma dahil), evrak kararı, yükleme, kaldırma veya yorum/not yapılamaz (`NOT_FOUND`) ve başvuru normal kullanıma geri döndürülemez. Silme sırasında `UPLOAD_PENDING` kayıtları yalnızca bekleme kapısı dolduktan sonra `EXPIRED` yapılır; aktivasyon silme işaretini görerek `REJECTED (STATE_CHANGED)` üretir. Dosya kayıtları silinmeden önce `blob_deleted_at` alır (yalnızca fiziksel yokluk doğrulandıktan sonra) ve başvuruyla birlikte CASCADE silinir.
 

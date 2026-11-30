@@ -21,7 +21,6 @@ import {
   applicationAccessTokens as tokens,
   applicationDocumentRequirements as snapshots,
   applications,
-  applicationStatusHistory as history,
 } from "@/server/db/schema";
 import type { AccessTokenEnv } from "@/server/env";
 
@@ -154,7 +153,7 @@ async function replay(
 /**
  * BR-30, BR-10/11, OD-31: hizmet ve evrak listesi kod içi katalogdan (`findCatalogService`; "yakında"
  * veya bilinmeyen anahtar → reddedilir). Tek transaction'da yıllık sayaç → başvuru → evrak snapshot'ı →
- * statü geçmişi → token. Herhangi bir adım başarısızsa hiçbiri kalmaz (sayaç artışı dahil).
+ * token. Herhangi bir adım başarısızsa hiçbiri kalmaz (sayaç artışı dahil).
  */
 export async function createApplication(
   db: Runner & Reader,
@@ -221,14 +220,6 @@ export async function createApplication(
             sortOrder: index,
           })),
         );
-        await tx.insert(history).values({
-          applicationId,
-          fromStatus: null,
-          toStatus: "AWAITING_DOCUMENTS",
-          transitionCode: "CREATE",
-          actorType: "USER",
-          actorUserId: actor.userId,
-        });
         const link = await issueToken(tx, env, applicationId, actor);
         return ok({
           applicationId,

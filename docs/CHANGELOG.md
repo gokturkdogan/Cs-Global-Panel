@@ -2,6 +2,14 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [OD-33 — Başvuru statü geçmişi kaldırıldı] — 2026-11-30 (Product Owner onayı bekliyor)
+- Product Owner talimatı (OD-33): personel başvuru detayındaki "Başvuru geçmişi" bölümü ve müşteri portalındaki süreç zaman çizelgesi kaldırıldı; `application_status_history` yazımı ve okumaları kaldırıldı.
+- Geçişlerde (T7–T12) personel gerekçesi artık istenmez (yalnızca geçmişte saklanıyordu); onay pencereleri ve T12 müşteri açıklamaları aynen.
+- İptal edilen başvuruyu yeniden açma (T8) hedefi `applications.cancelled_from_status` kolonundan (iptal anında yazılır, yeniden açınca temizlenir).
+- Migration **0015**: kolon + mevcut iptal edilmiş başvurular için değer kopyalama + CHECK + tablonun CASCADE'siz kaldırılması.
+- Süreç adımları göstergesi değişmedi (mevcut statüden hesaplanır).
+- Dokümanlar: DECISION_LOG (OD-33 ACCEPTED, D-163 Proposed), BUSINESS_RULES, STATE_TRANSITIONS §1.2/§1.4, AUTHORIZATION_MATRIX, DATABASE_SCHEMA §4.4/§4.10/§9.19, ARCHITECTURE, DESIGN_SYSTEM, CLAUDE.md.
+
 ## [OD-32 — İşlem Geçmişi (audit) kaldırıldı] — 2026-11-30 (Product Owner onayı bekliyor)
 - Product Owner talimatı (OD-32): ayrıntılı işlem kaydı tutulmaz; veritabanı yazma/compute ve büyümesi azaltılır.
 - Kaldırılanlar: "İşlem Geçmişi" menüsü ve `/dashboard/audit-logs` sayfası (adres artık panel içi 404), başvuru detayındaki "Bu Başvurunun İşlem Geçmişi" bağlantısı, `src/features/audit-logs`, `src/server/audit`, `src/server/db/schema/audit.ts`, `AUDIT_*` sabitleri, tüm `writeAuditLog` çağrıları (başvuru, bağlantı, iş akışı, evrak, yükleme, iç not, silme, giriş/çıkış) ve CLI (`auth:*`, `storage:*`) audit yazımları.

@@ -31,6 +31,8 @@
 
 > **OD-32 (Product Owner, 2026-11-30):** Uygulama **ayrı bir işlem kaydı (audit log) tutmaz**; "İşlem Geçmişi" ekranı ve `audit_logs` tablosu kaldırıldı. Aşağıdaki kurallarda audit'e yapılan atıflar (BR-48, BR-72a, BR-105, BR-106, BR-150, BR-154 ve uygulama notları) **Superseded by OD-32** olarak işaretlidir. İş kayıtları (statü geçmişi, evrak kararları, yorumlar, iç notlar, dosya versiyonları, bağlantı iptal bilgisi) değişmeden korunur.
 
+> **OD-33 (Product Owner, 2026-11-30):** Başvuru **statü geçmişi tutulmaz** ("Başvuru geçmişi" bölümü ve müşteri süreç zaman çizelgesi kaldırıldı) ve geçişlerde **personel gerekçesi toplanmaz** (T7–T12; onay pencereleri kalır). Aşağıda statü geçmişine, zaman çizelgesine veya "gerekçeli" geçişe yapılan atıflar bu kapsamda **Superseded by OD-33**. T12 müşteri açıklaması (BR-56) ve evrak kararları geçerlidir; iptal edilen başvurunun yeniden açılma hedefi başvuru kaydında saklanır.
+
 - **BR-20** Hizmetler kodda tanımlanmaz; personel (iki hesap eşit — OD-24) panelden yönetir.
 - **BR-21** Pasif hizmet yeni başvuruda seçilemez (sunucuda da doğrulanır). Mevcut başvurular etkilenmez.
 - **BR-22** Hizmetler fiziksel olarak silinmez; pasifleştirilir.
@@ -63,7 +65,7 @@
   | `AWAITING_DOCUMENTS` | Yükle/değiştir/kaldır: `NOT_UPLOADED`, `UPLOADED` | Müşteriyle aynı |
   | `REVISION_REQUIRED` | Yükle/değiştir/kaldır: `NOT_UPLOADED`, `UPLOADED`, `REVISION_REQUIRED` | Müşteriyle aynı |
   | `UNDER_REVIEW` | **Hiçbir işlem** | **Yükle/değiştir** (kaldırma yok): tüm evrak statüleri (D9) |
-  | `DOCUMENTS_APPROVED`, `IN_PROCESS`, `COMPLETED`, `CANCELLED` | Hiçbir işlem | Hiçbir işlem (önce gerekçeli geri alma/yeniden açma geçişi gerekir — [STATE_TRANSITIONS.md](STATE_TRANSITIONS.md)) |
+  | `DOCUMENTS_APPROVED`, `IN_PROCESS`, `COMPLETED`, `CANCELLED` | Hiçbir işlem | Hiçbir işlem (önce geri alma/yeniden açma geçişi gerekir — [STATE_TRANSITIONS.md](STATE_TRANSITIONS.md)) |
 
   `APPROVED` ve `PENDING_REVIEW` evraklar müşteri tarafından hiçbir zaman değiştirilemez.
 - **BR-45** Kural hem upload token üretiminde hem de dosyanın aktifleştirilmesi sırasında (transaction + satır kilidi altında) yeniden kontrol edilir. Arada başvuru/evrak durumu değiştiyse dosya `REJECTED (STATE_CHANGED)` olur ve blob silinir.

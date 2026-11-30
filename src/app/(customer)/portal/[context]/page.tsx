@@ -13,10 +13,7 @@ import {
 import { DocumentProgress } from "@/features/customer-portal/components/document-progress";
 import { ProcessStepper } from "@/features/customer-portal/components/process-stepper";
 import { RevalidateOnReturn } from "@/features/customer-portal/components/revalidate-on-return";
-import {
-  CustomerComments,
-  CustomerTimeline,
-} from "@/features/customer-portal/components/comments-and-timeline";
+import { CustomerComments } from "@/features/customer-portal/components/customer-comments";
 import { SubmitPanel } from "@/features/customer-portal/components/submit-panel";
 import { WelcomeCard } from "@/features/customer-portal/components/welcome-card";
 import { NextStepCard } from "@/features/customer-portal/components/next-step-card";
@@ -153,7 +150,6 @@ export default async function PortalPage({ params }: PageProps) {
         </p>
       ) : null}
       <CustomerComments comments={view.comments} />
-      <CustomerTimeline timeline={view.timeline} />
       <ContactCard />
     </div>
   );

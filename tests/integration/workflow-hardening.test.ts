@@ -397,18 +397,16 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
                 applicationId: app.applicationId,
                 expectedVersion: version,
                 code: "APPROVE_DOCUMENTS",
-                reason: null,
               },
             ),
         ),
       );
       expect(t3.filter((r) => r.ok)).toHaveLength(1);
-      expect(
-        await count(
-          "SELECT count(*) AS n FROM application_status_history WHERE application_id = $1 AND transition_code = 'APPROVE_DOCUMENTS'",
-          [app.applicationId],
-        ),
-      ).toBe(1);
+      // OD-33: geçmiş yok — tek geçiş = sürüm tam bir artar.
+      expect(await appRow(app.applicationId)).toEqual({
+        status: "DOCUMENTS_APPROVED",
+        version: version + 1,
+      });
     });
 
     it("gönderim ↔ yükleme sonlandırma: rezervasyon bekliyorken gönderim reddedilir; aktivasyon sonrası kabul", async () => {
@@ -430,12 +428,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
         expectedVersion: (await appRow(app.applicationId)).version,
       });
       expect(accepted.ok).toBe(true);
-      expect(
-        await count(
-          "SELECT count(*) AS n FROM application_status_history WHERE application_id = $1 AND transition_code = 'SUBMIT'",
-          [app.applicationId],
-        ),
-      ).toBe(1);
+      expect((await appRow(app.applicationId)).status).toBe("UNDER_REVIEW");
     });
 
     it("gönderim ↔ bağlantı yenileme (gerçek eşzamanlı): eski oturumla gönderim yalnızca yenilemeden önce sıralanırsa başarılı", async () => {
@@ -466,7 +459,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
         if (submitted!.ok) {
           expect(status).toBe("UNDER_REVIEW");
           const submitAt = await owner.query(
-            "SELECT created_at FROM application_status_history WHERE application_id = $1 AND transition_code = 'SUBMIT'",
+            "SELECT submitted_at AS created_at FROM applications WHERE id = $1",
             [app.applicationId],
           );
           const revokedAt = await owner.query(
@@ -510,7 +503,6 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
               applicationId: app.applicationId,
               expectedVersion: (await appRow(app.applicationId)).version,
               code: "REQUEST_REVISION",
-              reason: null,
             },
           )
         ).ok,
@@ -598,7 +590,6 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
             applicationId: app.applicationId,
             expectedVersion: (await appRow(app.applicationId)).version,
             code,
-            reason: code === "CANCEL" ? "Yarış testi" : null,
           },
         );
         expect(moved.ok).toBe(true);
@@ -642,7 +633,6 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
                 applicationId: app.applicationId,
                 expectedVersion: version,
                 code: "APPROVE_DOCUMENTS",
-                reason: null,
               },
             ),
           () => workflow.reviewDocument(db, { userId: employee }, revision),
@@ -687,7 +677,6 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
                 applicationId: app.applicationId,
                 expectedVersion: version,
                 code: "REQUEST_REVISION",
-                reason: null,
               },
             ),
           () => workflow.reviewDocument(db, { userId: employee }, approve),
@@ -697,12 +686,8 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
         expect(
           status === "REVISION_REQUIRED" && (await docStatus(bank)) !== "REVISION_REQUIRED",
         ).toBe(false);
-        expect(
-          await count(
-            "SELECT count(*) AS n FROM application_status_history WHERE application_id = $1 AND transition_code = 'REQUEST_REVISION'",
-            [app.applicationId],
-          ),
-        ).toBeLessThanOrEqual(1);
+        // Kararın sürümü evrakta, geçişin sürümü başvuruda: başvuru sürümü en fazla bir artar.
+        expect((await appRow(app.applicationId)).version).toBe(t2!.ok ? version + 1 : version);
       }
     });
   });
@@ -798,7 +783,6 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
                 applicationId: flow.applicationId,
                 expectedVersion: (await appRow(flow.applicationId)).version,
                 code,
-                reason: null,
               },
             )
           ).ok,

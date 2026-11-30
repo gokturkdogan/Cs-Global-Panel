@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import type { ApplicationStatus, DocumentStatus } from "@/config/statuses";
 import {
@@ -28,7 +28,6 @@ import {
   applicationDocumentFiles as files,
   applicationDocumentRequirements as requirements,
   applications,
-  applicationStatusHistory as history,
   documentComments as comments,
   documentReviews as reviews,
 } from "@/server/db/schema";
@@ -38,7 +37,7 @@ import {
  * BR-50…BR-62, BR-44, BR-120…BR-123). Her işlem tek transaction:
  *   başvuru `FOR UPDATE` (silme sürecinde değil) → müşteri: token aktif + oturum süresi (kilit altında)
  *   → sürüm (`expectedVersion`) → evraklar `FOR UPDATE` (id sırasıyla) → dosyalar → guard'lar (saf
- *   domain) → yazma → statü geçmişi (aynı transaction; biri başarısızsa tamamı geri alınır).
+ *   domain) → yazma (aynı transaction; biri başarısızsa tamamı geri alınır). OD-33: statü geçmişi yok.
  * Kilit sırası (BR-91, D-074): applications → application_document_requirements →
  * application_document_files. Transaction içinde storage/ağ çağrısı yok; PDF baytı okunmaz.
  * Statü geçişleri manueldir (BR-61); hedef statü istemciden alınmaz.
@@ -72,13 +71,11 @@ async function guarded<T>(label: string, run: () => Promise<ActionResult<T>>) {
   }
 }
 
-function historyActor(actor: WorkflowActor) {
-  return actor.kind === "STAFF"
-    ? ({ actorType: "USER", actorUserId: actor.userId } as const)
-    : ({ actorType: "CUSTOMER", actorAccessTokenId: actor.tokenId } as const);
-}
-
-type LockedApplication = { status: ApplicationStatus; version: number };
+type LockedApplication = {
+  status: ApplicationStatus;
+  version: number;
+  cancelledFromStatus: ApplicationStatus | null;
+};
 
 /** Başvuruyu kilitler; müşteri için kapsam oturumdaki başvuruyla sınırlıdır ve token yeniden doğrulanır. */
 async function lockApplication(
@@ -88,7 +85,11 @@ async function lockApplication(
 ): Promise<LockedApplication | "NOT_FOUND" | "ACCESS_ENDED"> {
   if (actor.kind === "CUSTOMER" && actor.applicationId !== applicationId) return "NOT_FOUND";
   const [row] = await tx
-    .select({ status: applications.status, version: applications.version })
+    .select({
+      status: applications.status,
+      version: applications.version,
+      cancelledFromStatus: applications.cancelledFromStatus,
+    })
     .from(applications)
     .where(and(eq(applications.id, applicationId), isNull(applications.deletionRequestedAt)))
     .for("update");
@@ -148,11 +149,10 @@ async function changeApplicationStatus(
   actor: WorkflowActor,
   input: {
     applicationId: string;
-    from: ApplicationStatus;
     to: ApplicationStatus;
-    code: WorkflowTransition;
-    reason?: string | null;
     submitted?: boolean;
+    /** T7: iptal öncesi statü yazılır; T8: temizlenir (OD-33). */
+    cancelledFrom?: ApplicationStatus | null;
   },
 ) {
   const [updated] = await tx
@@ -162,19 +162,11 @@ async function changeApplicationStatus(
       statusChangedAt: sql`now()`,
       version: sql`${applications.version} + 1`,
       ...(input.submitted ? { submittedAt: sql`now()` } : {}),
+      ...(input.cancelledFrom !== undefined ? { cancelledFromStatus: input.cancelledFrom } : {}),
       ...(actor.kind === "STAFF" ? { updatedByUserId: actor.userId } : {}),
     })
     .where(eq(applications.id, input.applicationId))
     .returning({ version: applications.version });
-  await tx.insert(history).values({
-    applicationId: input.applicationId,
-    fromStatus: input.from,
-    toStatus: input.to,
-    transitionCode: input.code,
-    ...historyActor(actor),
-    onBehalfOfCustomer: actor.kind === "STAFF" && TRANSITIONS[input.code].customer,
-    reason: input.reason ?? null,
-  });
   return updated!.version;
 }
 
@@ -222,9 +214,7 @@ export function submitApplication(
       }
       const version = await changeApplicationStatus(tx, actor, {
         applicationId: input.applicationId,
-        from: app.status,
         to: "UNDER_REVIEW",
-        code,
         submitted: true,
       });
       return ok({ status: "UNDER_REVIEW" as const, version });
@@ -319,9 +309,9 @@ export type StaffTransitionCode = Exclude<
 >;
 
 /**
- * Personel statü geçişi. Hedef aksiyon kodundan (T8'de iptal öncesi statü geçmişten) sunucuda belirlenir.
+ * Personel statü geçişi. Hedef aksiyon kodundan (T8'de iptal anında kaydedilen `cancelled_from_status`'tan) sunucuda belirlenir.
  * T7 (iptal): devam eden yüklemeler `EXPIRED`; evrak statüleri, dosyalar, kararlar ve müşteri bağlantısı
- * değişmez. Yeniden açma/geri alma (T8–T11): veriler, versiyonlar, onaylar ve geçmiş korunur.
+ * değişmez. Yeniden açma/geri alma (T8–T11): veriler, versiyonlar ve onaylar korunur.
  */
 export function transitionApplication(
   db: Database,
@@ -330,7 +320,6 @@ export function transitionApplication(
     readonly applicationId: string;
     readonly expectedVersion: number;
     readonly code: StaffTransitionCode;
-    readonly reason: string | null;
   },
 ): Promise<ActionResult<TransitionResult>> {
   const actor: WorkflowActor = { kind: "STAFF", userId: staff.userId };
@@ -341,33 +330,18 @@ export function transitionApplication(
       const rule = TRANSITIONS[input.code];
       if (!rule.from.includes(app.status)) return notAllowed();
       if (app.version !== input.expectedVersion) return stale();
-      if (rule.reasonRequired && (input.reason === null || input.reason.trim() === "")) {
-        return fail({
-          code: "VALIDATION",
-          message: messages.workflow.reasonRequired,
-          fieldErrors: { reason: messages.workflow.reasonRequired },
-        });
-      }
       const { facts } = await lockDocuments(tx, input.applicationId);
       const blockers = transitionBlockers(input.code, app.status, facts);
       if (blockers.length > 0) return blockerFailure(blockers);
 
       let target = fixedTarget(input.code);
       if (target === null) {
-        // T8: son iptal kaydının önceki statüsü (istemci hedef seçemez).
-        const [last] = await tx
-          .select({ fromStatus: history.fromStatus })
-          .from(history)
-          .where(
-            and(eq(history.applicationId, input.applicationId), eq(history.toStatus, "CANCELLED")),
-          )
-          .orderBy(desc(history.createdAt), desc(history.id))
-          .limit(1);
-        if (last?.fromStatus == null || last.fromStatus === "CANCELLED") {
+        // T8: iptal anında kaydedilen statü (istemci hedef seçemez).
+        if (app.cancelledFromStatus === null) {
           console.error("[workflow] İptal öncesi statü bulunamadı");
           return fail({ code: "INTERNAL", message: messages.workflow.unavailable });
         }
-        target = last.fromStatus;
+        target = app.cancelledFromStatus;
       }
       if (input.code === "CANCEL") {
         // Devam eden yüklemeler iptal (aktivasyon "gone" görür; nesne teknik temizlikte silinir).
@@ -383,10 +357,13 @@ export function transitionApplication(
       }
       const version = await changeApplicationStatus(tx, actor, {
         applicationId: input.applicationId,
-        from: app.status,
         to: target,
-        code: input.code,
-        reason: rule.reasonRequired ? input.reason!.trim() : null,
+        cancelledFrom:
+          input.code === "CANCEL"
+            ? app.status
+            : input.code === "REOPEN_CANCELLED"
+              ? null
+              : undefined,
       });
       return ok({ status: target, version });
     }),
@@ -406,7 +383,6 @@ export function revertForRevision(
   input: {
     readonly applicationId: string;
     readonly expectedVersion: number;
-    readonly reason: string;
     readonly documents: readonly {
       readonly requirementId: string;
       readonly fileId: string;
@@ -458,10 +434,7 @@ export function revertForRevision(
       }
       const version = await changeApplicationStatus(tx, actor, {
         applicationId: input.applicationId,
-        from: app.status,
         to: "REVISION_REQUIRED",
-        code: "REVERT_FOR_REVISION",
-        reason: input.reason.trim(),
       });
       return ok({ status: "REVISION_REQUIRED" as const, version });
     }),

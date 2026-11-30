@@ -279,26 +279,30 @@ describe("inceleme ve yorum ilişkileri", () => {
     }
   });
 
-  it("statü geçmişi: gerekçe zorunlu geçişler gerekçesiz kaydedilemez; başka başvurunun token'ı kullanılamaz", async () => {
-    const a = await newApplicationWithRequirement();
-    const b = await newApplicationWithRequirement();
+  it("OD-33: iptal öncesi statü yalnızca iptal edilmiş başvuruda ve iptal edilebilir bir statüyle tutulur", async () => {
+    const { applicationId } = await newApplicationWithRequirement();
+    // İptal edilmemiş başvuruda dolu olamaz.
     await expectPgError(
-      db.query(
-        `INSERT INTO application_status_history (application_id, from_status, to_status, transition_code, actor_type, actor_user_id)
-         VALUES ($1, 'AWAITING_DOCUMENTS', 'CANCELLED', 'CANCEL', 'USER', $2)`,
-        [a.applicationId, userId],
-      ),
+      db.query("UPDATE applications SET cancelled_from_status = 'UNDER_REVIEW' WHERE id = $1", [
+        applicationId,
+      ]),
       "23514",
     );
-    const tokenOfB = await insertToken(db, { applicationId: b.applicationId, userId });
-    await expectPgError(
-      db.query(
-        `INSERT INTO application_status_history (application_id, from_status, to_status, transition_code, actor_type, actor_access_token_id)
-         VALUES ($1, 'AWAITING_DOCUMENTS', 'UNDER_REVIEW', 'SUBMIT', 'CUSTOMER', $2)`,
-        [a.applicationId, tokenOfB.rows[0]!.id],
-      ),
-      "23503",
+    // İptal edilmiş başvuruda hedef CANCELLED/COMPLETED olamaz.
+    for (const value of ["CANCELLED", "COMPLETED"]) {
+      await expectPgError(
+        db.query(
+          "UPDATE applications SET status = 'CANCELLED', cancelled_from_status = $2 WHERE id = $1",
+          [applicationId, value],
+        ),
+        "23514",
+      );
+    }
+    const ok = await db.query(
+      "UPDATE applications SET status = 'CANCELLED', cancelled_from_status = 'IN_PROCESS' WHERE id = $1",
+      [applicationId],
     );
+    expect(ok.rowCount).toBe(1);
   });
 });
 

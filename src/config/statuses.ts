@@ -75,14 +75,13 @@ export const TRANSITION_CODES = [
 ] as const;
 export type TransitionCode = (typeof TRANSITION_CODES)[number];
 
-/** Gerekçesi zorunlu geçişler: T7–T12. */
-export const REASON_REQUIRED_TRANSITION_CODES = [
-  "CANCEL",
-  "REOPEN_CANCELLED",
-  "REOPEN_COMPLETED",
-  "REVERT_TO_DOCUMENTS_APPROVED",
-  "REVERT_TO_REVIEW",
-  "REVERT_FOR_REVISION",
+/** T7 ile iptal edilebilen statüler (= T8'in olası hedefleri; `applications.cancelled_from_status`). */
+export const CANCELLABLE_STATUSES = [
+  "AWAITING_DOCUMENTS",
+  "UNDER_REVIEW",
+  "REVISION_REQUIRED",
+  "DOCUMENTS_APPROVED",
+  "IN_PROCESS",
 ] as const;
 
 export const REVIEW_DECISIONS = ["APPROVED", "REVISION_REQUIRED"] as const;

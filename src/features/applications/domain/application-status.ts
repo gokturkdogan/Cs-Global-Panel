@@ -1,9 +1,15 @@
-import type { ApplicationStatus, DocumentStatus, TransitionCode } from "@/config/statuses";
+import {
+  CANCELLABLE_STATUSES,
+  type ApplicationStatus,
+  type DocumentStatus,
+  type TransitionCode,
+} from "@/config/statuses";
 
 /**
  * Başvuru state machine'i (STATE_TRANSITIONS §1.2, BR-50…BR-62; PHASE 09 — D-108). Saf modül: UI
  * butonları ve sunucu mutasyonları aynı tablodan beslenir; sunucu kilit altında YENİDEN değerlendirir.
- * Hedef statü istemciden alınmaz — aksiyon kodundan (ve T8'de statü geçmişinden) sunucu belirler.
+ * Hedef statü istemciden alınmaz — aksiyon kodundan (ve T8'de `applications.cancelled_from_status`'tan)
+ * sunucu belirler. OD-33: statü geçmişi ve geçiş gerekçesi tutulmaz.
  * Matriste olmayan her geçiş reddedilir. Geçişler manueldir (BR-61): otomatik geçiş yoktur.
  */
 
@@ -11,80 +17,27 @@ export type WorkflowTransition = Exclude<TransitionCode, "CREATE">;
 
 type TransitionRule = {
   readonly from: readonly ApplicationStatus[];
-  /** `PREVIOUS`: iptal öncesi statü (T8) — son `→ CANCELLED` geçmiş kaydının `from_status`'u. */
+  /** `PREVIOUS`: iptal öncesi statü (T8) — `applications.cancelled_from_status`. */
   readonly to: ApplicationStatus | "PREVIOUS";
-  readonly reasonRequired: boolean;
   /** Personel dışında yapabilen aktör (yalnızca gönderim). */
   readonly customer: boolean;
 };
 
 export const TRANSITIONS: Record<WorkflowTransition, TransitionRule> = {
-  SUBMIT: {
-    from: ["AWAITING_DOCUMENTS"],
-    to: "UNDER_REVIEW",
-    reasonRequired: false,
-    customer: true,
-  },
-  RESUBMIT: {
-    from: ["REVISION_REQUIRED"],
-    to: "UNDER_REVIEW",
-    reasonRequired: false,
-    customer: true,
-  },
-  REQUEST_REVISION: {
-    from: ["UNDER_REVIEW"],
-    to: "REVISION_REQUIRED",
-    reasonRequired: false,
-    customer: false,
-  },
-  APPROVE_DOCUMENTS: {
-    from: ["UNDER_REVIEW"],
-    to: "DOCUMENTS_APPROVED",
-    reasonRequired: false,
-    customer: false,
-  },
-  START_PROCESSING: {
-    from: ["DOCUMENTS_APPROVED"],
-    to: "IN_PROCESS",
-    reasonRequired: false,
-    customer: false,
-  },
-  COMPLETE: { from: ["IN_PROCESS"], to: "COMPLETED", reasonRequired: false, customer: false },
-  CANCEL: {
-    from: [
-      "AWAITING_DOCUMENTS",
-      "UNDER_REVIEW",
-      "REVISION_REQUIRED",
-      "DOCUMENTS_APPROVED",
-      "IN_PROCESS",
-    ],
-    to: "CANCELLED",
-    reasonRequired: true,
-    customer: false,
-  },
-  REOPEN_CANCELLED: { from: ["CANCELLED"], to: "PREVIOUS", reasonRequired: true, customer: false },
-  REOPEN_COMPLETED: {
-    from: ["COMPLETED"],
-    to: "IN_PROCESS",
-    reasonRequired: true,
-    customer: false,
-  },
-  REVERT_TO_DOCUMENTS_APPROVED: {
-    from: ["IN_PROCESS"],
-    to: "DOCUMENTS_APPROVED",
-    reasonRequired: true,
-    customer: false,
-  },
-  REVERT_TO_REVIEW: {
-    from: ["DOCUMENTS_APPROVED"],
-    to: "UNDER_REVIEW",
-    reasonRequired: true,
-    customer: false,
-  },
+  SUBMIT: { from: ["AWAITING_DOCUMENTS"], to: "UNDER_REVIEW", customer: true },
+  RESUBMIT: { from: ["REVISION_REQUIRED"], to: "UNDER_REVIEW", customer: true },
+  REQUEST_REVISION: { from: ["UNDER_REVIEW"], to: "REVISION_REQUIRED", customer: false },
+  APPROVE_DOCUMENTS: { from: ["UNDER_REVIEW"], to: "DOCUMENTS_APPROVED", customer: false },
+  START_PROCESSING: { from: ["DOCUMENTS_APPROVED"], to: "IN_PROCESS", customer: false },
+  COMPLETE: { from: ["IN_PROCESS"], to: "COMPLETED", customer: false },
+  CANCEL: { from: CANCELLABLE_STATUSES, to: "CANCELLED", customer: false },
+  REOPEN_CANCELLED: { from: ["CANCELLED"], to: "PREVIOUS", customer: false },
+  REOPEN_COMPLETED: { from: ["COMPLETED"], to: "IN_PROCESS", customer: false },
+  REVERT_TO_DOCUMENTS_APPROVED: { from: ["IN_PROCESS"], to: "DOCUMENTS_APPROVED", customer: false },
+  REVERT_TO_REVIEW: { from: ["DOCUMENTS_APPROVED"], to: "UNDER_REVIEW", customer: false },
   REVERT_FOR_REVISION: {
     from: ["DOCUMENTS_APPROVED", "IN_PROCESS"],
     to: "REVISION_REQUIRED",
-    reasonRequired: true,
     customer: false,
   },
 };
@@ -176,7 +129,6 @@ export type AvailableAction = {
   readonly code: WorkflowTransition;
   readonly enabled: boolean;
   readonly blockers: readonly Blocker[];
-  readonly reasonRequired: boolean;
 };
 
 /** Personel için mevcut statüden çıkan aksiyonlar (yalnızca matristekiler; pasif olanlar nedenleriyle). */
@@ -188,12 +140,7 @@ export function staffActions(
     .filter((code) => TRANSITIONS[code].from.includes(status))
     .map((code) => {
       const blockers = transitionBlockers(code, status, documents);
-      return {
-        code,
-        enabled: blockers.length === 0,
-        blockers,
-        reasonRequired: TRANSITIONS[code].reasonRequired,
-      };
+      return { code, enabled: blockers.length === 0, blockers };
     });
 }
 

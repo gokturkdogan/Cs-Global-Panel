@@ -97,7 +97,7 @@ test.describe("iş akışı (izole veritabanı)", () => {
       "Evraklarınız incelemeye gönderildi.",
     );
     await expect(customer.getByTestId("pdf-upload")).toHaveCount(0);
-    await expect(customer.getByTestId("portal-timeline")).toContainText("İncelemede");
+    await expect(customer.getByTestId("portal-timeline")).toHaveCount(0); // OD-33: zaman çizelgesi yok
     await shot(customer, testInfo, "customer-under-review");
     expect(await appStatus(runtimeDb, app.applicationId)).toBe("UNDER_REVIEW");
 
@@ -123,7 +123,8 @@ test.describe("iş akışı (izole veritabanı)", () => {
     await shot(page, testInfo, "staff-review");
     await page.locator('[data-action="REQUEST_REVISION"]').click();
     await confirmDialog(page, "Düzeltmeye Gönder");
-    await expect(page.getByTestId("application-history")).toContainText("Düzeltme talep edildi");
+    await expect(page.getByTestId("application-summary")).toContainText("Düzeltme Bekleniyor");
+    await expect(page.getByTestId("application-history")).toHaveCount(0); // OD-33
 
     // Müşteri: düzeltme açıklaması; onaylı evrak değiştirilemez; düzeltilecek evrak değiştirilebilir.
     await customer.reload();
@@ -161,7 +162,7 @@ test.describe("iş akışı (izole veritabanı)", () => {
     await page.goto(`/dashboard/applications/${app.applicationId}`);
     await page.locator('[data-action="SUBMIT"]').click();
     await confirmDialog(page, "İncelemeye Gönder (müşteri adına)");
-    await expect(page.getByTestId("application-history")).toContainText("müşteri adına");
+    await expect(page.getByTestId("application-summary")).toContainText("İncelemede");
     await page
       .getByTestId("staff-document")
       .first()
@@ -188,31 +189,26 @@ test.describe("iş akışı (izole veritabanı)", () => {
       "Danışmanlık süreciniz tamamlandı.",
     );
 
-    // Yeniden aç (gerekçe zorunlu) → iptal (gerekçe zorunlu).
+    // Yeniden aç → iptal (OD-33: gerekçe alanı yok; yalnızca onay penceresi).
     await page.locator('[data-action="REOPEN_COMPLETED"]').click();
     const reopen = page.getByRole("alertdialog");
-    await reopen.getByRole("button", { name: "Başvuruyu Yeniden Aç", exact: true }).click();
-    await expect(reopen.getByRole("alert")).toContainText("Gerekçe zorunludur");
-    await reopen.getByRole("textbox").fill("Ek talep");
+    await expect(reopen.getByRole("textbox")).toHaveCount(0);
     await reopen.getByRole("button", { name: "Başvuruyu Yeniden Aç", exact: true }).click();
     await expect(reopen).toBeHidden({ timeout: 15_000 });
     await page.locator('[data-action="CANCEL"]').click();
     const cancel = page.getByRole("alertdialog");
     await expect(cancel).toContainText("silinmeyecektir");
-    await cancel.getByRole("textbox").fill("GİZLİ-İÇ-GEREKÇE müşteri vazgeçti");
+    await expect(cancel.getByRole("textbox")).toHaveCount(0);
     await cancel.getByRole("button", { name: "Başvuruyu İptal Et", exact: true }).click();
     await expect(cancel).toBeHidden({ timeout: 15_000 });
-    await expect(page.getByTestId("application-history")).toContainText("GİZLİ-İÇ-GEREKÇE");
-    await shot(page, testInfo, "staff-history");
     expect(await appStatus(runtimeDb, app.applicationId)).toBe("CANCELLED");
 
-    // Müşteri: iptal bilgisi; gerekçe, personel adı, aktör yok; yorum görünür (HTML çalıştırılmadan).
+    // Müşteri: iptal bilgisi; personel adı, aktör yok; yorum görünür (HTML çalıştırılmadan).
     const customer = await customerPage(browser, testInfo, app.token);
     await expect(customer.getByTestId("process-cancelled")).toBeVisible();
     await expect(customer.getByTestId("portal-comments")).toContainText("<b>Teşekkürler</b>");
     await expect(customer.locator("b")).toHaveCount(0);
     const html = await customer.content();
-    expect(html).not.toContain("GİZLİ-İÇ-GEREKÇE");
     expect(html).not.toContain(admin.username);
     await expect(customer.getByTestId("submit-panel")).toHaveCount(0);
     await shot(customer, testInfo, "customer-cancelled");
@@ -332,11 +328,11 @@ test.describe("iş akışı (izole veritabanı)", () => {
     });
     expect(await appStatus(runtimeDb, a.applicationId)).toBe("AWAITING_DOCUMENTS");
     expect(await appStatus(runtimeDb, b.applicationId)).toBe("AWAITING_DOCUMENTS");
-    const history = await runtimeDb.query(
-      "SELECT 1 FROM application_status_history WHERE application_id = ANY($1::uuid[]) AND transition_code = 'SUBMIT'",
+    const submitted = await runtimeDb.query(
+      "SELECT 1 FROM applications WHERE id = ANY($1::uuid[]) AND submitted_at IS NOT NULL",
       [[a.applicationId, b.applicationId]],
     );
-    expect(history.rowCount).toBe(0);
+    expect(submitted.rowCount).toBe(0);
     await context.close();
   });
 
@@ -357,10 +353,11 @@ test.describe("iş akışı (izole veritabanı)", () => {
       await seedActiveFile(runtimeDb, admin.userId, app.applicationId, optional!);
       return app;
     };
+    // OD-33: statü geçmişi yok — geçiş yapılmış başvuru sayısı (seed statüsünden çıkmış olanlar).
     const history = async (ids: string[]) =>
       (
         await runtimeDb.query(
-          "SELECT 1 FROM application_status_history WHERE application_id = ANY($1::uuid[]) AND transition_code <> 'CREATE'",
+          "SELECT 1 FROM applications WHERE id = ANY($1::uuid[]) AND status <> 'REVISION_REQUIRED'",
           [ids],
         )
       ).rowCount;

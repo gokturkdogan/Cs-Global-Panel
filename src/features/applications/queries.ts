@@ -9,8 +9,6 @@ import {
   applicationAccessTokens as tokens,
   applicationDocumentRequirements as snapshots,
   applications,
-  applicationStatusHistory as history,
-  users,
 } from "@/server/db/schema";
 
 import { formatPhoneForDisplay } from "./domain/phone";
@@ -152,14 +150,6 @@ export type ApplicationDetail = {
     /** Optimistic lock — dosya yüklemesinde `expectedVersion` (BR-90). */
     readonly version: number;
   }[];
-  readonly history: readonly {
-    readonly id: string;
-    readonly fromStatus: ApplicationStatus | null;
-    readonly toStatus: ApplicationStatus;
-    readonly transitionCode: string;
-    readonly actorUsername: string | null;
-    readonly createdAt: string;
-  }[];
 };
 
 export async function getApplicationDetail(
@@ -185,7 +175,7 @@ export async function getApplicationDetail(
     .limit(1);
   if (row === undefined) return null;
 
-  const [tokenRows, requirementRows, historyRows] = [
+  const [tokenRows, requirementRows] = [
     await db
       .select({ id: tokens.id, createdAt: tokens.createdAt, revokedAt: tokens.revokedAt })
       .from(tokens)
@@ -204,19 +194,6 @@ export async function getApplicationDetail(
       .from(snapshots)
       .where(eq(snapshots.applicationId, applicationId))
       .orderBy(asc(snapshots.sortOrder), asc(snapshots.createdAt), asc(snapshots.id)),
-    await db
-      .select({
-        id: history.id,
-        fromStatus: history.fromStatus,
-        toStatus: history.toStatus,
-        transitionCode: history.transitionCode,
-        actorUsername: users.username,
-        createdAt: history.createdAt,
-      })
-      .from(history)
-      .leftJoin(users, eq(users.id, history.actorUserId))
-      .where(eq(history.applicationId, applicationId))
-      .orderBy(asc(history.createdAt), asc(history.id)),
   ];
 
   const active = tokenRows.find((token) => token.revokedAt === null);
@@ -229,6 +206,5 @@ export async function getApplicationDetail(
     activeLink: active ? { tokenId: active.id, createdAt: active.createdAt.toISOString() } : null,
     lastRevokedAt: lastRevoked?.revokedAt?.toISOString() ?? null,
     requirements: requirementRows,
-    history: historyRows.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() })),
   };
 }

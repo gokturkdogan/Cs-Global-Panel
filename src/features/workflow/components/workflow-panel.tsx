@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -67,8 +67,8 @@ type ApprovedDocument = {
 
 /**
  * Başvuru iş akışı aksiyonları (PHASE 09). Yalnızca sunucunun matristen hesapladığı aksiyonlar
- * gösterilir (keyfî statü seçimi yok); pasif olanlar nedenleriyle. Her aksiyon onay penceresi ister;
- * T7–T12 gerekçe ister (personel içi). Asıl kontrol sunucuda kilit altında yapılır.
+ * gösterilir (keyfî statü seçimi yok); pasif olanlar nedenleriyle. Her aksiyon onay penceresi ister
+ * (OD-33: geçiş gerekçesi toplanmaz — statü geçmişi yok). Asıl kontrol sunucuda kilit altında yapılır.
  */
 export function WorkflowPanel({
   applicationId,
@@ -155,8 +155,6 @@ function TransitionButton({
   readonly action: AvailableAction;
   readonly onDone: Done;
 }) {
-  const id = useId();
-  const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const label = TRANSITION_ACTION_LABELS[action.code];
   const destructive = action.code === "CANCEL";
@@ -184,20 +182,6 @@ function TransitionButton({
       description={
         <>
           <p>{TRANSITION_CONFIRM[action.code]}</p>
-          {action.reasonRequired ? (
-            <div className="grid gap-1.5">
-              <label htmlFor={`${id}-reason`} className="text-sm font-medium text-foreground">
-                {messages.workflow.reasonLabel}
-              </label>
-              <Textarea
-                id={`${id}-reason`}
-                value={reason}
-                maxLength={1000}
-                onChange={(event) => setReason(event.target.value)}
-                aria-invalid={error !== null}
-              />
-            </div>
-          ) : null}
           {error ? (
             <p role="alert" className="text-sm text-destructive">
               {error}
@@ -208,10 +192,6 @@ function TransitionButton({
       confirmLabel={label}
       destructive={destructive}
       onConfirm={async () => {
-        if (action.reasonRequired && reason.trim() === "") {
-          setError(messages.workflow.reasonRequired);
-          return false;
-        }
         const result =
           action.code === "SUBMIT" || action.code === "RESUBMIT"
             ? await submitOnBehalfAction({ applicationId, expectedVersion: version })
@@ -219,14 +199,12 @@ function TransitionButton({
                 applicationId,
                 expectedVersion: version,
                 code: action.code as (typeof STAFF_TRANSITION_CODES)[number],
-                reason: action.reasonRequired ? reason : null,
               });
         if (!result.ok && result.error.code === "VALIDATION") {
           setError(result.error.message);
           return false;
         }
         setError(null);
-        setReason("");
         onDone(
           result.ok
             ? { ok: true, text: messages.workflow.transitionDone }
@@ -251,8 +229,6 @@ function RevertForRevisionButton({
   readonly documents: readonly ApprovedDocument[];
   readonly onDone: Done;
 }) {
-  const id = useId();
-  const [reason, setReason] = useState("");
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const label = TRANSITION_ACTION_LABELS.REVERT_FOR_REVISION;
@@ -314,17 +290,6 @@ function RevertForRevisionButton({
               );
             })}
           </fieldset>
-          <div className="grid gap-1.5">
-            <label htmlFor={`${id}-reason`} className="text-sm font-medium text-foreground">
-              {messages.workflow.reasonLabel}
-            </label>
-            <Textarea
-              id={`${id}-reason`}
-              value={reason}
-              maxLength={1000}
-              onChange={(event) => setReason(event.target.value)}
-            />
-          </div>
           {error ? (
             <p role="alert" className="text-sm text-destructive">
               {error}
@@ -335,16 +300,13 @@ function RevertForRevisionButton({
       confirmLabel={label}
       onConfirm={async () => {
         const chosen = documents.filter((doc) => doc.requirementId in selected);
-        if (chosen.length === 0 || reason.trim() === "") {
-          setError(
-            chosen.length === 0 ? "En az bir evrak seçiniz." : messages.workflow.reasonRequired,
-          );
+        if (chosen.length === 0) {
+          setError("En az bir evrak seçiniz.");
           return false;
         }
         const result = await revertForRevisionAction({
           applicationId,
           expectedVersion: version,
-          reason,
           documents: chosen.map((doc) => ({
             requirementId: doc.requirementId,
             fileId: doc.fileId,

@@ -143,17 +143,16 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
       "Türkiye'de devam eden kursu varsa belgesi",
     ]);
 
-    const hist = await owner.query(
-      "SELECT from_status, to_status, transition_code, actor_type, actor_user_id FROM application_status_history WHERE application_id = $1",
+    // OD-33: statü geçmişi yok; oluşturan hesap ve ilk statü başvuru satırında.
+    const own = await owner.query(
+      "SELECT status, created_by_user_id, cancelled_from_status FROM applications WHERE id = $1",
       [created.applicationId],
     );
-    expect(hist.rows).toEqual([
+    expect(own.rows).toEqual([
       {
-        from_status: null,
-        to_status: "AWAITING_DOCUMENTS",
-        transition_code: "CREATE",
-        actor_type: "USER",
-        actor_user_id: actor.userId,
+        status: "AWAITING_DOCUMENTS",
+        created_by_user_id: actor.userId,
+        cancelled_from_status: null,
       },
     ]);
 
@@ -279,7 +278,6 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
 
   it.each([
     ["snapshot", schema.applicationDocumentRequirements],
-    ["statü geçmişi", schema.applicationStatusHistory],
     ["token", schema.applicationAccessTokens],
   ])(
     "%s yazılamazsa her şey geri alınır (başvuru, snapshot, token, sayaç)",

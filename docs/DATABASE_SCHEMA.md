@@ -2,7 +2,7 @@
 
 > PostgreSQL (Neon) + Drizzle ORM 0.45.4. **PHASE 02'de uygulandı:** şema `src/server/db/schema/*`, migration'lar `src/server/db/migrations/` (0000–0002). Uygulama ayrıntıları, invariant'lar ve yetkiler §9'da. Gerçek veritabanında doğrulama durumu: [PROJECT_STATE.md](PROJECT_STATE.md).
 > İş kuralları: [BUSINESS_RULES.md](BUSINESS_RULES.md) · State machine: [STATE_TRANSITIONS.md](STATE_TRANSITIONS.md) · Silme: BR-150…BR-155
-> Revizyon (2026-11-24, OD-01…OD-23): 23 → **17 tablo**. Değişiklik özeti §8'de. **PHASE 08 (migration 0005, D-102): 18 tablo** — `storage_quota_state` eklendi (§4.14), `application_document_files.storage_version_id` (§4.6). **PHASE 10 (migration 0007, D-115…D-117): 20 tablo** — `application_deletions` (§4.15), `application_deletion_objects` (§4.16), iç not idempotency (§4.9), silme koruma trigger'ı (§9.4). **PHASE 10.1 (migration 0008, D-121…D-126): 21 tablo**; PHASE 10.2 migration 0009 (`accounting_epoch`, §4.14); **PHASE 11 migration 0010 (D-138): yalnızca indeks** `audit_logs_occurred_at_id_idx` (§9.15) — `storage_write_attempts` (§4.17), `application_deletions.final_listing_started_at`, koruma v2 ve durum makinesi trigger'ları (§9.13). **OD-32 (migration 0014, D-162): 20 tablo** — `audit_logs` kaldırıldı (§4.13, §9.18).
+> Revizyon (2026-11-24, OD-01…OD-23): 23 → **17 tablo**. Değişiklik özeti §8'de. **PHASE 08 (migration 0005, D-102): 18 tablo** — `storage_quota_state` eklendi (§4.14), `application_document_files.storage_version_id` (§4.6). **PHASE 10 (migration 0007, D-115…D-117): 20 tablo** — `application_deletions` (§4.15), `application_deletion_objects` (§4.16), iç not idempotency (§4.9), silme koruma trigger'ı (§9.4). **PHASE 10.1 (migration 0008, D-121…D-126): 21 tablo**; PHASE 10.2 migration 0009 (`accounting_epoch`, §4.14); **PHASE 11 migration 0010 (D-138): yalnızca indeks** `audit_logs_occurred_at_id_idx` (§9.15) — `storage_write_attempts` (§4.17), `application_deletions.final_listing_started_at`, koruma v2 ve durum makinesi trigger'ları (§9.13). **OD-32 (migration 0014, D-162): 20 tablo** — `audit_logs` kaldırıldı (§4.13, §9.18). **OD-33 (migration 0015, D-163): 19 tablo** — `application_status_history` kaldırıldı (§4.10), `applications.cancelled_from_status` eklendi (§4.4, §9.19).
 
 ## 1. Genel Kurallar
 
@@ -42,7 +42,6 @@ erDiagram
     application_document_files ||--o{ document_reviews : "reviewed version"
     applications ||--o{ document_comments : has
     applications ||--o{ application_internal_notes : has
-    applications ||--o{ application_status_history : has
     applications ||--o{ application_access_tokens : "max 1 active"
 
     users {
@@ -205,6 +204,7 @@ Satır kilidi eşzamanlı oluşturmaları sıraya koyar; geri alınan transactio
 | `customer_email` | text | ✗ | | Normalize, ≤254; **UNIQUE değil** |
 | `search_text` | text | ✗ | | BR-80 (uygulama üretir) |
 | `service_key` | text | ✗ | | Kod içi katalog anahtarı (OD-31; migration 0013 — eskiden `service_id` FK services). CHECK ≤200 + `^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$`; katalogda seçilebilir olduğu uygulamada doğrulanır |
+| `cancelled_from_status` | text | ✓ | OD-33 (migration 0015): T7 anındaki statü — T8 hedefi; yalnızca `status = CANCELLED` iken dolu, değer iptal edilebilir 5 statüden biri (CHECK `applications_cancelled_from_status_check`); T8'de temizlenir |
 | `service_name_snapshot` | text | ✗ | | Oluşturma anındaki hizmet adı |
 | `status` | text | ✗ | `'AWAITING_DOCUMENTS'` | CHECK 7 değer |
 | `status_changed_at` | timestamptz | ✗ | now() | |
@@ -331,7 +331,10 @@ Runtime rolü: her iki tabloda `SELECT, INSERT, UPDATE` — DELETE yok (yalnızc
 
 CHECK: `FAILED` ⇒ `outcome = NOT_SENT`. Index `(application_id, state)`, `(file_id)`. Trigger `storage_write_attempts_guard_update` (tüm roller): kimlik alanları değişmez; yalnızca `ADMITTED→IN_PROGRESS|FENCED`, `IN_PROGRESS→CONFIRMED|FAILED|UNKNOWN`, `UNKNOWN→CONFIRMED`. Runtime: `SELECT, INSERT, UPDATE` (DELETE yok).
 
-### 4.10 `application_status_history`
+### 4.10 `application_status_history` (KALDIRILDI — OD-33)
+
+> **OD-33 (2026-11-30, migration 0015):** tablo kaldırıldı; T8 hedefi `applications.cancelled_from_status`'ta (§4.4). Aşağıdaki tanım geçmiş için korunur.
+
 | Kolon | Tip | Null | Kısıt |
 |---|---|---|---|
 | `id` | uuid | ✗ | PK |
@@ -424,7 +427,7 @@ IP / user-agent / `ip_hash` / `request_id` kolonları **yoktur** (OD-09). Index:
 
 | İşlem | İçerik | Kilit |
 |---|---|---|
-| Başvuru oluştur | sayaç, başvuru (müşteri bilgileri dahil), snapshot, token, statü geçmişi, iç not | sayaç satırı; `idempotency_key` |
+| Başvuru oluştur | sayaç, başvuru (müşteri bilgileri dahil), snapshot, token | sayaç satırı; `idempotency_key` |
 | Gönder (T1/T4) | başvuru, evrak statüleri, geçmiş | `applications FOR UPDATE` + version |
 | Evrak kararı (D4–D6) | review (`file_id`), evrak statüsü | `applications FOR SHARE` + requirement `FOR UPDATE` + aktif dosya eşleşmesi + version |
 | Statü geçişi (T2–T12) | başvuru, geçmiş, (T12: seçilen evraklar + review), (T7: devam eden yüklemeler `EXPIRED`) | `applications FOR UPDATE` + version |
@@ -491,7 +494,7 @@ Transaction içinde ağ çağrısı yok (storage ve PDF doğrulama dışarıda);
 | SELECT, INSERT, DELETE | `upload_session_chunks` (PHASE 12.2 — içerik güncellenemez) |
 | SELECT, INSERT, UPDATE | `users`, `accounts`, `services`, `service_document_requirements`, `application_number_counters`, `application_document_requirements`, `application_document_files`, `application_access_tokens`, `application_deletions`, `application_deletion_objects` (PHASE 10), `storage_write_attempts` (PHASE 10.1) |
 | SELECT, UPDATE | `storage_quota_state` (PHASE 08) |
-| SELECT, INSERT | `document_reviews`, `document_comments`, `application_internal_notes`, `application_status_history` (OD-32: `audit_logs` kaldırıldı) |
+| SELECT, INSERT | `document_reviews`, `document_comments`, `application_internal_notes` (OD-32/OD-33: `audit_logs` ve `application_status_history` kaldırıldı) |
 | Hiçbiri | TRUNCATE, REFERENCES, TRIGGER, DDL, `drizzle` şeması, `public`'te CREATE, TEMP |
 
 Bu yetkiler sunucu tarafı yetkilendirmenin yerine geçmez: her erişim yine personel/müşteri oturumuyla uygulama katmanında denetlenir (AUTHORIZATION_MATRIX); müşteri yolu audit veya iç not okumaz.
@@ -547,6 +550,9 @@ Migration eklenmedi (5 migration, 17 tablo). Müşteri oturumu için tablo yoktu
 
 ### 9.18 OD-32 — migration 0014 (audit tablosunun kaldırılması, D-162)
 `0014_remove_audit_logs.sql` (drizzle-kit üretimi; üretilen `DROP TABLE … CASCADE` elle CASCADE'siz yapıldı — beklenmeyen bağımlılık migration'ı durdurur — ve yalnızca bu tabloya ait trigger fonksiyonu için `DROP FUNCTION audit_logs_block_mutation()` eklendi): `DROP TABLE "audit_logs"` (trigger'lar, indeksler, CHECK'ler ve runtime GRANT'ı tabloyla düşer). Uygulanmış 0001/0002/0010/0013 değiştirilmedi. **Kalıcı veri etkisi:** tüm audit satırları silinir (geri alınamaz; OD-27). İş tabloları etkilenmez. Doğrulama: izole veritabanında 15 migration sıfırdan uygulandı; `to_regclass('public.audit_logs')` ve `to_regprocedure('audit_logs_block_mutation()')` NULL (integration `privileges.test.ts`); unit `migrations.test.ts` CASCADE yokluğunu ve izin listesini denetler.
+
+### 9.19 OD-33 — migration 0015 (statü geçmişinin kaldırılması, D-163)
+`0015_remove_status_history.sql` (drizzle-kit üretimi elle sıralandı ve CASCADE'siz yapıldı; üretilen gereksiz `DISABLE ROW LEVEL SECURITY` satırı çıkarıldı): `ADD COLUMN cancelled_from_status` → mevcut `CANCELLED` başvurular için son "→ CANCELLED" geçmiş kaydından kopyalama (`UPDATE`) → CHECK → `DROP TABLE "application_status_history"` (FK'ler, indeks, CHECK'ler ve GRANT tabloyla düşer). **Kalıcı veri etkisi:** statü geçmişi satırları ve geçiş gerekçeleri silinir. Development `neondb` ön kontrolü (salt okunur): 1 başvuru, 0 iptal edilmiş, 1 geçmiş satırı → kopyalama adımı satır değiştirmez. Doğrulama: izole DB'de 16 migration sıfırdan; unit `migrations.test.ts` sıra (ekle → kopyala → sil) ve CASCADE yokluğunu, integration `constraints.test.ts` yeni CHECK'i denetler.
 
 ### 9.9 PHASE 09 — iş akışı (şema değişikliği yok)
 Migration eklenmedi (6 migration, 18 tablo). Kullanılanlar: `applications` (`status`, `status_changed_at`, `submitted_at`, `version`, `updated_by_user_id`), `application_document_requirements` (`status`, `version`), `document_reviews` (değiştirilemez; bileşik FK dosya → evrak → başvuru), `document_comments`, `application_status_history` (T7–T12 gerekçe CHECK; müşteri aktörü token FK), `application_document_files` (`REMOVED`, `EXPIRED`). Review/yorum/geçmiş tabloları runtime rolünde yalnızca SELECT+INSERT (append-only).

@@ -188,8 +188,6 @@ export const messages = {
     contextChanged:
       "Bu sayfa artık güncel değil: bu tarayıcıda başka bir başvuru açıldı. İşlem yapılmadı.",
     unavailable: "İşleminiz şu anda gerçekleştirilemiyor. Lütfen daha sonra tekrar deneyiniz.",
-    reasonRequired: "Gerekçe zorunludur.",
-    reasonTooLong: "Gerekçe en fazla 1000 karakter olabilir.",
     revisionMessageLength: "Düzeltme açıklaması 10–1000 karakter olmalıdır.",
     commentLength: "Yorum 1–2000 karakter olmalıdır.",
     controlCharacters: "Metin geçersiz karakter içeriyor.",
@@ -224,7 +222,6 @@ export const messages = {
     revisionMessageHint: "10–1000 karakter. Müşteri bu metni evrak kartında görür.",
     approved: "Evrak onaylandı.",
     revisionRequested: "Düzeltme istendi.",
-    reasonLabel: "Gerekçe (personel içi, müşteriye gösterilmez)",
     commentLabel: "Müşteriye görünecek yorum",
     commentHint: "Müşteri bu metni başvuru panelinde görür. Düzenlenemez ve silinemez.",
     commentAdd: "Yorum Ekle",
@@ -261,7 +258,7 @@ export const messages = {
     button: "Başvuruyu Kalıcı Olarak Sil",
     dialogTitle: "Başvuruyu kalıcı olarak silmek üzeresiniz",
     dialogScope:
-      "Bu işlem başvuruya ait kişisel bilgileri, yüklenen PDF dosyalarını, önceki dosya versiyonlarını, yorumları, şirket içi notları, statü geçmişini ve müşteri bağlantısını mevcut silme politikası kapsamında kaldıracaktır.",
+      "Bu işlem başvuruya ait kişisel bilgileri, yüklenen PDF dosyalarını, önceki dosya versiyonlarını, yorumları, şirket içi notları ve müşteri bağlantısını mevcut silme politikası kapsamında kaldıracaktır.",
     dialogIrreversible: "Bu işlem geri alınamaz.",
     dialogRetention:
       "Bu işlemi yalnızca ilgili verilerin saklanmasına ilişkin yükümlülükleriniz sona erdiğinde gerçekleştiriniz. Saklama yükümlülüklerinizi kontrol ediniz.",

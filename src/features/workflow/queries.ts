@@ -7,7 +7,6 @@ import type { Database } from "@/server/db/client";
 import {
   applicationDocumentFiles as files,
   applicationDocumentRequirements as requirements,
-  applicationStatusHistory as history,
   documentComments as comments,
   documentReviews as reviews,
   users,
@@ -38,21 +37,9 @@ export type StaffComment = {
   readonly createdAt: string;
 };
 
-export type StaffHistoryEntry = {
-  readonly id: string;
-  readonly fromStatus: string | null;
-  readonly toStatus: string;
-  readonly transitionCode: string;
-  readonly actor: string;
-  readonly onBehalfOfCustomer: boolean;
-  readonly reason: string | null;
-  readonly createdAt: string;
-};
-
 export type WorkflowDetail = {
   readonly reviewsByRequirement: ReadonlyMap<string, readonly StaffReview[]>;
   readonly comments: readonly StaffComment[];
-  readonly history: readonly StaffHistoryEntry[];
   readonly facts: readonly (DocumentFacts & {
     readonly requirementId: string;
     readonly title: string;
@@ -163,23 +150,6 @@ export async function getWorkflowDetail(
     .orderBy(desc(comments.createdAt), desc(comments.id))
     .limit(200);
 
-  const historyRows = await db
-    .select({
-      id: history.id,
-      fromStatus: history.fromStatus,
-      toStatus: history.toStatus,
-      transitionCode: history.transitionCode,
-      actorType: history.actorType,
-      username: users.username,
-      onBehalfOfCustomer: history.onBehalfOfCustomer,
-      reason: history.reason,
-      createdAt: history.createdAt,
-    })
-    .from(history)
-    .leftJoin(users, eq(users.id, history.actorUserId))
-    .where(eq(history.applicationId, applicationId))
-    .orderBy(asc(history.createdAt), asc(history.id));
-
   return {
     reviewsByRequirement,
     facts,
@@ -188,16 +158,6 @@ export async function getWorkflowDetail(
       body: row.body,
       author: row.author ?? "Personel",
       documentTitle: row.requirementId ? (titleById.get(row.requirementId) ?? null) : null,
-      createdAt: row.createdAt.toISOString(),
-    })),
-    history: historyRows.map((row) => ({
-      id: row.id,
-      fromStatus: row.fromStatus,
-      toStatus: row.toStatus,
-      transitionCode: row.transitionCode,
-      actor: row.actorType === "CUSTOMER" ? "Müşteri" : (row.username ?? "Personel"),
-      onBehalfOfCustomer: row.onBehalfOfCustomer,
-      reason: row.reason,
       createdAt: row.createdAt.toISOString(),
     })),
   };

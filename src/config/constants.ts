@@ -164,7 +164,6 @@ export const PDF_VIEWER_CHUNK_BYTES = 256 * 1024;
 export const WORKFLOW_TEXT_LIMITS = {
   revisionMessageMin: 10,
   revisionMessageMax: 1000,
-  reasonMax: 1000,
   commentMax: 2000,
   internalNoteMax: 5000,
   deletionReasonMax: 1000,

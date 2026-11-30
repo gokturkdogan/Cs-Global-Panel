@@ -22,11 +22,6 @@ export function plainText(min: number, max: number, lengthMessage: string) {
 const version = z.number().int().min(1).max(2_147_483_647);
 const id = z.uuid();
 
-export const reasonSchema = plainText(
-  1,
-  WORKFLOW_TEXT_LIMITS.reasonMax,
-  messages.workflow.reasonTooLong,
-);
 export const revisionMessageSchema = plainText(
   WORKFLOW_TEXT_LIMITS.revisionMessageMin,
   WORKFLOW_TEXT_LIMITS.revisionMessageMax,
@@ -74,7 +69,6 @@ export const transitionSchema = z
     applicationId: id,
     expectedVersion: version,
     code: z.enum(STAFF_TRANSITION_CODES),
-    reason: reasonSchema.nullable().default(null),
   })
   .strict();
 
@@ -82,7 +76,6 @@ export const revertForRevisionSchema = z
   .object({
     applicationId: id,
     expectedVersion: version,
-    reason: reasonSchema,
     documents: z
       .array(
         z

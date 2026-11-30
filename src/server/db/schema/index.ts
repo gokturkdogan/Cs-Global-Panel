@@ -1,4 +1,4 @@
-// Drizzle şeması — 20 tablo (DATABASE_SCHEMA.md). `db` istemcisi ve drizzle-kit bu dosyayı kullanır.
+// Drizzle şeması — 19 tablo (DATABASE_SCHEMA.md). `db` istemcisi ve drizzle-kit bu dosyayı kullanır.
 export * from "./applications";
 export * from "./auth";
 export * from "./deletion";

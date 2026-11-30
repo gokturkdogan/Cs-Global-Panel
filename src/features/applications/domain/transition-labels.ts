@@ -1,22 +1,5 @@
 import type { TransitionCode } from "@/config/statuses";
 
-/** Statü geçmişi etiketleri (personel zaman çizelgesi). */
-export const TRANSITION_HISTORY_LABELS: Record<TransitionCode, string> = {
-  CREATE: "Başvuru oluşturuldu",
-  SUBMIT: "İncelemeye gönderildi",
-  RESUBMIT: "Yeniden incelemeye gönderildi",
-  REQUEST_REVISION: "Düzeltme talep edildi",
-  APPROVE_DOCUMENTS: "Evraklar onaylandı",
-  START_PROCESSING: "Başvuru işleme alındı",
-  COMPLETE: "Süreç tamamlandı",
-  CANCEL: "Başvuru iptal edildi",
-  REOPEN_CANCELLED: "İptal edilen başvuru yeniden açıldı",
-  REOPEN_COMPLETED: "Tamamlanan başvuru yeniden açıldı",
-  REVERT_TO_DOCUMENTS_APPROVED: "Evraklar onaylandı aşamasına geri alındı",
-  REVERT_TO_REVIEW: "Yeniden incelemeye alındı",
-  REVERT_FOR_REVISION: "Evrak düzeltmesi istendi (geri alma)",
-};
-
 /** Personel aksiyon butonları (keyfî statü seçimi yok — yalnızca matristeki aksiyonlar). */
 export const TRANSITION_ACTION_LABELS: Record<Exclude<TransitionCode, "CREATE">, string> = {
   SUBMIT: "İncelemeye Gönder (müşteri adına)",
@@ -45,7 +28,7 @@ export const TRANSITION_CONFIRM: Record<Exclude<TransitionCode, "CREATE">, strin
   START_PROCESSING: "Başvuru 'Başvuru İşlemde' durumuna geçer.",
   COMPLETE: "Danışmanlık süreci tamamlandı olarak işaretlenir. Bu resmî vize sonucu değildir.",
   CANCEL:
-    "Başvuru ve yüklenmiş evraklar silinmeyecektir. Müşteri bağlantısı açık kalır; panel salt okunur olur. Bu işlem başvuru geçmişine kaydedilecektir.",
+    "Başvuru ve yüklenmiş evraklar silinmeyecektir. Müşteri bağlantısı açık kalır; panel salt okunur olur.",
   REOPEN_CANCELLED:
     "Başvuru iptal öncesindeki durumuna döner. Evraklar, versiyonlar ve kararlar korunur.",
   REOPEN_COMPLETED: "Başvuru 'Başvuru İşlemde' durumuna döner. Evraklar ve onaylar korunur.",
