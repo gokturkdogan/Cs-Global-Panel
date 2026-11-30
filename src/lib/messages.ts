@@ -79,33 +79,11 @@ export const messages = {
       "Bu gösterge danışmanlık sürecinin aşamasını gösterir; vize sonucu veya süre hakkında bilgi vermez.",
     completedNote: "Resmî vize sonucu değildir.",
   },
-  viewer: {
-    toolbar: "Belge görüntüleyici araçları",
-    loading: "Belge yükleniyor…",
-    loadFailed:
-      "Belge görüntülenemedi. Bağlantınızı kontrol edip tekrar deneyin veya dosyayı indirin.",
-    renderFailed: "Bu sayfa görüntülenemedi. Dosyayı indirerek açabilirsiniz.",
-    notAvailable: "Bu dosya artık görüntülenemiyor. Sayfayı yenileyin.",
-    previous: "Önceki sayfa",
-    next: "Sonraki sayfa",
-    zoomIn: "Yakınlaştır",
-    zoomOut: "Uzaklaştır",
-    close: "Görüntüleyiciyi kapat",
-    pageOf: (page: number, total: number) => `Sayfa ${page} / ${total}`,
-    pageInput: "Gidilecek sayfa numarası",
-    pagePlaceholder: "Sayfa",
-    go: "Git",
-    keyboardHint:
-      "Klavye: sol ve sağ ok tuşlarıyla sayfa değiştirin; Home ilk, End son sayfaya gider.",
-    pageImage: (title: string, page: number) => `${title} — sayfa ${page}`,
-  },
   files: {
     uploadButton: "PDF Yükle",
     uploadOnBehalf: "Müşteri Adına PDF Yükle",
-    replaceButton: "Dosyayı Değiştir",
-    view: "Dosyayı Görüntüle",
+    replaceButton: "Değiştir",
     download: "Dosyayı İndir",
-    history: "Dosya Geçmişi",
     // PHASE 11 (11.C) / PHASE 12.2: aşamalar gerçek olaylara bağlıdır; sahte yüzde yoktur. "Yükleniyor"
     // yüzdesi tarayıcının gerçek aktarım ilerlemesidir (parçalı yolda tüm parçaların toplamı); sunucudaki
     // doğrulama + kayıt süresi belirsiz gösterilir. "Yükleme tamamlandı" YALNIZCA sunucu onayından sonra.
@@ -126,11 +104,9 @@ export const messages = {
     recheckUpload: "Sonucu Kontrol Et",
     keptPrevious: "Önceki dosyanız korunuyor.",
     replaceConfirmTitle: "Dosya değiştirilsin mi?",
-    replaceConfirmDescription:
-      "Yeni dosya doğrulanıp kaydedildiğinde aktif dosya olur. Mevcut dosya silinmez; dosya geçmişinde önceki versiyon olarak korunur.",
+    replaceConfirmDescription: "Yeni dosya doğrulanıp kaydedildiğinde mevcut dosyanın yerini alır.",
     replaceConfirmApprovedNote:
       "Bu evrak onaylı. Yeni dosya yüklenirse önceki onay yeni dosyaya aktarılmaz ve evrak yeniden incelemeye düşer.",
-    structuralNote: "Yapısal kontrol tamamlandı (antivirüs taraması değildir).",
     notPdf: "Lütfen geçerli bir PDF dosyası yükleyiniz.",
     empty: "Dosya boş görünüyor. Lütfen geçerli bir PDF seçiniz.",
     tooLarge:
@@ -205,7 +181,7 @@ export const messages = {
     submitConfirmDescription:
       "İnceleme süresince evraklarınızı değiştiremezsiniz. Gerekli görülürse danışmanlarımız sizden düzeltme isteyecektir.",
     submitted: "Evraklarınız incelemeye gönderildi.",
-    removeButton: "Dosyayı Kaldır",
+    removeButton: "Kaldır",
     removeConfirmTitle: "Dosya kaldırılsın mı?",
     removeConfirmDescription:
       "Dosya bu evrakın güncel dosyası olmaktan çıkarılır. Yeni bir PDF yükleyebilirsiniz.",

@@ -80,14 +80,17 @@ test.describe("PDF yükleme (izole veritabanı)", () => {
     await expect(page.getByTestId("document-progress")).toContainText(
       "1 / 2 zorunlu evrak yüklendi · %50",
     );
-    await expect(card.getByRole("button", { name: "Dosyayı Değiştir" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Değiştir" })).toBeVisible();
     await expect(page.getByRole("button", { name: "İncelemeye Gönder" })).toBeDisabled();
     await shot(page, testInfo, "customer-uploaded");
 
-    // Görüntüleme: yetkili route, no-store/no-referrer/nosniff, güvenli Content-Disposition, storage bilgisi yok.
-    // PHASE 11 (D-136): "Görüntüle" artık bağlantı değil görüntüleyici düğmesidir (sayfada dosya adresi yok);
-    // uç nokta oturum bağlamı + dosya kimliğiyle doğrudan çağrılır.
-    await expect(card.getByTestId("pdf-view-button")).toBeVisible();
+    // Dosya satırı (D-166): ad + bekliyor işareti + yalnızca indirme; görüntüleyici/boyut/tarih yok.
+    const activeFile = card.getByTestId("portal-active-file");
+    await expect(card).toHaveAttribute("data-review-mark", "pending");
+    await expect(activeFile).toBeVisible();
+    await expect(card.getByRole("button", { name: /Görüntüle/ })).toHaveCount(0);
+    await expect(activeFile).not.toContainText("Yüklendi:");
+    // Uç nokta: yetkili route, no-store/no-referrer/nosniff, güvenli Content-Disposition, storage bilgisi yok.
     const context = new URL(page.url()).pathname.split("/portal/")[1]!;
     const activeId = (
       await runtimeDb.query<{ id: string }>(
@@ -352,7 +355,7 @@ test.describe("PDF yükleme (izole veritabanı)", () => {
 test.describe("personel dosya yönetimi (izole veritabanı)", () => {
   test.skip(!isolated || !sessionsAvailable, ISOLATION_SKIP_REASON);
 
-  test("müşteri adına yükleme, değiştirme onayı, versiyon geçmişi, eski versiyonu indirme; kapasite kartı", async ({
+  test("müşteri adına yükleme, değiştirme onayı, sade dosya satırı (geçmiş/versiyon yok); kapasite kartı", async ({
     page,
     runtimeDb,
     signInAs,
@@ -364,39 +367,32 @@ test.describe("personel dosya yönetimi (izole veritabanı)", () => {
     await page.goto(`/dashboard/applications/${app.applicationId}`);
     const card = page.getByTestId("staff-document").first();
     await choose(card, pdfFile("ilk.pdf"));
-    await expect(card.getByTestId("staff-active-file")).toContainText("ilk.pdf", {
-      timeout: 20_000,
-    });
-    await expect(card.getByTestId("staff-active-file")).toContainText("v1");
-    await expect(card.getByTestId("staff-active-file")).toContainText(
-      "antivirüs taraması değildir",
-    );
+    const activeFile = card.getByTestId("staff-active-file");
+    await expect(activeFile).toContainText("ilk.pdf", { timeout: 20_000 });
+    await expect(card).toHaveAttribute("data-review-mark", "pending");
+    await expect(activeFile).not.toContainText("v1");
 
-    // Değiştirme: onay penceresi eski dosyanın korunacağını söyler.
-    await card.getByRole("button", { name: "Dosyayı Değiştir" }).click();
+    // Değiştirme: onay penceresi yeni dosyanın mevcut dosyanın yerini alacağını söyler.
+    await card.getByRole("button", { name: "Değiştir" }).click();
     const dialog = page.getByRole("alertdialog");
-    await expect(dialog).toContainText("önceki versiyon olarak korunur");
+    await expect(dialog).toContainText("mevcut dosyanın yerini alır");
     const chooser = page.waitForEvent("filechooser");
-    await dialog.getByRole("button", { name: "Dosyayı Değiştir" }).click();
+    await dialog.getByRole("button", { name: "Değiştir" }).click();
     await (await chooser).setFiles(pdfFile("ikinci.pdf"));
-    await expect(card.getByTestId("staff-active-file")).toContainText("ikinci.pdf", {
-      timeout: 20_000,
-    });
-    await expect(card.getByTestId("staff-active-file")).toContainText("v2");
-    await card.getByTestId("staff-file-history").locator("summary").click();
-    await expect(card.getByTestId("staff-file-version")).toHaveCount(2);
-    await expect(card.getByTestId("staff-file-version").last()).toContainText("Önceki versiyon");
-    await shot(page, testInfo, "staff-history");
+    await expect(activeFile).toContainText("ikinci.pdf", { timeout: 20_000 });
+    await expect(activeFile).not.toContainText("ilk.pdf");
+    await expect(card).not.toContainText("v2");
+    await expect(card.getByText(/Geçmiş/)).toHaveCount(0);
+    await expect(card.getByRole("button", { name: /Görüntüle/ })).toHaveCount(0);
+    await shot(page, testInfo, "staff-file-row");
 
-    const oldHref = await card
-      .getByTestId("staff-file-version")
-      .last()
-      .getByRole("link", { name: "Dosyayı İndir" })
-      .getAttribute("href");
-    const old = await page.request.get(oldHref!);
-    expect(old.status()).toBe(200);
-    expect(old.headers()["content-disposition"]).toMatch(/^attachment; filename="ilk\.pdf"/);
-    expect(old.headers()["content-security-policy"]).toContain("sandbox");
+    const href = await activeFile.getAttribute("href");
+    const download = await page.request.get(href!);
+    expect(download.status()).toBe(200);
+    expect(download.headers()["content-disposition"]).toMatch(
+      /^attachment; filename="ikinci\.pdf"/,
+    );
+    expect(download.headers()["content-security-policy"]).toContain("sandbox");
 
     await page.goto("/dashboard");
     await expect(page.getByTestId("storage-capacity")).toContainText("/ 9 GB");

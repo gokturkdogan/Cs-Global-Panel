@@ -12,13 +12,12 @@ import { messages } from "@/lib/messages";
 import { removeFileAction, reviewDocumentAction } from "../actions";
 
 /**
- * Evrak kararı (D4–D6, BR-57): karar, ekranda gösterilen dosya versiyonuna (`fileId`) bağlıdır; dosya
- * bu sırada değiştiyse sunucu reddeder. Düzeltme açıklaması müşteriye görünür (10–1000).
+ * Evrak kararı (D4–D6, BR-57): karar, ekranda gösterilen aktif dosyaya (`fileId`) bağlıdır; dosya bu
+ * sırada değiştiyse sunucu reddeder. Düzeltme açıklaması müşteriye görünür (10–1000). Her evrak ayrı karar alır.
  */
 export function ReviewActions({
   requirementId,
   fileId,
-  fileVersion,
   expectedVersion,
   canApprove,
   canRequestRevision,
@@ -26,7 +25,6 @@ export function ReviewActions({
 }: {
   readonly requirementId: string;
   readonly fileId: string;
-  readonly fileVersion: number;
   readonly expectedVersion: number;
   readonly canApprove: boolean;
   readonly canRequestRevision: boolean;
@@ -49,10 +47,6 @@ export function ReviewActions({
 
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="review-actions">
-      <p className="text-xs text-subtle-foreground">
-        İncelenen dosya:{" "}
-        <strong className="text-muted-foreground tabular-nums">v{fileVersion}</strong>
-      </p>
       <div className="flex flex-wrap gap-2">
         {canApprove ? (
           <ConfirmDialog
@@ -63,9 +57,7 @@ export function ReviewActions({
               </Button>
             }
             title={messages.workflow.approveConfirmTitle}
-            description={
-              <p>Karar dosya versiyonu v{fileVersion} için kaydedilir ve geçmişte korunur.</p>
-            }
+            description={<p>Evrak onaylandı olarak işaretlenir.</p>}
             confirmLabel={messages.workflow.approve}
             onConfirm={async () => {
               const result = await reviewDocumentAction({
@@ -91,7 +83,7 @@ export function ReviewActions({
             description={
               <div className="grid gap-1.5">
                 <label htmlFor={`${id}-msg`} className="text-sm font-medium text-foreground">
-                  {messages.workflow.revisionMessageLabel} (v{fileVersion})
+                  {messages.workflow.revisionMessageLabel}
                 </label>
                 <Textarea
                   id={`${id}-msg`}

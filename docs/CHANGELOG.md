@@ -2,6 +2,11 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [Sade evrak kartı — D-166] — 2026-11-30
+- Personel ve müşteri evrak kartı: yalnızca dosya adı (satırın tamamı tıklanınca indirir); dosya/inceleme geçmişi, versiyon, boyut, tarih ve "Görüntüle" kaldırıldı.
+- Sağ üst köşede inceleme işareti (✓ onaylı, kum saati bekliyor, ✗ düzeltme) ve duruma göre ince renkli kenarlık; dosya yokken zorunlu evrak yıldızı.
+- "Değiştir" / "Kaldır" düğmeleri kısaltıldı ve yan yana; PDF görüntüleyici modülü silindi, CSP `worker-src 'none'`.
+
 ## [Başvuru listesi yeniden tasarımı — D-165] — 2026-11-30 (Product Owner onayı bekliyor)
 - Canlı arama (300 ms; Enter hemen), "Ara" düğmesi ve "Arama metni adres çubuğuna yazılmaz…" ipucu kaldırıldı; arama metni yine URL'ye yazılmaz.
 - Yeni **oluşturulma tarihi aralığı** filtresi (hazır aralıklar + iki aylık takvim; URL `from`/`to`; Europe/Istanbul gün sınırları).

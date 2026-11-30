@@ -32,7 +32,7 @@ import {
 import { Breadcrumb } from "@/components/dashboard/breadcrumb";
 import { InitialsAvatar } from "@/components/shared/initials-avatar";
 import { TONE } from "@/components/ui/tone";
-import { getApplicationFileVersions } from "@/features/documents/queries";
+import { getActiveFiles } from "@/features/documents/queries";
 // InternalNotesSection şimdilik bu sayfada yok — bileşen, action ve sorgular korunur (ileride uygun alana eklenecek).
 import { CommentForm } from "@/features/workflow/components/comment-form";
 import { WorkflowPanel } from "@/features/workflow/components/workflow-panel";
@@ -73,7 +73,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
   if (!z.uuid().safeParse(applicationId).success) notFound();
 
   let application: ApplicationDetail | null;
-  let fileVersions: Awaited<ReturnType<typeof getApplicationFileVersions>> = new Map();
+  let activeFiles: Awaited<ReturnType<typeof getActiveFiles>> = new Map();
   let workflow: WorkflowDetail | null = null;
 
   let deletion: DeletionProgress | null = null;
@@ -84,7 +84,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
       // Silme sürecindeki başvuru: yalnızca ilerleme okunur (müşteri verisi, evrak, not okunmaz).
       deletion = await getDeletionProgress(getDb(), applicationId);
     } else {
-      fileVersions = await getApplicationFileVersions(getDb(), applicationId);
+      activeFiles = await getActiveFiles(getDb(), applicationId);
       workflow = await getWorkflowDetail(getDb(), applicationId);
       if (application.activeLink !== null) accessLink = await readAccessLink(applicationId);
     }
@@ -130,7 +130,6 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
       requirementId: fact.requirementId,
       title: fact.title,
       fileId: fact.activeFileId!,
-      fileVersion: fact.activeFileVersion,
     }));
 
   const statusPresentation = APPLICATION_STATUS_PRESENTATION[application.status];
@@ -292,8 +291,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
                     key={requirement.id}
                     requirement={requirement}
                     applicationStatus={application.status}
-                    versions={fileVersions.get(requirement.id) ?? []}
-                    reviews={workflow.reviewsByRequirement.get(requirement.id) ?? []}
+                    activeFile={activeFiles.get(requirement.id) ?? null}
                   />
                 ))}
               </ol>

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * PHASE 11 statik politika testleri (D-135…D-137): ön-getirme, görüntüleyici izolasyonu, CSP ve
+ * PHASE 11 statik politika testleri (D-135…D-137, D-166): ön-getirme, CSP ve
  * kalıcı PDF önbelleği yasağı. Kaynak metni üzerinde çalışır (derleme gerektirmez).
  */
 function walk(dir: string): string[] {
@@ -44,38 +44,7 @@ describe("ön-getirme (prefetch) politikası — D-137", () => {
   });
 });
 
-describe("PDF görüntüleyici izolasyonu — D-136", () => {
-  const viewer = read("src/features/documents/components/pdf-viewer/pdf-viewer.tsx");
-  const dialog = read("src/features/documents/components/pdf-viewer/pdf-viewer-dialog.tsx");
-
-  it("pdf.js yalnızca görüntüleyicide ve dinamik import ile yüklenir", () => {
-    const importers = sources.filter(
-      (path) =>
-        /from "pdfjs-dist|import\("pdfjs-dist"\)/.test(read(path)) && !path.includes("server"),
-    );
-    expect(importers).toEqual([
-      join("src", "features", "documents", "components", "pdf-viewer", "pdf-viewer.tsx"),
-    ]);
-    expect(viewer).toContain('await import("pdfjs-dist")');
-    expect(viewer).not.toMatch(/^import [^t].*from "pdfjs-dist"/m);
-    expect(dialog).toContain('lazy(() => import("./pdf-viewer"))');
-  });
-
-  it("güvenli pdf.js seçenekleri: aralık taşıyıcısı, otomatik getirme/akış kapalı, XFA/WASM kapalı, annotation kapalı", () => {
-    for (const option of [
-      "range: transport",
-      "disableAutoFetch: true",
-      "disableStream: true",
-      "enableXfa: false",
-      "useWasm: false",
-      "annotationMode: 0",
-    ]) {
-      expect(viewer).toContain(option);
-    }
-    expect(viewer).toContain('new Worker(new URL("./pdf.worker.ts", import.meta.url)');
-    expect(viewer).not.toMatch(/workerSrc\s*=|cdn|unpkg|jsdelivr|https?:\/\//i);
-  });
-
+describe("PDF kalıcı tarayıcı depolamasına yazılmaz — D-136", () => {
   it("PDF baytları kalıcı depolamaya yazılmaz (IndexedDB, localStorage, Cache API, Service Worker yok)", () => {
     for (const path of sources) {
       const source = read(path);
@@ -86,11 +55,10 @@ describe("PDF görüntüleyici izolasyonu — D-136", () => {
   });
 });
 
-describe("CSP — D-136", () => {
+describe("CSP — D-166", () => {
   const proxy = read("src/proxy.ts");
-  it("worker-src yalnızca 'self'; eval/wasm/joker yok", () => {
-    expect(proxy).toContain(`"worker-src 'self'"`);
-    expect(proxy).not.toMatch(/worker-src[^"]*(\*|blob:|data:)/);
+  it("worker-src 'none' (tarayıcıda worker yok); eval/wasm yok", () => {
+    expect(proxy).toContain(`"worker-src 'none'"`);
     expect(proxy).not.toContain("wasm-unsafe-eval");
     expect(proxy).toMatch(/isDevelopment \? " 'unsafe-eval'" : ""/);
   });

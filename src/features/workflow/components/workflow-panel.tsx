@@ -62,7 +62,6 @@ type ApprovedDocument = {
   readonly requirementId: string;
   readonly title: string;
   readonly fileId: string;
-  readonly fileVersion: number | null;
 };
 
 /**
@@ -271,7 +270,7 @@ function RevertForRevisionButton({
                         })
                       }
                     />
-                    {doc.title} {doc.fileVersion ? `(v${doc.fileVersion})` : ""}
+                    {doc.title}
                   </label>
                   {checked ? (
                     <Textarea

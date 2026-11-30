@@ -104,10 +104,11 @@ test.describe("iş akışı (izole veritabanı)", () => {
     // Personel: pasaport onay, döküm düzeltme (müşteriye açıklama), "Evrakları Onayla" pasif, "Düzeltmeye Gönder".
     await page.goto(`/dashboard/applications/${app.applicationId}`);
     const cards = page.getByTestId("staff-document");
-    await expect(cards.nth(0).getByTestId("review-actions")).toContainText("v1");
+    await expect(cards.nth(0).getByTestId("review-actions")).not.toContainText("v1");
     await cards.nth(0).getByRole("button", { name: "Onayla" }).click();
     await confirmDialog(page, "Onayla");
-    await expect(cards.nth(0)).toContainText("Onaylandı");
+    await expect(cards.nth(0)).toHaveAttribute("data-review-mark", "approved");
+    await expect(cards.nth(0).getByRole("img", { name: "Onaylandı" })).toBeVisible();
     await cards.nth(1).getByRole("button", { name: "Düzeltme İste" }).click();
     const dialog = page.getByRole("alertdialog");
     await dialog.getByRole("textbox").fill("kısa");
@@ -118,7 +119,7 @@ test.describe("iş akışı (izole veritabanı)", () => {
       .fill("Dökümün son sayfası eksik, lütfen tamamını yükleyiniz.");
     await dialog.getByRole("button", { name: "Düzeltme İste", exact: true }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
-    await expect(cards.nth(1)).toContainText("Düzeltme Gerekli");
+    await expect(cards.nth(1)).toHaveAttribute("data-review-mark", "rejected");
     await expect(page.locator('[data-action="APPROVE_DOCUMENTS"]')).toBeDisabled();
     await shot(page, testInfo, "staff-review");
     await page.locator('[data-action="REQUEST_REVISION"]').click();
@@ -130,18 +131,20 @@ test.describe("iş akışı (izole veritabanı)", () => {
     await customer.reload();
     const docs = customer.getByTestId("portal-document");
     await expect(docs.nth(1)).toContainText("Dökümün son sayfası eksik");
+    // Evrak bazında işaretler: onaylı ✓, düzeltme ✗.
+    await expect(docs.nth(0)).toHaveAttribute("data-review-mark", "approved");
+    await expect(docs.nth(1)).toHaveAttribute("data-review-mark", "rejected");
     await expect(docs.nth(0).getByTestId("pdf-upload")).toHaveCount(0);
-    await expect(docs.nth(1).getByRole("button", { name: "Dosyayı Değiştir" })).toBeVisible();
+    await expect(docs.nth(1).getByRole("button", { name: "Değiştir" })).toBeVisible();
     await expect(
       customer.getByRole("button", { name: "Yeniden İncelemeye Gönder" }),
     ).toBeDisabled();
     await shot(customer, testInfo, "customer-revision");
     expect(await appStatus(runtimeDb, app.applicationId)).toBe("REVISION_REQUIRED");
 
-    // Personel görünümü: inceleme geçmişi karar ve dosya versiyonunu gösterir; iptal her durumda mümkün.
+    // Personel görünümü (D-166): inceleme/dosya geçmişi yok; iptal her durumda mümkün.
     await page.goto(`/dashboard/applications/${app.applicationId}`);
-    await cards.nth(1).getByTestId("staff-review-history").locator("summary").click();
-    await expect(cards.nth(1).getByTestId("staff-review")).toContainText("Düzeltme istendi · v1");
+    await expect(cards.nth(1).getByText(/Geçmiş/)).toHaveCount(0);
     await expect(page.locator('[data-action="CANCEL"]')).toBeEnabled();
   });
 
@@ -237,9 +240,9 @@ test.describe("iş akışı (izole veritabanı)", () => {
     await customer
       .getByTestId("portal-document")
       .nth(1)
-      .getByRole("button", { name: "Dosyayı Kaldır" })
+      .getByRole("button", { name: "Kaldır" })
       .click();
-    await confirmDialog(customer, "Dosyayı Kaldır");
+    await confirmDialog(customer, "Kaldır");
     await expect(
       customer.getByTestId("portal-document").nth(1).getByTestId("portal-active-file"),
     ).toHaveCount(0);
@@ -385,11 +388,11 @@ test.describe("iş akışı (izole veritabanı)", () => {
     await tabA2
       .getByTestId("portal-document")
       .nth(1)
-      .getByRole("button", { name: "Dosyayı Kaldır" })
+      .getByRole("button", { name: "Kaldır" })
       .click();
     await tabA2
       .getByRole("alertdialog")
-      .getByRole("button", { name: "Dosyayı Kaldır", exact: true })
+      .getByRole("button", { name: "Kaldır", exact: true })
       .click();
     await expect(tabA2.getByText("Bu sayfa artık güncel değil").first()).toBeVisible({
       timeout: 15_000,
@@ -443,11 +446,11 @@ test.describe("iş akışı (izole veritabanı)", () => {
     await tabB
       .getByTestId("portal-document")
       .nth(1)
-      .getByRole("button", { name: "Dosyayı Kaldır" })
+      .getByRole("button", { name: "Kaldır" })
       .click();
     await tabB
       .getByRole("alertdialog")
-      .getByRole("button", { name: "Dosyayı Kaldır", exact: true })
+      .getByRole("button", { name: "Kaldır", exact: true })
       .click();
     await expect(tabB.getByText("Oturumunuz sona erdi").first()).toBeVisible({ timeout: 15_000 });
 

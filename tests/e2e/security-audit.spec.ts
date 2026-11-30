@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { APIRequestContext, Page } from "@playwright/test";
 
 import { isIsolatedTestDatabase, ISOLATION_SKIP_REASON } from "../support/isolation";
-import { fixtures, multiPagePdf } from "../support/pdf-fixtures";
+import { multiPagePdf } from "../support/pdf-fixtures";
 import { seedApplication } from "../support/portal-seed";
 import { openCustomerLink } from "./customer-link";
 import { collectErrors } from "./console-errors";
@@ -315,66 +315,6 @@ test.describe("PHASE 12 güvenlik denetimi (izole)", () => {
       `[security-audit] HEAD + sayaç ortalama ${perRequestMs.toFixed(1)} ms/istek (izole, yerel)`,
     );
     for (const context of [A.context, B.context, staff]) await context.close();
-  });
-
-  test("görüntüleyici aktif içerik: harici URI bağlantısı ve form alanı tetiklenmez, harici istek yok; tekrar aç/kapat sonrası worker kalmaz", async ({
-    page,
-    runtimeDb,
-    signInAs,
-    baseURL,
-  }) => {
-    const errors = collectErrors(page);
-    const external: string[] = [];
-    await page.context().route(
-      (url) => !["localhost", "127.0.0.1"].includes(url.hostname),
-      async (route) => {
-        external.push(new URL(route.request().url()).hostname);
-        await route.abort();
-      },
-    );
-    const popups: string[] = [];
-    page.on("popup", (popup) => popups.push(popup.url()));
-    await signInAs("admin");
-    const app = await seedApplication(runtimeDb, userId, { documents: [{ title: "Pasaport" }] });
-    const requirement = (
-      await runtimeDb.query<{ id: string }>(
-        "SELECT id FROM application_document_requirements WHERE application_id = $1",
-        [app.applicationId],
-      )
-    ).rows[0]!.id;
-    await uploadAsCustomer(
-      page.context().browser()!,
-      runtimeDb,
-      baseURL!,
-      app.token,
-      requirement,
-      fixtures.externalLinkAndForm(),
-    );
-    await page.goto(`/dashboard/applications/${app.applicationId}`);
-    const before = page.url();
-    const trigger = page.getByTestId("pdf-view-button").filter({ visible: true }).first();
-    for (let round = 0; round < 5; round += 1) {
-      await trigger.click();
-      await expect(page.getByTestId("pdf-viewer-canvas")).toHaveAttribute("data-rendered", "1");
-      if (round === 0) {
-        // Bağlantının kapladığı alana ve form alanına tıklama: gezinme/istek yok, DOM'a giriş alanı eklenmez.
-        await page.getByTestId("pdf-viewer-canvas").click({ position: { x: 40, y: 40 } });
-        await page.getByTestId("pdf-viewer-canvas").click({ position: { x: 80, y: 120 } });
-        expect(
-          await page
-            .getByRole("dialog")
-            .locator("a[href], textarea, input:not([type=number])")
-            .count(),
-        ).toBe(0);
-      }
-      await page.keyboard.press("Escape");
-      await expect(page.getByRole("dialog")).toBeHidden();
-    }
-    await expect.poll(() => page.workers().length, { timeout: 10_000 }).toBe(0);
-    expect(page.url()).toBe(before);
-    expect(popups).toEqual([]);
-    expect(external).toEqual([]);
-    expect(errors).toEqual([]);
   });
 
   test("bağlantı önizleme/tarayıcı (D-141, SEC-02): GET/HEAD oturum açmaz; cookie saklayan ve yönlendirme izleyen istemci müşteri verisine/dosyaya ulaşamaz", async ({

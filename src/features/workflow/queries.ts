@@ -8,7 +8,6 @@ import {
   applicationDocumentFiles as files,
   applicationDocumentRequirements as requirements,
   documentComments as comments,
-  documentReviews as reviews,
   users,
 } from "@/server/db/schema";
 
@@ -19,16 +18,6 @@ import {
 
 type Reader = Pick<Database, "select">;
 
-export type StaffReview = {
-  readonly id: string;
-  readonly decision: "APPROVED" | "REVISION_REQUIRED";
-  readonly customerMessage: string | null;
-  readonly reviewer: string;
-  readonly fileId: string;
-  readonly fileVersion: number | null;
-  readonly createdAt: string;
-};
-
 export type StaffComment = {
   readonly id: string;
   readonly body: string;
@@ -38,13 +27,11 @@ export type StaffComment = {
 };
 
 export type WorkflowDetail = {
-  readonly reviewsByRequirement: ReadonlyMap<string, readonly StaffReview[]>;
   readonly comments: readonly StaffComment[];
   readonly facts: readonly (DocumentFacts & {
     readonly requirementId: string;
     readonly title: string;
     readonly activeFileId: string | null;
-    readonly activeFileVersion: number | null;
   })[];
 };
 
@@ -52,37 +39,6 @@ export async function getWorkflowDetail(
   db: Reader,
   applicationId: string,
 ): Promise<WorkflowDetail> {
-  const reviewRows = await db
-    .select({
-      id: reviews.id,
-      requirementId: reviews.requirementId,
-      decision: reviews.decision,
-      customerMessage: reviews.customerMessage,
-      reviewer: users.username,
-      fileId: reviews.fileId,
-      fileVersion: files.versionNumber,
-      createdAt: reviews.createdAt,
-    })
-    .from(reviews)
-    .leftJoin(users, eq(users.id, reviews.reviewedByUserId))
-    .leftJoin(files, eq(files.id, reviews.fileId))
-    .where(eq(reviews.applicationId, applicationId))
-    .orderBy(desc(reviews.createdAt), desc(reviews.id));
-  const reviewsByRequirement = new Map<string, StaffReview[]>();
-  for (const row of reviewRows) {
-    const list = reviewsByRequirement.get(row.requirementId) ?? [];
-    list.push({
-      id: row.id,
-      decision: row.decision,
-      customerMessage: row.customerMessage,
-      reviewer: row.reviewer ?? "Personel",
-      fileId: row.fileId,
-      fileVersion: row.fileVersion,
-      createdAt: row.createdAt.toISOString(),
-    });
-    reviewsByRequirement.set(row.requirementId, list);
-  }
-
   const reqRows = await db
     .select({
       id: requirements.id,
@@ -98,7 +54,6 @@ export async function getWorkflowDetail(
       id: files.id,
       requirementId: files.requirementId,
       status: files.status,
-      versionNumber: files.versionNumber,
     })
     .from(files)
     .where(
@@ -131,7 +86,6 @@ export async function getWorkflowDetail(
       hasActiveFile: active !== undefined,
       hasPendingUpload: pending.has(req.id),
       activeFileId: active?.id ?? null,
-      activeFileVersion: active?.versionNumber ?? null,
     };
   });
   const titleById = new Map(reqRows.map((req) => [req.id, req.title]));
@@ -151,7 +105,6 @@ export async function getWorkflowDetail(
     .limit(200);
 
   return {
-    reviewsByRequirement,
     facts,
     comments: commentRows.map((row) => ({
       id: row.id,

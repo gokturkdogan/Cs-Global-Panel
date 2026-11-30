@@ -144,13 +144,7 @@ test.describe("PHASE 12 erişilebilirlik (izole)", () => {
       await page.goto(path);
       await check(label);
     }
-    // Görüntüleyici penceresi (odak kapanı + adlandırılmış kontroller).
-    await page.goto(`/dashboard/applications/${app.applicationId}`);
-    await page.getByTestId("pdf-view-button").filter({ visible: true }).first().click();
-    await expect(page.getByTestId("pdf-viewer-canvas")).toHaveAttribute("data-rendered", "1");
-    await check("viewer");
     // Atlama bağlantısı odakta görünür ve yeterli hedef boyutundadır.
-    await page.keyboard.press("Escape");
     await page.goto("/dashboard");
     const skip = page.getByRole("link", { name: "İçeriğe geç" });
     // WebKit/Safari varsayılanında bağlantılar Tab sırasına girmez (tarayıcı ayarı); Tab sırası Chromium'da,
@@ -160,14 +154,6 @@ test.describe("PHASE 12 erişilebilirlik (izole)", () => {
     await expect(skip).toBeFocused();
     const box = (await skip.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(24);
-    await page.goto(`/dashboard/applications/${app.applicationId}`);
-    await page.getByTestId("pdf-view-button").filter({ visible: true }).first().click();
-    await expect(page.getByTestId("pdf-viewer-canvas")).toHaveAttribute("data-rendered", "1");
-    await page.keyboard.press("Tab");
-    expect(
-      await page.evaluate(() => Boolean(document.activeElement?.closest("[role=dialog]"))),
-    ).toBe(true);
-    await page.keyboard.press("Escape");
 
     await openCustomerLink(page, app.token);
     await check("portal");

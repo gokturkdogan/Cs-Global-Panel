@@ -185,10 +185,10 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await page.reload();
     const staffDocs = page.getByTestId("staff-document");
     for (const index of required.filter((value) => value !== revised)) {
-      await expect(staffDocs.nth(index).getByTestId("review-actions")).toContainText("v1");
+      await expect(staffDocs.nth(index).getByTestId("review-actions")).toBeVisible();
       await staffDocs.nth(index).getByRole("button", { name: "Onayla" }).click();
       await confirm(page, "Onayla");
-      await expect(staffDocs.nth(index)).toContainText("Onaylandı");
+      await expect(staffDocs.nth(index)).toHaveAttribute("data-review-mark", "approved");
     }
     // 12. Kimlik fotoğrafı için gerekçeli düzeltme + "Düzeltmeye Gönder".
     await staffDocs.nth(revised).getByRole("button", { name: "Düzeltme İste" }).click();
@@ -201,7 +201,7 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
       .getByRole("button", { name: "Düzeltme İste", exact: true })
       .click();
     await expect(page.getByRole("alertdialog")).toBeHidden({ timeout: 20_000 });
-    await expect(staffDocs.nth(revised)).toContainText("Düzeltme Gerekli");
+    await expect(staffDocs.nth(revised)).toHaveAttribute("data-review-mark", "rejected");
     await page.locator('[data-action="REQUEST_REVISION"]').click();
     await confirm(page, "Düzeltmeye Gönder");
     await expect(page.getByTestId("application-summary")).toContainText("Düzeltme Bekleniyor");
@@ -219,9 +219,12 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await confirm(customer, "Yeniden İncelemeye Gönder");
     await expect(customer.getByTestId("submitted-notice")).toBeVisible();
 
-    // 16. EMPLOYEE yeni versiyonu (v2) onaylar → "Evrakları Onayla".
+    // 16. EMPLOYEE yeni dosyayı onaylar → "Evrakları Onayla".
     await page.reload();
-    await expect(staffDocs.nth(revised).getByTestId("review-actions")).toContainText("v2");
+    await expect(staffDocs.nth(revised).getByTestId("staff-active-file")).toContainText(
+      "kimlik-v2.pdf",
+    );
+    await expect(staffDocs.nth(revised)).toHaveAttribute("data-review-mark", "pending");
     await staffDocs.nth(revised).getByRole("button", { name: "Onayla" }).click();
     await confirm(page, "Onayla");
     await page.locator('[data-action="APPROVE_DOCUMENTS"]').click();
@@ -244,7 +247,7 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     );
     await expect(customer.getByTestId("pdf-upload")).toHaveCount(0);
     await expect(customer.getByTestId("submit-panel")).toHaveCount(0);
-    await expect(customer.getByRole("button", { name: "Dosyayı Kaldır" })).toHaveCount(0);
+    await expect(customer.getByRole("button", { name: "Kaldır" })).toHaveCount(0);
     await expect(customer.getByTestId("process-steps").locator('[data-state="done"]')).toHaveCount(
       5,
     );

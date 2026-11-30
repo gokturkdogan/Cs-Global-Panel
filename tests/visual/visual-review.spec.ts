@@ -242,18 +242,6 @@ test.describe("görsel inceleme (izole)", () => {
     await shot(page, testInfo, "10-confirm-dialog");
     await page.keyboard.press("Escape");
 
-    // PDF görüntüleyici.
-    await page
-      .getByTestId("staff-document")
-      .nth(3)
-      .getByRole("button", { name: /Görüntüle/ })
-      .click();
-    const viewer = page.getByRole("dialog");
-    await expect(viewer).toBeVisible();
-    await expect(viewer.locator("canvas").first()).toBeVisible({ timeout: 20_000 });
-    await shot(page, testInfo, "11-pdf-viewer");
-    await page.keyboard.press("Escape");
-
     // Süreç aşamaları: işlemde ve iptal edilmiş başvuru detayı.
     const inProcess = await seedApplication(runtimeDb, admin.userId, {
       firstName: "Leyla",

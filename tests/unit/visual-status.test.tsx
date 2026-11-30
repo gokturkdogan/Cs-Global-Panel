@@ -22,6 +22,11 @@ import {
   APPLICATION_STATUS_STAFF_HINT,
 } from "@/features/applications/domain/status-labels";
 import { documentBreakdown, documentCompletion } from "@/features/customer-portal/domain/progress";
+import {
+  ReviewMarkIcon,
+  UploadedFile,
+  reviewMarkOf,
+} from "@/features/documents/components/uploaded-file";
 
 /**
  * PHASE 13.2 görsel statü ve ilerleme sistemi: görsel bileşenler yalnızca mevcut modeli (BR §11) çizer,
@@ -124,6 +129,34 @@ describe("başvuru yolculuğu (stepper)", () => {
     const compact = renderToStaticMarkup(<JourneyMeter status="AWAITING_DOCUMENTS" compact />);
     expect(compact).toContain("1/5 aşama tamamlandı");
     expect(compact).not.toContain("Şu anki aşama");
+  });
+});
+
+describe("yüklenmiş dosya satırı ve inceleme işareti (D-166)", () => {
+  it("onay ✓, düzeltme ✗, diğerleri bekliyor ⧗; işaret statü etiketiyle adlandırılır", () => {
+    expect(reviewMarkOf("APPROVED")).toBe("approved");
+    expect(reviewMarkOf("REVISION_REQUIRED")).toBe("rejected");
+    expect(reviewMarkOf("UPLOADED")).toBe("pending");
+    expect(reviewMarkOf("PENDING_REVIEW")).toBe("pending");
+    const html = renderToStaticMarkup(<ReviewMarkIcon status="APPROVED" size="compact" />);
+    expect(html).toContain('role="img"');
+    expect(html).toContain('aria-label="Onaylandı"');
+  });
+
+  it("yalnızca ad + indirme: görüntüleme, versiyon, boyut, tarih yok", () => {
+    const html = renderToStaticMarkup(
+      <UploadedFile
+        filename="pasaport.pdf"
+        downloadHref="/api/files/x?disposition=attachment"
+        size="compact"
+        testId="file"
+      />,
+    );
+    expect(html).toContain("pasaport.pdf");
+    expect(html).toContain('href="/api/files/x?disposition=attachment"');
+    expect(html).toContain('download=""');
+    const text = html.replace(/<[^>]+>/g, " ");
+    expect(text).not.toMatch(/Görüntüle|\bv\d|KB|MB|Yüklendi:/);
   });
 });
 
