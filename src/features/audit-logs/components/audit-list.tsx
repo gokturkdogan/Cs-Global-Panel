@@ -19,7 +19,7 @@ export function AuditList({ items }: { readonly items: readonly AuditItem[] }) {
   }
   return (
     <ol
-      className="divide-y overflow-hidden rounded-xl border bg-card shadow-xs"
+      className="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm"
       data-testid="audit-list"
     >
       {items.map((item) => (

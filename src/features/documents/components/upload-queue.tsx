@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { ALLOWED_FILE_EXTENSION, MAX_PDF_SIZE_BYTES } from "@/config/constants";
+import { SegmentedBar } from "@/components/shared/segmented-bar";
 import { messages } from "@/lib/messages";
 
 import { chunkAssociatedData, uploadRouteFor } from "../domain/chunk-layout";
@@ -504,15 +505,45 @@ export function UploadQueueSummary() {
   const latest = items.reduce((max, item) => Math.max(max, item.batch), 0);
   const batch = items.filter((item) => item.batch === latest);
   if (batch.length === 0) return null;
+  // PHASE 13.2: yalnızca görünüm — sayımlar kuyruktaki gerçek aşamalardan (sahte yüzde yok).
   const done = batch.filter((item) => item.phase.kind === "done").length;
+  const failed = batch.filter((item) =>
+    ["failed", "expired", "cancelled"].includes(item.phase.kind),
+  ).length;
+  const active = batch.filter((item) =>
+    ["checking", "uploading", "processing", "uncertain"].includes(item.phase.kind),
+  ).length;
+  const waiting = batch.length - done - failed - active;
   return (
-    <p
-      role="status"
-      aria-live="polite"
-      className="text-sm text-muted-foreground tabular-nums"
-      data-testid="upload-queue-summary"
-    >
-      {messages.files.queueProgress(done, batch.length)}
-    </p>
+    <div className="grid gap-2.5 rounded-xl border bg-card px-4 py-3 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <p
+          role="status"
+          aria-live="polite"
+          className="text-sm font-medium text-foreground tabular-nums"
+          data-testid="upload-queue-summary"
+        >
+          {messages.files.queueProgress(done, batch.length)}
+        </p>
+        <p className="flex gap-3 text-xs text-subtle-foreground tabular-nums">
+          {active > 0 ? <span>{active} işleniyor</span> : null}
+          {waiting > 0 ? <span>{waiting} sırada</span> : null}
+          {failed > 0 ? (
+            <span className="text-destructive-strong">{failed} tamamlanamadı</span>
+          ) : null}
+        </p>
+      </div>
+      <SegmentedBar
+        label="Yükleme kuyruğu"
+        total={batch.length}
+        legend={false}
+        segments={[
+          { key: "done", label: "Yüklendi", value: done, tone: "success" },
+          { key: "active", label: "İşleniyor", value: active, tone: "info" },
+          { key: "failed", label: "Tamamlanamadı", value: failed, tone: "destructive" },
+          { key: "waiting", label: "Sırada", value: waiting, tone: "neutral" },
+        ]}
+      />
+    </div>
   );
 }

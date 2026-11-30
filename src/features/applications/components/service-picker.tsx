@@ -12,6 +12,8 @@ import {
   SERVICE_CATALOG,
   type CatalogNode,
 } from "@/config/service-catalog";
+import { DocumentsIllustration } from "@/components/illustrations/illustrations";
+import { DocumentKindIcon } from "./document-kind-icon";
 import { RequiredBadge } from "@/features/documents/components/required-badge";
 import { messages } from "@/lib/messages";
 
@@ -94,6 +96,14 @@ export function ServicePicker({ path, onChange, error, firstFieldRef }: Props) {
       })}
 
       <div aria-live="polite" data-testid="service-preview" className="grid gap-3">
+        {selection.kind === "none" ? (
+          <div className="flex items-center gap-4 rounded-2xl border border-dashed border-border-strong bg-muted/30 p-4">
+            <DocumentsIllustration className="w-20" />
+            <p className="text-sm text-muted-foreground">
+              Hizmet seçildiğinde müşteriden istenecek evrak listesi burada görünür.
+            </p>
+          </div>
+        ) : null}
         {selection.kind === "coming-soon" ? (
           <Alert variant="info" role="note" data-testid="service-coming-soon">
             <Clock aria-hidden="true" />
@@ -108,23 +118,29 @@ export function ServicePicker({ path, onChange, error, firstFieldRef }: Props) {
                 ({service.documents.length})
               </span>
             </h3>
-            <ol className="grid divide-y rounded-lg border">
+            <ol className="grid divide-y overflow-hidden rounded-xl border">
               {service.documents.map((document, index) => (
-                <li key={document.title} className="grid gap-1 px-3 py-2.5">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <span className="text-sm font-medium wrap-anywhere">
-                      <span className="mr-1.5 text-muted-foreground tabular-nums">
-                        {index + 1}.
+                <li key={document.title} className="flex gap-3 px-3 py-2.5">
+                  <DocumentKindIcon
+                    title={document.title}
+                    className="size-8 rounded-lg [&>svg]:size-4"
+                  />
+                  <div className="grid min-w-0 flex-1 gap-1">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <span className="text-sm font-medium wrap-anywhere">
+                        <span className="mr-1.5 text-muted-foreground tabular-nums">
+                          {index + 1}.
+                        </span>
+                        {document.title}
                       </span>
-                      {document.title}
-                    </span>
-                    <RequiredBadge isRequired={document.isRequired} />
+                      <RequiredBadge isRequired={document.isRequired} />
+                    </div>
+                    {document.instructions ? (
+                      <p className="text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
+                        {document.instructions}
+                      </p>
+                    ) : null}
                   </div>
-                  {document.instructions ? (
-                    <p className="text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
-                      {document.instructions}
-                    </p>
-                  ) : null}
                 </li>
               ))}
             </ol>

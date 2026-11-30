@@ -1,6 +1,17 @@
 "use client";
 
-import { TriangleAlert } from "lucide-react";
+import {
+  Ban,
+  BadgeCheck,
+  FilePen,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+  Stamp,
+  TriangleAlert,
+  Undo2,
+  type LucideIcon,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
@@ -13,6 +24,7 @@ import {
   TRANSITION_CONFIRM,
 } from "@/features/applications/domain/transition-labels";
 import { messages } from "@/lib/messages";
+import { cn } from "@/lib/utils";
 
 import {
   revertForRevisionAction,
@@ -20,6 +32,31 @@ import {
   transitionApplicationAction,
 } from "../actions";
 import type { STAFF_TRANSITION_CODES } from "../schemas";
+
+/**
+ * Görsel hiyerarşi (PHASE 13.2; davranış aynı): süreci ileri taşıyan geçiş birincil, geri alma / düzeltme
+ * isteme ikincil, iptal ikincil + yıkıcı vurgu. Onay penceresi, gerekçe ve sunucu kontrolleri değişmez.
+ */
+const ACTION_VISUAL = {
+  SUBMIT: { icon: Send, variant: "default" },
+  RESUBMIT: { icon: Send, variant: "default" },
+  APPROVE_DOCUMENTS: { icon: ShieldCheck, variant: "default" },
+  START_PROCESSING: { icon: Stamp, variant: "default" },
+  COMPLETE: { icon: BadgeCheck, variant: "default" },
+  REOPEN_CANCELLED: { icon: RotateCcw, variant: "default" },
+  REOPEN_COMPLETED: { icon: RotateCcw, variant: "outline" },
+  REQUEST_REVISION: { icon: FilePen, variant: "outline" },
+  REVERT_TO_DOCUMENTS_APPROVED: { icon: Undo2, variant: "outline" },
+  REVERT_TO_REVIEW: { icon: Undo2, variant: "outline" },
+  REVERT_FOR_REVISION: { icon: FilePen, variant: "outline" },
+  CANCEL: { icon: Ban, variant: "outline" },
+} as const satisfies Record<
+  AvailableAction["code"],
+  { icon: LucideIcon; variant: "default" | "outline" }
+>;
+
+/** Dar ekranda uzun etiketler (ör. "… (müşteri adına)") sarılır; düğme yatay taşma yaratmaz. */
+const ACTION_BUTTON = "h-auto min-h-10 max-w-full py-2 text-left whitespace-normal";
 
 type ApprovedDocument = {
   readonly requirementId: string;
@@ -83,7 +120,7 @@ export function WorkflowPanel({
           {[...new Set(actions.flatMap((action) => action.blockers))]
             .filter((blocker) => blocker !== "WRONG_STATUS")
             .map((blocker) => (
-              <li key={blocker} className="flex items-start gap-1.5">
+              <li key={blocker} className="flex items-start gap-1.5 rounded-lg">
                 <TriangleAlert
                   aria-hidden="true"
                   className="mt-0.5 size-4 shrink-0 text-warning-strong"
@@ -123,16 +160,23 @@ function TransitionButton({
   const [error, setError] = useState<string | null>(null);
   const label = TRANSITION_ACTION_LABELS[action.code];
   const destructive = action.code === "CANCEL";
+  const visual = ACTION_VISUAL[action.code];
+  const Icon = visual.icon;
 
   return (
     <ConfirmDialog
       trigger={
         <Button
           type="button"
-          variant={destructive ? "outline" : "default"}
+          variant={visual.variant}
           disabled={!action.enabled}
           data-action={action.code}
+          className={cn(
+            ACTION_BUTTON,
+            destructive && "text-destructive-strong hover:bg-destructive-soft",
+          )}
         >
+          <Icon aria-hidden="true" />
           {label}
         </Button>
       }
@@ -221,7 +265,9 @@ function RevertForRevisionButton({
           variant="outline"
           disabled={!enabled}
           data-action="REVERT_FOR_REVISION"
+          className={ACTION_BUTTON}
         >
+          <FilePen aria-hidden="true" />
           {label}
         </Button>
       }

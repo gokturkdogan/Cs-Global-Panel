@@ -1,6 +1,7 @@
-import { ChevronRight, Download, FileText, History } from "lucide-react";
+import { ChevronRight, Download, FileText, FileUp, History } from "lucide-react";
 
 import type { ApplicationStatus, DocumentStatus } from "@/config/statuses";
+import { DocumentKindIcon } from "@/features/applications/components/document-kind-icon";
 import { DocumentStatusBadge } from "@/features/applications/components/document-status-badge";
 import { RequiredBadge } from "@/features/documents/components/required-badge";
 import { formatDateTime } from "@/lib/format";
@@ -48,19 +49,28 @@ export function StaffDocumentCard({
   const documentEndpoint = `/api/documents/${requirement.id}`;
 
   return (
-    <li className="grid min-w-0 gap-3 px-4 py-4 sm:px-5" data-testid="staff-document">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="min-w-0 text-sm leading-6 font-semibold wrap-anywhere">
-          <span className="mr-2 font-normal text-subtle-foreground tabular-nums">{index + 1}.</span>
-          {requirement.title}
-        </h3>
-        <div className="flex flex-wrap gap-1.5">
-          <RequiredBadge isRequired={requirement.isRequired} />
-          <DocumentStatusBadge status={requirement.status} />
+    <li
+      className={`grid min-w-0 gap-3 px-5 py-5 transition-colors duration-(--duration-fast) hover:bg-muted/25 sm:px-6 ${requirement.status === "REVISION_REQUIRED" ? "bg-warning-soft/40" : ""}`}
+      data-testid="staff-document"
+      data-document-status={requirement.status}
+    >
+      <div className="flex min-w-0 items-start gap-3">
+        <DocumentKindIcon title={requirement.title} />
+        <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-1.5 pt-0.5">
+          <h3 className="min-w-0 text-[0.9375rem] leading-6 font-semibold wrap-anywhere">
+            <span className="mr-2 font-normal text-subtle-foreground tabular-nums">
+              {index + 1}.
+            </span>
+            {requirement.title}
+          </h3>
+          <div className="flex flex-wrap gap-1.5">
+            <DocumentStatusBadge status={requirement.status} />
+            <RequiredBadge isRequired={requirement.isRequired} />
+          </div>
         </div>
       </div>
       {requirement.instructions ? (
-        <p className="-mt-1 text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
+        <p className="text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
           {requirement.instructions}
         </p>
       ) : null}
@@ -72,12 +82,17 @@ export function StaffDocumentCard({
 
       {active ? (
         <div
-          className="grid gap-2 rounded-lg bg-muted/50 px-3 py-2.5"
+          className="grid gap-2 rounded-xl border bg-card px-3 py-3 shadow-xs"
           data-testid="staff-active-file"
         >
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
-              <FileText aria-hidden="true" className="size-4 shrink-0 text-primary" />
+            <p className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
+              <span
+                aria-hidden="true"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-destructive-soft text-destructive-strong"
+              >
+                <FileText className="size-4" />
+              </span>
               <span className="min-w-0 wrap-anywhere" title={active.filename}>
                 {active.filename}
               </span>
@@ -97,7 +112,7 @@ export function StaffDocumentCard({
               />
             </div>
           </div>
-          <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-subtle-foreground">
+          <dl className="flex flex-wrap gap-x-4 gap-y-1 pl-10.5 text-xs text-subtle-foreground">
             <div className="flex gap-1">
               <dt>Versiyon:</dt>
               <dd className="tabular-nums">v{active.versionNumber}</dd>
@@ -117,10 +132,13 @@ export function StaffDocumentCard({
               </dd>
             </div>
           </dl>
-          <p className="text-xs text-subtle-foreground">{messages.files.structuralNote}</p>
+          <p className="pl-10.5 text-xs text-subtle-foreground">{messages.files.structuralNote}</p>
         </div>
       ) : (
-        <p className="text-sm text-subtle-foreground">{messages.files.noFile}</p>
+        <p className="flex items-center gap-2 text-sm text-subtle-foreground">
+          <FileUp aria-hidden="true" className="size-4" />
+          {messages.files.noFile}
+        </p>
       )}
 
       {active || canUpload ? (

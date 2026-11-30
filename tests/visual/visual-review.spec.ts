@@ -13,17 +13,19 @@ import { fixtures, validPdfOfSize } from "../support/pdf-fixtures";
 import { seedApplication } from "../support/portal-seed";
 
 /**
- * PHASE 13.1 görsel inceleme — gerçek tarayıcıda, YALNIZCA izole geçici veritabanı + sentetik veri.
+ * PHASE 13.1 / 13.2 görsel inceleme — gerçek tarayıcıda, YALNIZCA izole geçici veritabanı + sentetik veri.
  * `VISUAL_STAGE` (before|after) klasörüne tam sayfa ekran görüntüsü yazar. Müşteri bağlantısı ve token
  * alanları maskelenir; kişi adları sentetiktir. Bu dosya görsel kanıt üretir; davranış doğrulaması
  * normal E2E paketindedir.
  */
 const stage = process.env.VISUAL_STAGE ?? "after";
+/** Çıktı klasörü (faz): `screenshots/<VISUAL_PHASE>/<stage>/<proje>/`. */
+const phase = process.env.VISUAL_PHASE ?? "phase-13.2";
 const SERVICE_KEY = "vize-danismanlik/amerika-vizesi/emekli";
 const documents = findCatalogService(SERVICE_KEY)!.documents;
 
 async function shot(page: Page, testInfo: TestInfo, name: string, mask: Locator[] = []) {
-  const dir = `screenshots/phase-13.1/${stage}/${testInfo.project.name.replace(/\s+/g, "-").toLowerCase()}`;
+  const dir = `screenshots/${phase}/${stage}/${testInfo.project.name.replace(/\s+/g, "-").toLowerCase()}`;
   mkdirSync(dir, { recursive: true });
   await page.waitForLoadState("networkidle");
   await page.screenshot({
@@ -165,8 +167,37 @@ test.describe("görsel inceleme (izole)", () => {
     // 2. Personel paneli.
     await page.goto("/dashboard");
     await shot(page, testInfo, "03-dashboard");
+    const menuButton = page.getByRole("button", { name: "Menüyü aç" });
+    if (await menuButton.isVisible()) {
+      await menuButton.click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.waitForTimeout(300);
+      await page.screenshot({
+        path: `screenshots/${phase}/${stage}/${testInfo.project.name.replace(/\s+/g, "-").toLowerCase()}/19-mobile-navigation.png`,
+        animations: "disabled",
+      });
+      await page.keyboard.press("Escape");
+    }
     await page.goto("/dashboard/applications");
     await shot(page, testInfo, "04-applications-list");
+    // Yükleniyor durumu: istemci gezinmesinde sunucu yanıtı (yalnızca testte) geciktirilir.
+    const overviewLink = page
+      .getByRole("navigation", { name: "Ana menü" })
+      .getByRole("link", { name: "Genel Bakış" });
+    if (await overviewLink.isVisible()) {
+      await page.route(/\/dashboard\?_rsc=/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        await route.continue().catch(() => undefined);
+      });
+      await overviewLink.click();
+      await page.waitForTimeout(800);
+      await page.screenshot({
+        path: `screenshots/${phase}/${stage}/${testInfo.project.name.replace(/\s+/g, "-").toLowerCase()}/25-loading-state.png`,
+        animations: "disabled",
+      });
+      await page.unrouteAll({ behavior: "wait" });
+      await expect(page.getByTestId("dashboard-stats")).toBeVisible({ timeout: 20_000 });
+    }
     await page.goto(
       `/dashboard/applications?status=CANCELLED&serviceKey=bos%2Fliste-${randomUUID().slice(0, 6)}`,
     );
@@ -203,6 +234,28 @@ test.describe("görsel inceleme (izole)", () => {
     await expect(viewer.locator("canvas").first()).toBeVisible({ timeout: 20_000 });
     await shot(page, testInfo, "11-pdf-viewer");
     await page.keyboard.press("Escape");
+
+    // Süreç aşamaları: işlemde ve iptal edilmiş başvuru detayı.
+    const inProcess = await seedApplication(runtimeDb, admin.userId, {
+      firstName: "Leyla",
+      lastName: "Koç",
+      serviceName: "Amerika Vizesi — Emekli",
+      status: "IN_PROCESS",
+      documents: [
+        { title: "Pasaport fotoğrafı", status: "APPROVED" },
+        { title: "Kimlik fotoğrafı", status: "APPROVED" },
+      ],
+    });
+    await page.goto(`/dashboard/applications/${inProcess.applicationId}`);
+    await shot(page, testInfo, "20-application-detail-in-process");
+    const cancelled = await seedApplication(runtimeDb, admin.userId, {
+      firstName: "Onur",
+      lastName: "Er",
+      serviceName: "Amerika Vizesi — Emekli",
+      status: "CANCELLED",
+    });
+    await page.goto(`/dashboard/applications/${cancelled.applicationId}`);
+    await shot(page, testInfo, "21-application-detail-cancelled");
 
     await page.goto("/dashboard/audit-logs");
     await shot(page, testInfo, "12-audit-logs");
@@ -241,6 +294,59 @@ test.describe("görsel inceleme (izole)", () => {
       });
       await openCustomerLink(customer, waiting.token);
       await shot(customer, testInfo, "17-customer-portal-start");
+
+      // Yükleme sürerken (yalnızca test tarafında yanıt geciktirilir; uygulamada bypass yok).
+      await customer.route(/\/documents\/[^/]+\/file(\?|$)/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        await route.continue().catch(() => undefined);
+      });
+      await customer
+        .getByTestId("portal-document")
+        .first()
+        .getByTestId("pdf-upload-input")
+        .setInputFiles({
+          name: "pasaport.pdf",
+          mimeType: "application/pdf",
+          buffer: fixtures.valid(),
+        });
+      await customer.waitForTimeout(700);
+      await customer.screenshot({
+        path: `screenshots/${phase}/${stage}/${testInfo.project.name.replace(/\s+/g, "-").toLowerCase()}/24-customer-upload-in-progress.png`,
+        fullPage: true,
+        animations: "disabled",
+      });
+      await expect(
+        customer.getByTestId("portal-document").first().getByTestId("portal-active-file"),
+      ).toBeVisible({ timeout: 20_000 });
+      await customer.unrouteAll({ behavior: "wait" });
+
+      const revision = await seedApplication(runtimeDb, admin.userId, {
+        firstName: "Ece",
+        lastName: "Tan",
+        serviceName: "Amerika Vizesi — Emekli",
+        status: "REVISION_REQUIRED",
+        documents: [
+          {
+            title: "Pasaport fotoğrafı",
+            status: "REVISION_REQUIRED",
+            revisionMessage: "Sayfa okunaklı değil, lütfen yeniden tarayın.",
+          },
+          { title: "Kimlik fotoğrafı", status: "APPROVED" },
+          { title: "E-devletten: Yerleşim yeri belgesi", status: "APPROVED" },
+          { title: "Evcil hayvan karnesi", required: false },
+        ],
+      });
+      await openCustomerLink(customer, revision.token);
+      await shot(customer, testInfo, "22-customer-portal-revision");
+      const completed = await seedApplication(runtimeDb, admin.userId, {
+        firstName: "Arda",
+        lastName: "Uçar",
+        serviceName: "Amerika Vizesi — Emekli",
+        status: "COMPLETED",
+        documents: [{ title: "Pasaport fotoğrafı", status: "APPROVED" }],
+      });
+      await openCustomerLink(customer, completed.token);
+      await shot(customer, testInfo, "23-customer-portal-completed");
       await customer.goto("/link-invalid");
       await shot(customer, testInfo, "18-link-invalid");
     } finally {

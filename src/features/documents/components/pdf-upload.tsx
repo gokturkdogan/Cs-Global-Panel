@@ -1,11 +1,16 @@
 "use client";
 
-import { CheckCircle2, RotateCw, TriangleAlert, Upload, X } from "lucide-react";
+import { Check, CheckCircle2, FileText, RotateCw, TriangleAlert, Upload, X } from "lucide-react";
 import { useId, useRef, useSyncExternalStore } from "react";
 
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
+import { UploadIllustration } from "@/components/illustrations/illustrations";
 import { Button } from "@/components/ui/button";
+import { MAX_PDF_SIZE_BYTES } from "@/config/constants";
 import { messages } from "@/lib/messages";
+import { cn } from "@/lib/utils";
+
+import { formatFileSize } from "../domain/filename";
 
 import { isBusyPhase, isCancellablePhase, useUpload, type UploadPhase } from "./upload-queue";
 
@@ -30,6 +35,11 @@ type PdfUploadProps = {
   /** Değiştirme onayı (personel): eski dosyanın geçmişte korunacağı bilgisi. */
   readonly confirm?: { readonly title: string; readonly description: string };
   readonly size?: "sm" | "default" | "lg";
+  /**
+   * `panel` (PHASE 13.2): dosyası olmayan evrakta kesik kenarlı yükleme alanı + illüstrasyon + kurallar.
+   * Yalnızca görünüm; seçim yine aynı düğme ve gizli dosya alanıyla yapılır (sürükle-bırak eklenmedi).
+   */
+  readonly presentation?: "inline" | "panel";
 };
 
 const noopSubscribe = () => () => undefined;
@@ -40,6 +50,7 @@ export function PdfUpload({
   label,
   confirm,
   size = "lg",
+  presentation = "inline",
 }: PdfUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const statusId = useId();
@@ -71,8 +82,23 @@ export function PdfUpload({
     </Button>
   );
 
+  const picker = confirm ? (
+    <ConfirmDialog
+      trigger={trigger}
+      title={confirm.title}
+      description={<p>{confirm.description}</p>}
+      confirmLabel={messages.files.replaceButton}
+      onConfirm={async () => {
+        openPicker();
+        return true;
+      }}
+    />
+  ) : (
+    trigger
+  );
+
   return (
-    <div className="grid gap-2" data-testid="pdf-upload" data-ready={hydrated ? "true" : "false"}>
+    <div className="grid gap-2.5" data-testid="pdf-upload" data-ready={hydrated ? "true" : "false"}>
       <input
         ref={inputRef}
         type="file"
@@ -87,30 +113,60 @@ export function PdfUpload({
           if (file) start(file, expectedVersion);
         }}
       />
-      <div className="flex flex-wrap items-center gap-2">
-        {confirm ? (
-          <ConfirmDialog
-            trigger={trigger}
-            title={confirm.title}
-            description={<p>{confirm.description}</p>}
-            confirmLabel={messages.files.replaceButton}
-            onConfirm={async () => {
-              openPicker();
-              return true;
-            }}
-          />
-        ) : (
-          trigger
-        )}
-      </div>
+      {presentation === "panel" && item === null ? (
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 rounded-2xl border-2 border-dashed border-primary/25 bg-primary-light/50 p-3 transition-colors duration-(--duration-base) has-[button:hover]:border-primary/50 has-[button:focus-visible]:border-primary sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:p-4">
+          <UploadIllustration className="w-14 sm:w-16" />
+          <div className="grid gap-0.5">
+            <p className="text-base font-medium text-foreground">PDF dosyanızı seçin</p>
+            <p className="text-sm text-muted-foreground">
+              Yalnızca PDF · en fazla {MAX_PDF_SIZE_BYTES / (1024 * 1024)} MB
+            </p>
+          </div>
+          <div className="col-span-2 sm:col-span-1 [&_button]:w-full">{picker}</div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">{picker}</div>
+      )}
       <div
         id={statusId}
         role="status"
         aria-live="polite"
-        className="grid gap-1.5 text-sm empty:-mt-2"
+        className="empty:hidden"
         data-testid="pdf-upload-status"
       >
-        <PhaseStatus phase={phase} />
+        {item !== null && phase !== null ? (
+          <div
+            className={cn(
+              "cs-enter flex items-start gap-3 rounded-xl border p-3 text-sm",
+              phase.kind === "failed" || phase.kind === "expired"
+                ? "border-destructive/25 bg-destructive-soft/50"
+                : phase.kind === "done"
+                  ? "border-success/25 bg-success-soft/50"
+                  : "bg-card",
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-destructive-soft text-destructive-strong"
+            >
+              <FileText className="size-5" />
+              <span className="absolute -bottom-1 rounded-sm bg-destructive px-1 text-[0.5625rem] leading-3.5 font-bold text-white">
+                PDF
+              </span>
+            </span>
+            <div className="grid min-w-0 flex-1 gap-1.5">
+              <div className="flex min-w-0 items-baseline justify-between gap-3">
+                <span className="truncate font-medium text-foreground" title={item.file.name}>
+                  {item.file.name}
+                </span>
+                <span className="shrink-0 text-xs text-subtle-foreground tabular-nums">
+                  {formatFileSize(item.file.size)}
+                </span>
+              </div>
+              <PhaseStatus phase={phase} />
+            </div>
+          </div>
+        ) : null}
       </div>
       <div className="flex flex-wrap gap-2 empty:hidden" data-testid="pdf-upload-actions">
         {phase !== null && isCancellablePhase(phase) ? (
@@ -124,7 +180,7 @@ export function PdfUpload({
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant="outline"
             onClick={() => start(item.file, expectedVersion)}
           >
             <RotateCw aria-hidden="true" />
@@ -132,7 +188,7 @@ export function PdfUpload({
           </Button>
         ) : null}
         {phase?.kind === "uncertain" && !phase.polling ? (
-          <Button type="button" size="sm" variant="ghost" onClick={recheck}>
+          <Button type="button" size="sm" variant="outline" onClick={recheck}>
             <RotateCw aria-hidden="true" />
             {messages.files.recheckUpload}
           </Button>
@@ -229,19 +285,33 @@ function UploadSteps({ current }: { readonly current: 0 | 1 }) {
     messages.files.stateDone,
   ];
   return (
-    <ol className="flex flex-wrap gap-x-3 gap-y-1 text-xs" aria-hidden="true">
+    <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" aria-hidden="true">
       {steps.map((label, index) => (
         <li
           key={label}
-          className={
+          className={cn(
+            "inline-flex items-center gap-1",
             index < current
               ? "text-success-strong"
               : index === current
                 ? "font-medium text-foreground"
-                : "text-muted-foreground"
-          }
+                : "text-subtle-foreground",
+          )}
         >
-          {index + 1}. {label.replace("…", "")}
+          <span
+            className={cn(
+              "inline-flex size-4 items-center justify-center rounded-full text-[0.625rem] font-semibold",
+              index < current
+                ? "bg-success text-white"
+                : index === current
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-subtle-foreground",
+            )}
+          >
+            {index < current ? <Check className="size-2.5" strokeWidth={3} /> : index + 1}
+          </span>
+          {label.replace("…", "")}
+          {index < steps.length - 1 ? <span className="ml-1 text-border-strong">—</span> : null}
         </li>
       ))}
     </ol>

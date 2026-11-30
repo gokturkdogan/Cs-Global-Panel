@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, X } from "lucide-react";
+import { Eye, FileText, Loader2, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { lazy, Suspense, useState } from "react";
 
@@ -38,7 +38,7 @@ export function PdfViewerDialog({ url, downloadUrl, sizeBytes, title, label, siz
       <Dialog.Trigger asChild>
         <button
           type="button"
-          className={`inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-card font-medium text-foreground shadow-xs transition-colors duration-(--duration-fast) hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${triggerClass}`}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-card font-medium text-foreground shadow-xs transition-colors duration-(--duration-fast) hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${triggerClass}`}
           data-testid="pdf-view-button"
         >
           <Eye aria-hidden="true" className={size === "large" ? "size-5" : "size-4"} />
@@ -46,16 +46,24 @@ export function PdfViewerDialog({ url, downloadUrl, sizeBytes, title, label, siz
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="dialog-overlay fixed inset-0 z-50 bg-foreground/50" />
+        <Dialog.Overlay className="dialog-overlay fixed inset-0 z-50 bg-ink/70" />
         <Dialog.Content
-          className="fixed inset-0 z-50 flex flex-col bg-background focus:outline-none sm:inset-4 sm:rounded-xl sm:border sm:shadow-md"
+          className="dialog-panel fixed inset-0 z-50 flex flex-col overflow-hidden bg-background focus:outline-none sm:inset-4 sm:rounded-2xl sm:border sm:shadow-lg"
           data-testid="pdf-viewer-dialog"
           aria-describedby={undefined}
         >
-          <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
-            <Dialog.Title className="min-w-0 truncate text-base font-semibold" title={title}>
-              {title}
-            </Dialog.Title>
+          <div className="flex items-center justify-between gap-2 border-b bg-card px-3 py-2 sm:px-4">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-destructive-soft text-destructive-strong"
+              >
+                <FileText className="size-4" />
+              </span>
+              <Dialog.Title className="min-w-0 truncate text-base font-semibold" title={title}>
+                {title}
+              </Dialog.Title>
+            </div>
             <Dialog.Close asChild>
               <Button variant="ghost" size="icon-lg" aria-label={messages.viewer.close}>
                 <X aria-hidden="true" />
@@ -65,7 +73,11 @@ export function PdfViewerDialog({ url, downloadUrl, sizeBytes, title, label, siz
           {open ? (
             <Suspense
               fallback={
-                <p className="p-6 text-center text-sm text-muted-foreground" role="status">
+                <p
+                  className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground"
+                  role="status"
+                >
+                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
                   {messages.viewer.loading}
                 </p>
               }

@@ -3,6 +3,7 @@
 import { ChevronRight, Link2, Link2Off, MessageCircle } from "lucide-react";
 import Link from "next/link";
 
+import { InitialsAvatar } from "@/components/shared/initials-avatar";
 import { Button } from "@/components/ui/button";
 import { table } from "@/components/ui/table-styles";
 import { formatDateTime } from "@/lib/format";
@@ -98,7 +99,7 @@ export function ApplicationTable({ items }: { readonly items: readonly Applicati
           <caption className="sr-only">Başvurular</caption>
           <thead className={table.head}>
             <tr>
-              {["Başvuru No", "Müşteri", "Durum", "Oluşturulma", "Bağlantı"].map((heading) => (
+              {["Müşteri", "Başvuru No", "Durum", "Oluşturulma", "Bağlantı"].map((heading) => (
                 <th
                   key={heading}
                   scope="col"
@@ -115,30 +116,33 @@ export function ApplicationTable({ items }: { readonly items: readonly Applicati
           <tbody className={table.body}>
             {items.map((item) => (
               <tr key={item.id} className={table.row}>
-                <td className={`${table.td} font-medium whitespace-nowrap tabular-nums`}>
+                <td className={table.td}>
+                  {/* Otomatik tablo düzeninde hücre max-width'i uygulanmaz → sınır iç blokta. */}
+                  <div className="flex max-w-64 min-w-0 items-center gap-3">
+                    <InitialsAvatar name={item.customerName} />
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-foreground" title={item.customerName}>
+                        {item.customerName}
+                      </p>
+                      <p className={`truncate ${table.secondary}`} title={item.serviceName}>
+                        {item.serviceName}
+                      </p>
+                    </div>
+                  </div>
+                </td>
+                <td className={`${table.td} whitespace-nowrap tabular-nums`}>
                   <Link
                     prefetch={false}
                     href={`/dashboard/applications/${item.id}`}
-                    className="rounded-sm text-primary-dark hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="rounded-sm font-medium text-primary-dark hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     {item.applicationNumber}
                   </Link>
                 </td>
-                <td className={table.td}>
-                  {/* Otomatik tablo düzeninde hücre max-width'i uygulanmaz → sınır iç blokta. */}
-                  <div className="max-w-56 min-w-0">
-                    <p className="truncate font-medium text-foreground" title={item.customerName}>
-                      {item.customerName}
-                    </p>
-                    <p className={`truncate ${table.secondary}`} title={item.serviceName}>
-                      {item.serviceName}
-                    </p>
-                  </div>
-                </td>
                 <td className={`${table.td} whitespace-nowrap`}>
                   <ApplicationStatusBadge status={item.status} />
                 </td>
-                <td className={`${table.td} whitespace-nowrap text-muted-foreground tabular-nums`}>
+                <td className={`${table.td} whitespace-nowrap ${table.secondary} tabular-nums`}>
                   <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>
                 </td>
                 <td className={`${table.td} whitespace-nowrap ${LINK_COLUMN}`}>
@@ -193,28 +197,31 @@ export function ApplicationTable({ items }: { readonly items: readonly Applicati
       </div>
       <ul className="divide-y xl:hidden" data-testid="applications-list">
         {items.map((item) => (
-          <li key={item.id} className="grid gap-2 px-4 py-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Link
-                prefetch={false}
-                href={`/dashboard/applications/${item.id}`}
-                className="font-medium text-primary-dark tabular-nums hover:underline"
-              >
-                {item.applicationNumber}
-              </Link>
-              <ApplicationStatusBadge status={item.status} />
-            </div>
-            <div className="grid min-w-0 gap-0.5">
-              <p className="text-sm font-medium wrap-anywhere text-foreground">
-                {item.customerName}
-              </p>
-              <p className="text-xs wrap-anywhere text-subtle-foreground">{item.serviceName}</p>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-subtle-foreground tabular-nums">
-                <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>
-              </span>
-              <LinkStatusBadge active={item.activeTokenId !== null} />
+          <li key={item.id} className="grid gap-3 px-4 py-4 sm:px-5">
+            <div className="flex min-w-0 items-start gap-3">
+              <InitialsAvatar name={item.customerName} className="size-10" />
+              <div className="grid min-w-0 flex-1 gap-0.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="min-w-0 text-sm font-semibold wrap-anywhere text-foreground">
+                    {item.customerName}
+                  </p>
+                  <ApplicationStatusBadge status={item.status} />
+                </div>
+                <p className="text-xs wrap-anywhere text-subtle-foreground">{item.serviceName}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  <Link
+                    prefetch={false}
+                    href={`/dashboard/applications/${item.id}`}
+                    className="inline-flex min-h-6 items-center font-medium text-primary-dark tabular-nums hover:underline"
+                  >
+                    {item.applicationNumber}
+                  </Link>
+                  <span className="text-subtle-foreground tabular-nums">
+                    <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>
+                  </span>
+                  <LinkStatusBadge active={item.activeTokenId !== null} />
+                </div>
+              </div>
             </div>
             <CardActions item={item} />
           </li>

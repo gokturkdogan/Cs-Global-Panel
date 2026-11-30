@@ -1,5 +1,7 @@
 "use client";
 
+import { BriefcaseBusiness, UserRound } from "lucide-react";
+
 import { useRef, useState, useTransition, type FormEvent } from "react";
 
 import { describedBy, FormField } from "@/components/dashboard/form-field";
@@ -136,10 +138,19 @@ export function ApplicationCreateForm() {
     >
       <section
         aria-labelledby="customer-section"
-        className="grid content-start gap-5 rounded-xl border bg-card p-5 shadow-xs sm:p-6"
+        className="grid content-start gap-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
       >
         <div className="grid gap-1">
-          <h2 id="customer-section" className="text-base leading-6 font-semibold">
+          <h2
+            id="customer-section"
+            className="flex items-center gap-2.5 text-base leading-6 font-semibold tracking-tight"
+          >
+            <span
+              aria-hidden="true"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-light text-primary"
+            >
+              <UserRound className="size-4" />
+            </span>
             Müşteri Bilgileri
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -172,10 +183,19 @@ export function ApplicationCreateForm() {
 
       <section
         aria-labelledby="service-section"
-        className="grid content-start gap-5 rounded-xl border bg-card p-5 shadow-xs sm:p-6"
+        className="grid content-start gap-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
       >
         <div className="grid gap-1">
-          <h2 id="service-section" className="text-base leading-6 font-semibold">
+          <h2
+            id="service-section"
+            className="flex items-center gap-2.5 text-base leading-6 font-semibold tracking-tight"
+          >
+            <span
+              aria-hidden="true"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-processing-soft text-processing-strong"
+            >
+              <BriefcaseBusiness className="size-4" />
+            </span>
             Hizmet Bilgileri
           </h2>
           <p className="text-sm text-muted-foreground">

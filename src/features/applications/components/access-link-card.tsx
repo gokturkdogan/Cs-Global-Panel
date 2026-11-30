@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Eye, EyeOff, Link2, MessageCircle, RefreshCw, Unlink } from "lucide-react";
+import { Copy, Eye, EyeOff, KeyRound, Link2, MessageCircle, RefreshCw, Unlink } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
@@ -129,11 +129,20 @@ export function AccessLinkCard({
   return (
     <section
       aria-labelledby="access-link-title"
-      className="grid content-start gap-4 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
+      className="grid content-start gap-4 rounded-2xl border bg-card p-5 shadow-sm"
       data-testid="access-link-card"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="access-link-title" className="text-base leading-6 font-semibold">
+        <h2
+          id="access-link-title"
+          className="flex items-center gap-2.5 text-base leading-6 font-semibold"
+        >
+          <span
+            aria-hidden="true"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-teal-soft text-[#0f6b62]"
+          >
+            <KeyRound className="size-4" />
+          </span>
           Müşteri erişim bağlantısı
         </h2>
         <LinkStatusBadge active={activeLink !== null} />

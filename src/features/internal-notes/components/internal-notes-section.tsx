@@ -18,15 +18,20 @@ export function InternalNotesSection({
   return (
     <section
       aria-labelledby="internal-notes-title"
-      className="grid gap-3 rounded-xl border border-dashed border-primary/40 bg-card p-4 shadow-xs sm:p-5"
+      className="grid gap-3 rounded-2xl border border-processing/25 bg-processing-soft/40 p-5 shadow-sm"
       data-testid="internal-notes"
     >
       <div className="grid gap-1">
         <h2
           id="internal-notes-title"
-          className="flex items-center gap-2 text-base leading-6 font-semibold"
+          className="flex items-center gap-2.5 text-base leading-6 font-semibold"
         >
-          <Lock aria-hidden="true" className="size-4 text-primary" />
+          <span
+            aria-hidden="true"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-card text-processing-strong ring-1 ring-processing/20"
+          >
+            <Lock className="size-4" />
+          </span>
           {messages.internalNotes.title}
         </h2>
         <p className="text-sm text-muted-foreground">{messages.internalNotes.description}</p>

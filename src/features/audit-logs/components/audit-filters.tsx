@@ -108,7 +108,7 @@ export function AuditFiltersForm({ filters, staff, applicationNumber }: Props) {
       <form
         id={`${id}-form`}
         onSubmit={onSubmit}
-        className={`${expanded ? "grid" : "hidden"} gap-x-3 gap-y-4 rounded-xl border bg-card p-4 shadow-xs sm:grid-cols-2 lg:grid lg:grid-cols-4`}
+        className={`${expanded ? "grid" : "hidden"} gap-x-3 gap-y-4 rounded-2xl border bg-card p-4 shadow-sm sm:grid-cols-2 lg:grid lg:grid-cols-4`}
         data-testid="audit-filters"
         aria-label="İşlem geçmişi filtreleri"
       >

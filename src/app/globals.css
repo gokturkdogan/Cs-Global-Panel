@@ -34,38 +34,50 @@
 }
 
 /*
- * Semantik token'lar (PHASE 13.1 — DESIGN_SYSTEM §1). Nötr, soğuk gri yüzeyler + tek baskın kurumsal mavi.
- * Kontrast (WCAG 2.2 AA, beyaz ve `--background` üzerinde): foreground 17.7:1, muted-foreground 7.7:1,
- * subtle-foreground 4.97:1, primary 6.7:1, form alanı kenarı `--input` 3.3:1 (1.4.11). Durum metinleri
- * `*-strong` token'larıdır (soft zemin üzerinde ≥ 5:1). Dekoratif kenar `--border` yalnızca ayırıcıdır.
+ * Semantik token'lar (PHASE 13.2 — DESIGN_SYSTEM §0). Kimlik: derin lacivert (`--ink`) kabuk + canlı
+ * kurumsal mavi vurgu + hafif mavi tonlu zemin. Durum renkleri anlam taşır (DESIGN_SYSTEM §0.4):
+ * nötr = henüz yok · mavi = elimizde/incelemede · mor = CS Global işlemde · amber = müşteriden işlem
+ * gerekli · yeşil = onaylandı/tamamlandı · kırmızı = iptal/hata.
+ * Kontrast (WCAG 2.2 AA, ölçüldü): foreground 17.2:1, muted-foreground 7.2:1, subtle-foreground 4.6:1
+ * (`--background` üzerinde), primary beyazda 6.1:1, form alanı kenarı `--input` 3.3:1 (1.4.11);
+ * `*-strong` durum metinleri kendi `*-soft` zeminlerinde ≥ 5.1:1; lacivert üzerinde `--ink-muted` 11.7:1,
+ * `--ink-accent` 7.2:1.
  */
 :root {
   color-scheme: light;
 
-  --background: #f7f8fa;
-  --foreground: #101828;
+  --background: #f5f7fb;
+  --foreground: #0f1a36;
 
   --card: #ffffff;
-  --card-foreground: #101828;
+  --card-foreground: #0f1a36;
   --popover: #ffffff;
-  --popover-foreground: #101828;
+  --popover-foreground: #0f1a36;
 
-  --primary: #1d4ed8;
-  --primary-hover: #1a3fb0;
+  /* Kabuk / kahraman yüzeyleri: derin lacivert. */
+  --ink: #0b1533;
+  --ink-raised: #14214a;
+  --ink-line: rgb(255 255 255 / 0.09);
+  --ink-foreground: #ffffff;
+  --ink-muted: #c7d0ea;
+  --ink-accent: #7aa2ff;
+
+  --primary: #2b54e0;
+  --primary-hover: #1f45c9;
   --primary-foreground: #ffffff;
-  --primary-dark: #1e3a8a;
-  --primary-light: #eff4ff;
+  --primary-dark: #1a2f86;
+  --primary-light: #eef2ff;
 
-  --secondary: #eff4ff;
-  --secondary-foreground: #1e3a8a;
+  --secondary: #eef2ff;
+  --secondary-foreground: #1a2f86;
 
-  --muted: #f2f4f7;
+  --muted: #eff2f7;
   --muted-foreground: #475467;
-  /* Meta bilgi (tarih, boyut): beyaz üzerinde 4.97:1, muted üzerinde 4.51:1. */
+  /* Meta bilgi (tarih, boyut): zeminde 4.64:1, beyazda 4.97:1. */
   --subtle-foreground: #667085;
 
-  --accent: #eff4ff;
-  --accent-foreground: #1e3a8a;
+  --accent: #eef2ff;
+  --accent-foreground: #1a2f86;
 
   --destructive: #d92d20;
   --destructive-foreground: #ffffff;
@@ -78,27 +90,46 @@
 
   --warning: #f79009;
   --warning-strong: #b54708;
-  --warning-soft: #fffaeb;
+  --warning-soft: #fff8eb;
 
-  --info-strong: #1d4ed8;
+  --info: #2e90fa;
+  --info-strong: #175cd3;
+  --info-soft: #eff6ff;
+
+  /* "CS Global işlemde" — mavi incelemeden ayrışan mor. */
+  --processing: #7a5af8;
+  --processing-strong: #5b3fd1;
+  --processing-soft: #f4f2ff;
+
+  /* Yolculuk illüstrasyonlarında ikincil vurgu (yalnızca dekoratif). */
+  --teal: #14b8a6;
+  --teal-soft: #e6faf7;
 
   /* Dekoratif ayırıcı/kart kenarı. Form alanı sınırı için `--input` (3:1+) kullanılır. */
-  --border: #e4e7ec;
-  --border-strong: #d0d5dd;
+  --border: #e3e8f0;
+  --border-strong: #cfd6e3;
   --input: #848e9f;
-  --ring: #1d4ed8;
+  --ring: #2b54e0;
 
   --radius: 0.5rem;
 
-  /* Gölge yalnızca katman ayrımı için: kart (xs), açılır panel (md), pencere (lg). */
-  --shadow-xs: 0 1px 2px rgb(16 24 40 / 0.05);
-  --shadow-md: 0 4px 8px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.04);
-  --shadow-lg: 0 12px 24px -4px rgb(16 24 40 / 0.1), 0 4px 8px -4px rgb(16 24 40 / 0.04);
+  /* Gölge yalnızca katman ayrımı için: kart (xs), yükseltilmiş kart (sm), açılır panel (md), pencere (lg). */
+  --shadow-xs: 0 1px 2px rgb(15 26 54 / 0.05);
+  --shadow-sm: 0 1px 3px rgb(15 26 54 / 0.06), 0 1px 2px -1px rgb(15 26 54 / 0.04);
+  --shadow-md: 0 6px 16px -4px rgb(15 26 54 / 0.1), 0 2px 4px -2px rgb(15 26 54 / 0.05);
+  --shadow-lg: 0 20px 40px -12px rgb(15 26 54 / 0.22), 0 4px 10px -4px rgb(15 26 54 / 0.06);
 
-  /* Hareket: kısa, doğal (120–200ms); reduced-motion'da sıfırlanır. */
+  /* İkon / illüstrasyon ölçüleri (DESIGN_SYSTEM §0.6). */
+  --icon-sm: 1rem;
+  --icon-md: 1.25rem;
+  --tile-md: 2.5rem;
+  --illustration-sm: 7.5rem;
+  --illustration-md: 10rem;
+
+  /* Hareket: kısa, doğal (120–240ms); reduced-motion'da sıfırlanır. */
   --duration-fast: 120ms;
-  --duration-base: 160ms;
-  --duration-slow: 200ms;
+  --duration-base: 180ms;
+  --duration-slow: 240ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 
   /* Katman sırası: içerik < yapışkan başlık < sidebar < açılır panel < pencere < bildirim. */
@@ -119,6 +150,12 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-ink: var(--ink);
+  --color-ink-raised: var(--ink-raised);
+  --color-ink-line: var(--ink-line);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-accent: var(--ink-accent);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
@@ -141,7 +178,14 @@
   --color-warning: var(--warning);
   --color-warning-strong: var(--warning-strong);
   --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
   --color-info-strong: var(--info-strong);
+  --color-info-soft: var(--info-soft);
+  --color-processing: var(--processing);
+  --color-processing-strong: var(--processing-strong);
+  --color-processing-soft: var(--processing-soft);
+  --color-teal: var(--teal);
+  --color-teal-soft: var(--teal-soft);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
@@ -155,6 +199,7 @@
   --radius-4xl: calc(var(--radius) * 4);
 
   --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
   --shadow-md: var(--shadow-md);
   --shadow-lg: var(--shadow-lg);
 }
@@ -171,6 +216,15 @@
 
   body {
     @apply min-h-dvh;
+  }
+
+  /* Tek ikon dili (DESIGN_SYSTEM §0.5): kütüphane ve özel SVG ikonları aynı 1.75 çizgi kalınlığında. */
+  svg.lucide {
+    stroke-width: 1.75;
+  }
+
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 22%, transparent);
   }
 
   /* Sayı alanı: tarayıcı spinner'ı gösterilmez (klavye ↑/↓, min/max/step, yapıştırma korunur). */
@@ -225,6 +279,51 @@
   }
   .dialog-panel[data-state="open"] {
     animation: cs-pop-in var(--duration-slow) var(--ease-out);
+  }
+
+  /*
+   * PHASE 13.2 — hareket ve yüzey yardımcıları. Yalnızca opacity/transform/arka plan; sonsuz döngü yalnızca
+   * gerçek bekleme göstergelerinde (iskelet, belirsiz ilerleme). reduced-motion global kuralla kapanır.
+   */
+  .cs-enter {
+    animation: cs-rise-in var(--duration-slow) var(--ease-out) both;
+  }
+  .cs-skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--muted) 0%,
+      color-mix(in oklch, var(--muted), white 65%) 50%,
+      var(--muted) 100%
+    );
+    background-size: 200% 100%;
+    animation: cs-shimmer 1.6s ease-in-out infinite;
+  }
+  /* Lacivert kahraman yüzeyi: çok hafif radyal ışık (yoğun gradyan yok). */
+  .cs-ink-surface {
+    background:
+      radial-gradient(120% 90% at 100% 0%, rgb(122 162 255 / 0.18), transparent 55%),
+      radial-gradient(80% 70% at 0% 100%, rgb(20 184 166 / 0.1), transparent 60%), var(--ink);
+    color: var(--ink-foreground);
+  }
+  /* Açık tonlu bölüm başlığı yüzeyi. */
+  .cs-tint-surface {
+    background:
+      radial-gradient(100% 120% at 100% 0%, rgb(43 84 224 / 0.07), transparent 60%), var(--card);
+  }
+  /* Süreç adımı: aktif düğüm halesi (statik — dekoratif sürekli animasyon yok). */
+  .cs-step-current {
+    box-shadow:
+      0 0 0 4px color-mix(in oklch, var(--primary) 16%, transparent),
+      0 6px 14px -4px color-mix(in oklch, var(--primary) 45%, transparent);
+  }
+  .cs-step-warning {
+    box-shadow:
+      0 0 0 4px color-mix(in oklch, var(--warning) 22%, transparent),
+      0 6px 14px -4px color-mix(in oklch, var(--warning) 45%, transparent);
+  }
+  /* Segment / halka dolguları SVG nitelikleriyle çizilir (satır içi stil yok — nonce'lu CSP); geçiş yalnızca görsel. */
+  .cs-ring-value {
+    transition: stroke-dashoffset var(--duration-slow) var(--ease-out);
   }
 
   /*
@@ -318,6 +417,22 @@
 }
 
 @keyframes cs-indeterminate {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes cs-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes cs-shimmer {
   from {
     background-position: 100% 0;
   }

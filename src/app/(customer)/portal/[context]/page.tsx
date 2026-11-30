@@ -1,3 +1,7 @@
+import { FileType2, Files, HardDriveUpload } from "lucide-react";
+
+import { EmptyState } from "@/components/dashboard/empty-state";
+import { DocumentsIllustration } from "@/components/illustrations/illustrations";
 import { MAX_PDF_SIZE_BYTES } from "@/config/constants";
 import { AccessMessage } from "@/features/customer-portal/components/access-message";
 import { ContactCard } from "@/features/customer-portal/components/contact-card";
@@ -15,6 +19,8 @@ import {
 } from "@/features/customer-portal/components/comments-and-timeline";
 import { SubmitPanel } from "@/features/customer-portal/components/submit-panel";
 import { WelcomeCard } from "@/features/customer-portal/components/welcome-card";
+import { NextStepCard } from "@/features/customer-portal/components/next-step-card";
+import { documentCompletion } from "@/features/customer-portal/domain/progress";
 import {
   submissionBlockers,
   submissionTransition,
@@ -73,25 +79,43 @@ export default async function PortalPage({ params }: PageProps) {
     .filter((blocker) => blocker !== "WRONG_STATUS")
     .map((blocker) => messages.workflow.blockers[blocker]);
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-5 sm:gap-6">
       <RevalidateOnReturn />
       <WelcomeCard view={view} />
+      <NextStepCard
+        status={status}
+        completion={documentCompletion(view.documents)}
+        canSubmit={submitKind !== null && blockers.length === 0}
+      />
       <ProcessStepper status={view.application.status} />
       <DocumentProgress documents={view.documents} />
-      <section aria-labelledby="documents-title" className="grid gap-3">
-        <div className="grid gap-1">
-          <h2 id="documents-title" className="text-xl leading-7 font-semibold">
+      <section aria-labelledby="documents-title" className="grid scroll-mt-4 gap-4">
+        <div className="grid gap-2">
+          <h2 id="documents-title" className="text-xl leading-7 font-semibold tracking-tight">
             Evraklarım
           </h2>
-          <p className="text-sm text-muted-foreground">
-            Tüm evraklar için: yalnızca PDF · dosya başına en fazla {MAX_PDF_MB} MB · her evrak için
-            tek dosya.
+          <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <FileType2 aria-hidden="true" className="size-4 text-primary" />
+              Yalnızca PDF
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <HardDriveUpload aria-hidden="true" className="size-4 text-primary" />
+              Dosya başına en fazla {MAX_PDF_MB} MB
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Files aria-hidden="true" className="size-4 text-primary" />
+              Her evrak için tek dosya
+            </span>
           </p>
         </div>
         {view.documents.length === 0 ? (
-          <p className="rounded-xl border bg-card p-4 text-base text-muted-foreground">
-            Bu başvuru için evrak listesi bulunmuyor.
-          </p>
+          <div className="rounded-3xl border bg-card shadow-sm">
+            <EmptyState
+              illustration={<DocumentsIllustration />}
+              title="Bu başvuru için evrak listesi bulunmuyor."
+            />
+          </div>
         ) : (
           <UploadQueueProvider>
             <UploadQueueSummary />
@@ -121,7 +145,7 @@ export default async function PortalPage({ params }: PageProps) {
       {status === "UNDER_REVIEW" ? (
         <p
           role="status"
-          className="rounded-xl border border-primary/20 bg-primary-light p-4 text-base text-primary-dark"
+          className="rounded-2xl bg-info-soft p-4 text-base text-info-strong ring-1 ring-info-strong/20 ring-inset"
           data-testid="submitted-notice"
         >
           {messages.workflow.submitted} İnceleme süresince evraklarınızı değiştiremezsiniz; gerekli

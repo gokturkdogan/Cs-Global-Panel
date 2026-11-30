@@ -1,60 +1,82 @@
-import { Info } from "lucide-react";
-
+import { JourneyIllustration } from "@/components/illustrations/illustrations";
 import { ApplicationStatusBadge } from "@/features/applications/components/application-status-badge";
+import { APPLICATION_STATUS_PRESENTATION } from "@/features/applications/domain/status-labels";
+import { TONE } from "@/components/ui/tone";
+import { APPLICATION_STATUS_ICON } from "@/features/applications/components/status-visuals";
 import { formatDateTime } from "@/lib/format";
 import { messages } from "@/lib/messages";
+import { cn } from "@/lib/utils";
 
 import { CUSTOMER_STATUS_MESSAGE } from "../domain/progress";
 import type { CustomerPortalView } from "../queries";
 
-/** Karşılama + başvuru özeti (salt okunur). Hizmet adı başvuru anındaki snapshot'tır. */
+/**
+ * Karşılama + başvuru özeti (salt okunur; PHASE 13.2 lacivert kahraman yüzeyi + yolculuk illüstrasyonu).
+ * Hizmet adı başvuru anındaki snapshot'tır. Yalnızca müşteri DTO'sundaki alanlar kullanılır.
+ */
 export function WelcomeCard({ view }: { readonly view: CustomerPortalView }) {
   const { application, customer } = view;
+  const tone = APPLICATION_STATUS_PRESENTATION[application.status].tone;
+  const StatusIcon = APPLICATION_STATUS_ICON[application.status];
   return (
-    <section
-      aria-labelledby="welcome-title"
-      className="grid gap-4 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
-    >
-      <div className="grid gap-1">
-        <h1
-          id="welcome-title"
-          className="text-2xl leading-8 font-semibold tracking-tight wrap-anywhere text-foreground"
-        >
-          Merhaba, {customer.firstName} {customer.lastName}
-        </h1>
-        <p className="text-base text-muted-foreground">Başvuru takip panelinize hoş geldiniz.</p>
+    <section aria-labelledby="welcome-title" className="cs-enter grid gap-3">
+      <div className="cs-ink-surface relative overflow-hidden rounded-3xl p-5 shadow-lg sm:p-7">
+        <JourneyIllustration className="pointer-events-none absolute -top-2 -right-6 hidden w-52 opacity-90 sm:block" />
+        <div className="relative grid gap-5">
+          <div className="grid gap-1.5 sm:pr-40">
+            <p className="text-xs font-semibold tracking-[0.08em] text-ink-accent uppercase">
+              Başvuru takibi
+            </p>
+            <h1
+              id="welcome-title"
+              className="text-2xl leading-8 font-semibold tracking-tight wrap-anywhere sm:text-[1.75rem] sm:leading-9"
+            >
+              Merhaba, {customer.firstName} {customer.lastName}
+            </h1>
+            <p className="text-base text-ink-muted">Başvuru takip panelinize hoş geldiniz.</p>
+          </div>
+          <dl
+            className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-ink-line ring-1 ring-ink-line"
+            data-testid="portal-summary"
+          >
+            <div className="col-span-2 grid gap-1 bg-ink-raised/90 p-3.5 sm:col-span-1">
+              <dt className="text-xs text-ink-muted">Başvuru No</dt>
+              <dd className="text-[0.9375rem] font-semibold whitespace-nowrap tabular-nums">
+                {application.number}
+              </dd>
+            </div>
+            <div className="grid gap-1 bg-ink-raised/90 p-3.5">
+              <dt className="text-xs text-ink-muted">Durum</dt>
+              <dd>
+                <ApplicationStatusBadge status={application.status} />
+              </dd>
+            </div>
+            <div className="order-last col-span-2 grid gap-1 bg-ink-raised/90 p-3.5 sm:order-none sm:col-span-1">
+              <dt className="text-xs text-ink-muted">Hizmet</dt>
+              <dd className="text-[0.9375rem] font-medium wrap-anywhere">
+                {application.serviceName}
+              </dd>
+            </div>
+            <div className="grid gap-1 bg-ink-raised/90 p-3.5">
+              <dt className="text-xs text-ink-muted">Oluşturulma tarihi</dt>
+              <dd className="text-[0.9375rem] tabular-nums">
+                <time dateTime={application.createdAt}>
+                  {formatDateTime(application.createdAt)}
+                </time>
+              </dd>
+            </div>
+          </dl>
+        </div>
       </div>
-      <dl
-        className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg bg-muted/50 p-3"
-        data-testid="portal-summary"
-      >
-        <div className="grid gap-0.5">
-          <dt className="text-sm text-muted-foreground">Başvuru No</dt>
-          <dd className="text-base font-semibold tabular-nums">{application.number}</dd>
-        </div>
-        <div className="grid gap-0.5">
-          <dt className="text-sm text-muted-foreground">Durum</dt>
-          <dd>
-            <ApplicationStatusBadge status={application.status} />
-          </dd>
-        </div>
-        <div className="col-span-2 grid gap-0.5">
-          <dt className="text-sm text-muted-foreground">Hizmet</dt>
-          <dd className="text-base font-medium wrap-anywhere">{application.serviceName}</dd>
-        </div>
-        <div className="col-span-2 grid gap-0.5">
-          <dt className="text-sm text-muted-foreground">Oluşturulma tarihi</dt>
-          <dd className="text-base tabular-nums">
-            <time dateTime={application.createdAt}>{formatDateTime(application.createdAt)}</time>
-          </dd>
-        </div>
-      </dl>
       <p
         role="note"
-        className="flex items-start gap-2 rounded-lg bg-primary-light p-3 text-base text-primary-dark"
+        className={cn(
+          "flex items-start gap-3 rounded-2xl p-4 text-base ring-1 ring-inset",
+          TONE[tone].soft,
+        )}
         data-testid="portal-status-message"
       >
-        <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+        <StatusIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
         <span>
           {CUSTOMER_STATUS_MESSAGE[application.status]}
           {application.status === "COMPLETED" ? ` (${messages.portal.completedNote})` : null}

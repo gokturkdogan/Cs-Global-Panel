@@ -23,7 +23,7 @@ export function DashboardShell({
       <div className="flex min-h-dvh flex-col lg:pl-62">
         <DashboardHeader username={username} />
         <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
-          <div className="mx-auto w-full max-w-7xl px-4 pt-5 pb-10 sm:px-6 lg:px-8 lg:pt-2">
+          <div className="mx-auto w-full max-w-[90rem] px-4 pt-5 pb-12 sm:px-6 lg:px-10 lg:pt-6">
             {children}
           </div>
         </main>

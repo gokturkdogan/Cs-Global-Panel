@@ -2,6 +2,15 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [PHASE 13.2 — Complete Premium Visual Redesign (SVG, görsel statü ve ilerleme)] — 2026-11-29 (Product Owner görsel onayı bekliyor)
+- Yeni görsel kimlik (D-161 Proposed): lacivert kabuk ve kahraman yüzeyleri, canlı mavi vurgu (#2b54e0), mavi tonlu zemin, 16/24px kart köşeleri, katmanlı gölgeler, giriş/ışıltı hareketleri (`prefers-reduced-motion` korunur). Logo metin logo kaldı (OD-15).
+- Ortak görsel statü sistemi: `tone.ts` + `status-visuals.tsx` (her statü → etiket + ikon + ton; "Yüklendi" mavi, "İşlemde" mor); hap rozetler; evrak türü ikonları (`DocumentKindIcon`, özel `PassportIcon`); yerel SVG illüstrasyon seti (giriş, portal, boş durumlar, yükleme, tamamlanma, bağlantı, erişim hatası, 404).
+- Başvuru yolculuğu göstergesi personel detayında ve portalda (aynı bileşen, mevcut BR §11.1 modeli; dar ekranda dikey); evrak ilerlemesi yükleme ve onay ayrı (halka + segment dökümü; saf `documentBreakdown`); panelde mevcut sayaçlardan durum dağılımı; yükleme kuyruğu dosya satırları ve kuyruk segmentleri.
+- Yeniden tasarlanan ekranlar: kabuk ve mobil menü, Genel Bakış, başvuru listesi (avatarlar), başvuru detayı (kahraman, süreç + işlemler, evrak çalışma alanı, zaman çizelgeli geçmiş, sohbet tarzı yorumlar), yeni başvuru (bölüm ikonları, evrak önizlemesi), tarih seçici (yıl ızgarası), onay pencereleri, PDF görüntüleyici çerçevesi, müşteri portalı (karşılama, "Şimdi ne yapmalıyım?", evrak kartları, yükleme alanı, zaman çizelgesi), giriş ve bağlantı ara sayfası, boş/yükleniyor/hata durumları.
+- İş akışı düğmeleri: ileri geçiş birincil, geri alma/düzeltme ikincil, iptal ikincil-yıkıcı; anlamlı ikonlar; dar ekranda metin sarılır. Davranış, onay pencereleri ve sunucu kontrolleri aynı.
+- Backend, API, şema, migration, iş kuralı, yetki, yükleme algoritması, görüntüleyici algoritması, CSP değişikliği yok; yeni bağımlılık yok.
+- Testler: yeni `tests/unit/visual-status.test.tsx` (16); tema testi yeni zemin rengine güncellendi. Görsel inceleme aracı genişletildi (`screenshots/phase-13.2/{before,after}/`).
+
 ## [PHASE 13.1 — Premium UI/UX Redesign & Design System Refinement] — 2026-11-29 (Product Owner görsel onayı bekliyor)
 - Tasarım token'ları yenilendi (nötr yüzeyler, kurumsal mavi #1d4ed8, form kenarı 3.3:1, gölge/hareket/z-index token'ları); ortak alan stili.
 - Özel form bileşenleri: Radix tabanlı Select (`SelectField`), tarih seçici (Türkçe, Pazartesi başlangıçlı, klavye), ipucu; native checkbox/progress/sayı alanı için tasarım sistemi stilleri; düğmede `loading`. Yeni bağımlılık yok.

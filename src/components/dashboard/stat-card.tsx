@@ -1,6 +1,7 @@
-import { ArrowRight, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
+import { TONE, type Tone } from "@/components/ui/tone";
 import { formatCount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -9,39 +10,48 @@ type StatCardProps = {
   readonly value: number;
   readonly description: string;
   readonly icon: LucideIcon;
-  readonly iconClassName?: string;
-  /** İlgili filtreli listeye bağlantı (isteğe bağlı). */
+  readonly tone: Tone;
+  /** İlgili filtreli listeye bağlantı (isteğe bağlı) — tüm hücre tıklanabilir olur. */
   readonly href?: string;
 };
 
-/** Sayaç kartı: etiket + sayı + açıklama metin olarak; ikon dekoratif. */
-export function StatCard({
-  label,
-  value,
-  description,
-  icon: Icon,
-  iconClassName,
-  href,
-}: StatCardProps) {
+/**
+ * Sayaç hücresi (PHASE 13.2): statü tonunda ikon karosu + etiket, büyük tabular sayı, açıklama. Etiket `h2`
+ * ve sayı hücrenin ilk paragrafıdır (yapı testlerle sabit). İkon dekoratif.
+ */
+export function StatCard({ label, value, description, icon: Icon, tone, href }: StatCardProps) {
   return (
-    <div className="relative rounded-xl border bg-card p-4 shadow-xs transition-colors duration-(--duration-fast) has-[a:hover]:border-border-strong sm:p-5">
-      <div className="flex items-center gap-2">
-        <Icon aria-hidden="true" className={cn("size-4 text-subtle-foreground", iconClassName)} />
+    <div className="group/stat relative grid content-start gap-3 bg-card p-5 transition-colors duration-(--duration-fast) has-[a:hover]:bg-[color-mix(in_oklch,var(--card),var(--primary)_3%)] sm:p-6">
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "inline-flex size-9 shrink-0 items-center justify-center rounded-xl",
+            TONE[tone].tile,
+          )}
+        >
+          <Icon className="size-[1.125rem]" />
+        </span>
         <h2 className="text-sm font-medium text-muted-foreground">{label}</h2>
+        {href ? (
+          <ArrowUpRight
+            aria-hidden="true"
+            className="ml-auto size-4 text-subtle-foreground opacity-0 transition-[opacity,transform] duration-(--duration-base) group-hover/stat:translate-x-0.5 group-hover/stat:-translate-y-0.5 group-hover/stat:opacity-100"
+          />
+        ) : null}
       </div>
-      <p className="mt-3 text-3xl leading-9 font-semibold tracking-tight text-foreground tabular-nums">
+      <p className="text-[2rem] leading-none font-semibold tracking-tight text-foreground tabular-nums">
         {formatCount(value)}
       </p>
-      <p className="mt-1 text-xs text-subtle-foreground">{description}</p>
+      <p className="text-xs text-subtle-foreground">{description}</p>
       {href ? (
         <Link
           prefetch={false}
           href={href}
-          className="mt-3 inline-flex items-center gap-1 rounded-sm text-xs font-medium text-primary after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="w-fit rounded-sm text-xs font-medium text-primary after:absolute after:inset-0 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           aria-label={`${label}: başvuruları listele`}
         >
           Listele
-          <ArrowRight aria-hidden="true" className="size-3.5" />
         </Link>
       ) : null}
     </div>

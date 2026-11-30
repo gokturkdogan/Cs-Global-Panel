@@ -1,3 +1,4 @@
+import { FolderCheck, Info, MessageSquareText, Route } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,7 +11,10 @@ import { AccessLinkCard } from "@/features/applications/components/access-link-c
 import { ApplicationStatusBadge } from "@/features/applications/components/application-status-badge";
 import { CustomerInfoCard } from "@/features/applications/components/customer-info-card";
 import { staffActions } from "@/features/applications/domain/application-status";
-import { APPLICATION_STATUS_PRESENTATION } from "@/features/applications/domain/status-labels";
+import {
+  APPLICATION_STATUS_PRESENTATION,
+  APPLICATION_STATUS_STAFF_HINT,
+} from "@/features/applications/domain/status-labels";
 import { TRANSITION_HISTORY_LABELS } from "@/features/applications/domain/transition-labels";
 import { getApplicationDetail, type ApplicationDetail } from "@/features/applications/queries";
 import { DeletionDangerZone } from "@/features/deletion/components/deletion-danger-zone";
@@ -21,7 +25,19 @@ import {
   UploadQueueProvider,
   UploadQueueSummary,
 } from "@/features/documents/components/upload-queue";
-import { RequirementSummary } from "@/features/applications/components/requirement-summary";
+import { StaffDocumentProgress } from "@/features/applications/components/requirement-summary";
+import {
+  JourneyCancelled,
+  JourneyMeter,
+  JourneyTrack,
+} from "@/features/applications/components/application-journey";
+import {
+  APPLICATION_STATUS_ICON,
+  StatusTile,
+} from "@/features/applications/components/status-visuals";
+import { Breadcrumb } from "@/components/dashboard/breadcrumb";
+import { InitialsAvatar } from "@/components/shared/initials-avatar";
+import { TONE } from "@/components/ui/tone";
 import { getApplicationFileVersions } from "@/features/documents/queries";
 import { InternalNotesSection } from "@/features/internal-notes/components/internal-notes-section";
 import { listInternalNotes, type InternalNoteList } from "@/features/internal-notes/queries";
@@ -108,12 +124,13 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
       fileVersion: fact.activeFileVersion,
     }));
 
+  const statusPresentation = APPLICATION_STATUS_PRESENTATION[application.status];
+  const customerName = `${application.firstName} ${application.lastName}`;
+
   return (
-    <div className="grid gap-6">
-      <PageHeader
-        title={application.applicationNumber}
-        description={`${application.firstName} ${application.lastName} · ${application.serviceName}`}
-        breadcrumb={[
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <Breadcrumb
+        items={[
           { label: "Panel", href: "/dashboard" },
           { label: "Başvurular", href: "/dashboard/applications" },
           { label: application.applicationNumber },
@@ -121,40 +138,62 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
       />
 
       <section
-        aria-labelledby="summary-title"
-        className="rounded-xl border bg-card px-4 py-3.5 shadow-xs sm:px-5"
+        aria-labelledby="application-title"
+        className="cs-tint-surface cs-enter grid gap-5 rounded-2xl border p-5 shadow-sm sm:p-6"
       >
-        <h2 id="summary-title" className="sr-only">
-          Başvuru özeti
-        </h2>
+        <div className="flex min-w-0 flex-wrap items-start gap-4">
+          <StatusTile
+            icon={APPLICATION_STATUS_ICON[application.status]}
+            tone={statusPresentation.tone}
+            className="size-14 rounded-2xl [&>svg]:size-7"
+          />
+          <div className="grid min-w-0 flex-1 gap-1">
+            <p className="text-xs font-semibold tracking-[0.08em] text-subtle-foreground uppercase">
+              Başvuru
+            </p>
+            <h1
+              id="application-title"
+              className="text-lg leading-7 font-semibold tracking-tight wrap-anywhere text-foreground tabular-nums sm:text-[1.75rem] sm:leading-9 sm:whitespace-nowrap"
+            >
+              {application.applicationNumber}
+            </h1>
+            <p className="text-base wrap-anywhere text-muted-foreground">
+              <span className="font-medium text-foreground">{customerName}</span> ·{" "}
+              {application.serviceName}
+            </p>
+          </div>
+          <span className="hidden sm:inline-flex">
+            <ApplicationStatusBadge status={application.status} />
+          </span>
+        </div>
         <dl
-          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[max-content_repeat(4,minmax(0,1fr))] lg:gap-x-8"
+          className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border ring-1 ring-border lg:grid-cols-[max-content_repeat(4,minmax(0,1fr))]"
           data-testid="application-summary"
         >
-          <div className="grid gap-1">
+          <div className="hidden gap-1 bg-card px-4 py-3 sm:grid">
             <dt className="text-xs text-subtle-foreground">Başvuru numarası</dt>
             {/* PHASE 11: numara tire noktasında bölünmez (tek satır, tabular). */}
             <dd className="font-semibold whitespace-nowrap tabular-nums">
               {application.applicationNumber}
             </dd>
           </div>
-          <div className="grid gap-1">
+          <div className="col-span-2 grid gap-1 bg-card px-4 py-3 sm:col-span-1">
             <dt className="text-xs text-subtle-foreground">Durum</dt>
-            <dd>
-              <ApplicationStatusBadge status={application.status} />
+            <dd className={`font-semibold ${TONE[statusPresentation.tone].text}`}>
+              {statusPresentation.label}
             </dd>
           </div>
-          <div className="grid gap-1">
+          <div className="col-span-2 grid gap-1 bg-card px-4 py-3 sm:col-span-1">
             <dt className="text-xs text-subtle-foreground">Hizmet (başvuru anındaki ad)</dt>
             <dd className="font-medium wrap-anywhere">{application.serviceName}</dd>
           </div>
-          <div className="grid gap-1">
+          <div className="grid gap-1 bg-card px-4 py-3">
             <dt className="text-xs text-subtle-foreground">Oluşturulma</dt>
             <dd className="tabular-nums">
               <time dateTime={application.createdAt}>{formatDateTime(application.createdAt)}</time>
             </dd>
           </div>
-          <div className="grid gap-1">
+          <div className="grid gap-1 bg-card px-4 py-3 sm:col-span-2 lg:col-span-1">
             <dt className="text-xs text-subtle-foreground">Son güncelleme</dt>
             <dd className="tabular-nums">
               <time dateTime={application.updatedAt}>{formatDateTime(application.updatedAt)}</time>
@@ -163,53 +202,90 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
         </dl>
       </section>
 
+      <section
+        aria-labelledby="workflow-title"
+        className="grid gap-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="inline-flex size-9 items-center justify-center rounded-xl bg-primary-light text-primary"
+            >
+              <Route className="size-[1.125rem]" />
+            </span>
+            <h2 id="workflow-title" className="text-base leading-6 font-semibold tracking-tight">
+              Başvuru süreci ve işlemler
+            </h2>
+          </div>
+          <ApplicationStatusBadge status={application.status} />
+        </div>
+        {application.status === "CANCELLED" ? (
+          <JourneyCancelled>
+            <p className="font-medium">Başvuru iptal edildi.</p>
+            <p className="text-sm text-muted-foreground">
+              {APPLICATION_STATUS_STAFF_HINT.CANCELLED}
+            </p>
+          </JourneyCancelled>
+        ) : (
+          <>
+            <JourneyMeter status={application.status} />
+            <JourneyTrack status={application.status} layout="staff" />
+            <p className="flex items-start gap-2 rounded-xl bg-muted/60 px-4 py-3 text-sm text-foreground">
+              <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+              {APPLICATION_STATUS_STAFF_HINT[application.status]}
+            </p>
+          </>
+        )}
+        <div className="grid gap-3 border-t pt-5">
+          <h3 className="text-sm font-semibold text-foreground">Kullanılabilir işlemler</h3>
+          {actions.length > 0 ? (
+            <WorkflowPanel
+              applicationId={application.id}
+              version={application.version}
+              actions={actions}
+              approvedDocuments={approvedDocuments}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">Bu durumda yapılabilecek işlem yok.</p>
+          )}
+        </div>
+      </section>
+
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
         <div className="grid min-w-0 gap-6">
           <section
-            aria-labelledby="workflow-title"
-            className="grid gap-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 id="workflow-title" className="text-base leading-6 font-semibold">
-                Başvuru durumu ve işlemler
-              </h2>
-              <ApplicationStatusBadge status={application.status} />
-            </div>
-            {actions.length > 0 ? (
-              <WorkflowPanel
-                applicationId={application.id}
-                version={application.version}
-                actions={actions}
-                approvedDocuments={approvedDocuments}
-              />
-            ) : (
-              <p className="text-sm text-muted-foreground">Bu durumda yapılabilecek işlem yok.</p>
-            )}
-          </section>
-
-          <section
             aria-labelledby="documents-title"
-            className="grid gap-4 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
+            className="grid gap-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
           >
-            <div className="grid gap-1">
-              <h2 id="documents-title" className="text-base leading-6 font-semibold">
-                Evrak gereksinimleri
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Başvuru anında kopyalanan liste (hizmet kataloğundaki sonraki değişikliklerden
-                etkilenmez). Yalnızca PDF, dosya başına en fazla {MAX_PDF_MB} MB, evrak başına tek
-                aktif dosya; önceki versiyonlar geçmişte korunur. Evrak kararları (onay/düzeltme)
-                yalnızca &ldquo;İncelemede&rdquo; durumunda ve ekranda görünen dosya versiyonu için
-                verilir.
-              </p>
+            <div className="flex items-start gap-3">
+              <span
+                aria-hidden="true"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-success-soft text-success-strong"
+              >
+                <FolderCheck className="size-[1.125rem]" />
+              </span>
+              <div className="grid gap-1">
+                <h2
+                  id="documents-title"
+                  className="text-base leading-6 font-semibold tracking-tight"
+                >
+                  Evrak gereksinimleri
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Başvuru anında kopyalanan liste (hizmet kataloğundaki sonraki değişikliklerden
+                  etkilenmez). Yalnızca PDF, dosya başına en fazla {MAX_PDF_MB} MB, evrak başına tek
+                  aktif dosya; önceki versiyonlar geçmişte korunur. Evrak kararları (onay/düzeltme)
+                  yalnızca &ldquo;İncelemede&rdquo; durumunda ve ekranda görünen dosya versiyonu
+                  için verilir.
+                </p>
+              </div>
             </div>
-            <RequirementSummary
-              statuses={application.requirements.map((requirement) => requirement.status)}
-            />
+            <StaffDocumentProgress requirements={application.requirements} />
             <UploadQueueProvider>
               <UploadQueueSummary />
               <ol
-                className="-mx-4 -mb-4 divide-y border-t sm:-mx-5 sm:-mb-5"
+                className="-mx-5 -mb-5 divide-y border-t sm:-mx-6 sm:-mb-6"
                 data-testid="application-requirements"
               >
                 {application.requirements.map((requirement, index) => (
@@ -228,10 +304,10 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
 
           <section
             aria-labelledby="history-title"
-            className="grid gap-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
+            className="grid gap-4 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="history-title" className="text-base leading-6 font-semibold">
+              <h2 id="history-title" className="text-base leading-6 font-semibold tracking-tight">
                 Başvuru geçmişi
               </h2>
               <Link
@@ -243,67 +319,84 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
                 {messages.auditLogs.applicationHistoryLink}
               </Link>
             </div>
-            <ol className="grid gap-2" data-testid="application-history">
-              {workflow.history.map((entry) => (
-                <li
-                  key={entry.id}
-                  className="grid gap-0.5 border-b pb-2 text-sm last:border-b-0 last:pb-0"
-                >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span>
-                      {TRANSITION_HISTORY_LABELS[
-                        entry.transitionCode as keyof typeof TRANSITION_HISTORY_LABELS
-                      ] ?? entry.transitionCode}{" "}
-                      →{" "}
-                      <strong>
-                        {
-                          APPLICATION_STATUS_PRESENTATION[
-                            entry.toStatus as keyof typeof APPLICATION_STATUS_PRESENTATION
-                          ].label
-                        }
-                      </strong>
-                      <span className="text-muted-foreground">
-                        {" "}
-                        · {entry.actor}
+            <ol className="grid" data-testid="application-history">
+              {workflow.history.map((entry, index) => {
+                const status = entry.toStatus as keyof typeof APPLICATION_STATUS_PRESENTATION;
+                const presentation = APPLICATION_STATUS_PRESENTATION[status];
+                const Icon = APPLICATION_STATUS_ICON[status];
+                const last = index === workflow.history.length - 1;
+                return (
+                  <li key={entry.id} className="relative flex gap-3 pb-5 text-sm last:pb-0">
+                    {last ? null : (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-9 bottom-1 left-[1.0625rem] w-px bg-border-strong"
+                      />
+                    )}
+                    <StatusTile icon={Icon} tone={presentation.tone} />
+                    <div className="grid min-w-0 flex-1 gap-0.5 pt-1">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                        <span>
+                          {TRANSITION_HISTORY_LABELS[
+                            entry.transitionCode as keyof typeof TRANSITION_HISTORY_LABELS
+                          ] ?? entry.transitionCode}{" "}
+                          → <strong className="font-semibold">{presentation.label}</strong>
+                        </span>
+                        <time
+                          dateTime={entry.createdAt}
+                          className="text-xs text-subtle-foreground tabular-nums"
+                        >
+                          {formatDateTime(entry.createdAt)}
+                        </time>
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        {entry.actor}
                         {entry.onBehalfOfCustomer ? " (müşteri adına)" : ""}
                       </span>
-                    </span>
-                    <time dateTime={entry.createdAt} className="text-muted-foreground tabular-nums">
-                      {formatDateTime(entry.createdAt)}
-                    </time>
-                  </div>
-                  {entry.reason ? (
-                    <p className="text-xs wrap-anywhere whitespace-pre-line text-muted-foreground">
-                      Gerekçe (personel içi): {entry.reason}
-                    </p>
-                  ) : null}
-                </li>
-              ))}
+                      {entry.reason ? (
+                        <p className="mt-1 rounded-lg bg-muted/60 px-3 py-2 text-xs wrap-anywhere whitespace-pre-line text-muted-foreground">
+                          Gerekçe (personel içi): {entry.reason}
+                        </p>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
           </section>
 
           <section
             aria-labelledby="comments-title"
-            className="grid gap-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
+            className="grid gap-4 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
           >
-            <h2 id="comments-title" className="text-base leading-6 font-semibold">
-              {messages.workflow.commentsTitle}
-            </h2>
+            <div className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="inline-flex size-9 items-center justify-center rounded-xl bg-processing-soft text-processing-strong"
+              >
+                <MessageSquareText className="size-[1.125rem]" />
+              </span>
+              <h2 id="comments-title" className="text-base leading-6 font-semibold tracking-tight">
+                {messages.workflow.commentsTitle}
+              </h2>
+            </div>
             {workflow.comments.length === 0 ? (
               <p className="text-sm text-muted-foreground">{messages.workflow.noComments}</p>
             ) : (
-              <ol className="grid gap-2" data-testid="staff-comments">
+              <ol className="grid gap-3" data-testid="staff-comments">
                 {workflow.comments.map((comment) => (
-                  <li
-                    key={comment.id}
-                    className="grid gap-1 rounded-lg border bg-muted/30 p-3 text-sm"
-                  >
-                    <p className="wrap-anywhere whitespace-pre-line">{comment.body}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {comment.author}
-                      {comment.documentTitle ? ` · ${comment.documentTitle}` : ""} ·{" "}
-                      <time dateTime={comment.createdAt}>{formatDateTime(comment.createdAt)}</time>
-                    </p>
+                  <li key={comment.id} className="flex gap-3 text-sm">
+                    <InitialsAvatar name={comment.author} className="size-8 text-xs" />
+                    <div className="grid min-w-0 flex-1 gap-1 rounded-2xl rounded-tl-sm bg-muted/60 px-4 py-3">
+                      <p className="wrap-anywhere whitespace-pre-line">{comment.body}</p>
+                      <p className="text-xs text-subtle-foreground">
+                        {comment.author}
+                        {comment.documentTitle ? ` · ${comment.documentTitle}` : ""} ·{" "}
+                        <time dateTime={comment.createdAt}>
+                          {formatDateTime(comment.createdAt)}
+                        </time>
+                      </p>
+                    </div>
                   </li>
                 ))}
               </ol>
@@ -325,7 +418,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
           <AccessLinkCard
             applicationId={application.id}
             applicationNumber={application.applicationNumber}
-            customerName={`${application.firstName} ${application.lastName}`}
+            customerName={customerName}
             activeLink={application.activeLink}
             lastRevokedAt={application.lastRevokedAt}
           />

@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, LockKeyhole, UserRound, CircleAlert } from "lucide-react";
 import { useActionState, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -21,25 +21,35 @@ export function LoginForm() {
     <form action={formAction} className="grid gap-5" noValidate>
       <div className="grid gap-2">
         <Label htmlFor="username">Kullanıcı adı</Label>
-        <Input
-          id="username"
-          name="username"
-          type="text"
-          autoComplete="username"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          maxLength={64}
-          required
-          aria-invalid={state.error !== null}
-          aria-describedby={state.error !== null ? "login-error" : undefined}
-          className="h-11 text-base"
-        />
+        <div className="relative">
+          <UserRound
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-subtle-foreground"
+          />
+          <Input
+            id="username"
+            name="username"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={64}
+            required
+            aria-invalid={state.error !== null}
+            aria-describedby={state.error !== null ? "login-error" : undefined}
+            className="h-11 pl-10.5 text-base"
+          />
+        </div>
       </div>
 
       <div className="grid gap-2">
         <Label htmlFor="password">Şifre</Label>
         <div className="relative">
+          <LockKeyhole
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-subtle-foreground"
+          />
           <Input
             id="password"
             name="password"
@@ -49,7 +59,7 @@ export function LoginForm() {
             required
             aria-invalid={state.error !== null}
             aria-describedby={state.error !== null ? "login-error" : undefined}
-            className="h-11 pr-12 text-base"
+            className="h-11 pr-12 pl-10.5 text-base"
           />
           <Button
             type="button"
@@ -68,7 +78,12 @@ export function LoginForm() {
 
       <div aria-live="polite" className="min-h-6">
         {state.error !== null ? (
-          <p id="login-error" role="alert" className="text-sm font-medium text-destructive-strong">
+          <p
+            id="login-error"
+            role="alert"
+            className="flex items-start gap-2 rounded-lg bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-strong"
+          >
+            <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             {state.error}
           </p>
         ) : null}

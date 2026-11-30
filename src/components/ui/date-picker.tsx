@@ -2,6 +2,7 @@
 
 import {
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -121,6 +122,8 @@ export function DatePicker({
   const maxDay = max ? parse(max) : null;
   const [open, setOpen] = React.useState(false);
   const [focus, setFocus] = React.useState<Ymd>(() => selected ?? istanbulToday());
+  /** Yıl görünümü (PHASE 13.2): başlığa tıklayınca 12 yıllık ızgara; seçimle gün görünümüne döner. */
+  const [yearMode, setYearMode] = React.useState(false);
   const gridRef = React.useRef<HTMLTableElement>(null);
   const labelId = `${id}-calendar-label`;
 
@@ -133,10 +136,15 @@ export function DatePicker({
     (maxDay !== null && toUtc(day) > toUtc(maxDay));
 
   React.useEffect(() => {
-    if (!open) return;
+    if (!open || yearMode) return;
     const button = gridRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]');
     button?.focus();
-  }, [open, focus]);
+  }, [open, focus, yearMode]);
+
+  const yearStart = focus.y - (((focus.y % 12) + 12) % 12);
+  const years = Array.from({ length: 12 }, (_, index) => yearStart + index);
+  const yearBlocked = (year: number) =>
+    (minDay !== null && year < minDay.y) || (maxDay !== null && year > maxDay.y);
 
   const first: Ymd = { y: focus.y, m: focus.m, d: 1 };
   const start = addDays(first, -weekday(first));
@@ -180,6 +188,7 @@ export function DatePicker({
         open={open}
         onOpenChange={(next) => {
           if (next) setFocus(selected ?? today);
+          setYearMode(false);
           setOpen(next);
         }}
       >
@@ -212,25 +221,91 @@ export function DatePicker({
             sideOffset={4}
             collisionPadding={8}
             onOpenAutoFocus={(event) => event.preventDefault()}
-            className="menu-panel z-(--z-popover) w-[min(18.5rem,calc(100vw-1rem))] rounded-xl border bg-popover p-3 text-popover-foreground shadow-md"
+            className="menu-panel z-(--z-popover) w-[min(18.5rem,calc(100vw-1rem))] rounded-2xl border bg-popover p-3 text-popover-foreground shadow-lg"
           >
             <div className="mb-2 flex items-center justify-between gap-1">
               <div className="flex">
                 {nav("Önceki yıl", <ChevronsLeft aria-hidden="true" className="size-4" />, -12)}
                 {nav("Önceki ay", <ChevronLeft aria-hidden="true" className="size-4" />, -1)}
               </div>
-              <p id={labelId} aria-live="polite" className="text-sm font-semibold">
-                {MONTHS[focus.m - 1]} {focus.y}
-              </p>
+              <button
+                type="button"
+                aria-expanded={yearMode}
+                aria-label={`${MONTHS[focus.m - 1]} ${focus.y} — yıl seç`}
+                onClick={() => setYearMode((value) => !value)}
+                className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm font-semibold transition-colors duration-(--duration-fast) hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <span id={labelId} aria-live="polite">
+                  {MONTHS[focus.m - 1]} {focus.y}
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn(
+                    "size-3.5 text-subtle-foreground transition-transform duration-(--duration-fast)",
+                    yearMode && "rotate-180",
+                  )}
+                />
+              </button>
               <div className="flex">
                 {nav("Sonraki ay", <ChevronRight aria-hidden="true" className="size-4" />, 1)}
                 {nav("Sonraki yıl", <ChevronsRight aria-hidden="true" className="size-4" />, 12)}
               </div>
             </div>
+            {yearMode ? (
+              <div className="grid gap-2" data-testid="date-picker-years">
+                <div className="flex items-center justify-between text-xs text-subtle-foreground">
+                  {nav(
+                    "Önceki 12 yıl",
+                    <ChevronLeft aria-hidden="true" className="size-4" />,
+                    -144,
+                  )}
+                  <span className="tabular-nums">
+                    {years[0]} – {years[years.length - 1]}
+                  </span>
+                  {nav(
+                    "Sonraki 12 yıl",
+                    <ChevronRight aria-hidden="true" className="size-4" />,
+                    144,
+                  )}
+                </div>
+                <ul className="grid grid-cols-3 gap-1">
+                  {years.map((year) => {
+                    const blocked = yearBlocked(year);
+                    const current = year === focus.y;
+                    return (
+                      <li key={year}>
+                        <button
+                          type="button"
+                          aria-pressed={current}
+                          aria-disabled={blocked || undefined}
+                          onClick={() => {
+                            if (blocked) return;
+                            setFocus({ y: year, m: focus.m, d: 1 });
+                            setYearMode(false);
+                          }}
+                          className={cn(
+                            "inline-flex h-10 w-full items-center justify-center rounded-md text-sm tabular-nums transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                            current
+                              ? "bg-primary font-semibold text-primary-foreground"
+                              : year === today.y
+                                ? "font-semibold text-primary ring-1 ring-primary/30 ring-inset hover:bg-muted"
+                                : "hover:bg-muted",
+                            blocked && "cursor-not-allowed opacity-40 hover:bg-transparent",
+                          )}
+                        >
+                          {year}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
             <table
               ref={gridRef}
               role="grid"
               aria-labelledby={labelId}
+              hidden={yearMode}
               className="w-full border-collapse"
               onKeyDown={onKeyDown}
             >

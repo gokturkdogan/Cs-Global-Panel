@@ -1,11 +1,15 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, FileText, Search, SearchX, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 
 import { EmptyState } from "@/components/dashboard/empty-state";
+import {
+  EmptyFolderIllustration,
+  SearchEmptyIllustration,
+} from "@/components/illustrations/illustrations";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select";
@@ -108,9 +112,9 @@ export function ApplicationsBrowser({ initial, filters }: Props) {
     <section
       aria-label="Başvuru listesi"
       aria-busy={pending}
-      className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs"
+      className="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm"
     >
-      <div className="grid gap-3 border-b p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+      <div className="grid gap-3 border-b bg-muted/30 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
         <div className="grid gap-1.5">
           <form role="search" onSubmit={onSearch} className="flex flex-col gap-2 sm:flex-row">
             <label htmlFor="application-search" className="sr-only">
@@ -203,15 +207,19 @@ export function ApplicationsBrowser({ initial, filters }: Props) {
         </p>
       ) : result.items.length === 0 ? (
         filtered ? (
-          <EmptyState icon={SearchX} title={messages.applications.noResults} />
+          <EmptyState
+            illustration={<SearchEmptyIllustration />}
+            title={messages.applications.noResults}
+          />
         ) : (
           <EmptyState
-            icon={FileText}
+            illustration={<EmptyFolderIllustration />}
             title={messages.applications.emptyTitle}
             description={messages.applications.emptyDescription}
             action={
               <Button asChild>
                 <Link prefetch={false} href="/dashboard/applications/new">
+                  <Plus aria-hidden="true" />
                   Yeni Başvuru
                 </Link>
               </Button>
@@ -223,7 +231,7 @@ export function ApplicationsBrowser({ initial, filters }: Props) {
       )}
       <nav
         aria-label="Sayfalama"
-        className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm"
+        className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/20 px-4 py-3 text-sm sm:px-5"
       >
         <p className="text-muted-foreground tabular-nums" data-testid="pagination-summary">
           {result.total} kayıt · Sayfa {result.page} / {result.pageCount}

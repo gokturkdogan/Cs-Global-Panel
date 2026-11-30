@@ -26,7 +26,12 @@ export function RemoveFileButton({
     <div className="grid gap-1.5">
       <ConfirmDialog
         trigger={
-          <Button type="button" size="lg" variant="ghost" className="w-fit text-destructive">
+          <Button
+            type="button"
+            size="lg"
+            variant="ghost"
+            className="w-fit text-destructive-strong hover:bg-destructive-soft"
+          >
             <Trash2 aria-hidden="true" />
             {messages.workflow.removeButton}
           </Button>
@@ -42,7 +47,7 @@ export function RemoveFileButton({
           return true;
         }}
       />
-      <p role="status" aria-live="polite" className="text-sm text-destructive">
+      <p role="status" aria-live="polite" className="text-sm text-destructive-strong empty:hidden">
         {error}
       </p>
     </div>

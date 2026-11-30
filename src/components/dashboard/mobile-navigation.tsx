@@ -28,9 +28,9 @@ export function MobileNavigation({ username }: { readonly username: string }) {
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="drawer-overlay fixed inset-0 z-40 bg-foreground/40 lg:hidden" />
+        <Dialog.Overlay className="drawer-overlay fixed inset-0 z-40 bg-ink/50 lg:hidden" />
         <Dialog.Content
-          className="drawer-panel fixed inset-y-0 left-0 z-50 w-[min(18rem,85vw)] bg-card shadow-md focus:outline-none lg:hidden"
+          className="drawer-panel fixed inset-y-0 left-0 z-50 w-[min(18rem,85vw)] bg-ink shadow-lg focus:outline-none lg:hidden"
           aria-describedby={undefined}
         >
           <Dialog.Title className="sr-only">Menü</Dialog.Title>
@@ -39,7 +39,7 @@ export function MobileNavigation({ username }: { readonly username: string }) {
             <Button
               variant="ghost"
               size="icon-lg"
-              className="absolute top-2.5 right-2"
+              className="absolute top-3.5 right-2 text-ink-foreground hover:bg-white/10"
               aria-label="Menüyü kapat"
             >
               <X aria-hidden="true" className="size-5" />

@@ -106,3 +106,38 @@ export function documentCompletion(
     percent: required.length === 0 ? null : Math.floor((requiredUploaded * 100) / required.length),
   };
 }
+
+/**
+ * Zorunlu evrak dökümü (PHASE 13.2 görsel gösterge; BR-110…BR-112 ile tutarlı). Dört grup ayrıktır ve
+ * toplamı `requiredTotal`'dır: onaylanan (`APPROVED`) + incelemede/yüklendi (`UPLOADED`/`PENDING_REVIEW`)
+ * = BR-111 payı; düzeltme bekleyen zorunlu evrak payda dışı değil ama "yüklendi" sayılmaz; eksik
+ * (`NOT_UPLOADED`). İsteğe bağlı evraklar ayrı sayılır, zorunlu göstergelere girmez. Yalnızca evrak
+ * statüsünden — eski dosya versiyonları ve dosya kayıtları sayıma girmez.
+ */
+export type DocumentBreakdown = {
+  readonly approved: number;
+  readonly inReview: number;
+  readonly revision: number;
+  readonly missing: number;
+  readonly optionalTotal: number;
+  readonly optionalUploaded: number;
+};
+
+export function documentBreakdown(
+  documents: readonly { readonly isRequired: boolean; readonly status: DocumentStatus }[],
+): DocumentBreakdown {
+  const required = documents.filter((item) => item.isRequired);
+  const optional = documents.filter((item) => !item.isRequired);
+  const count = (statuses: readonly DocumentStatus[]) =>
+    required.filter((item) => statuses.includes(item.status)).length;
+  return {
+    approved: count(["APPROVED"]),
+    inReview: count(["UPLOADED", "PENDING_REVIEW"]),
+    revision: count(["REVISION_REQUIRED"]),
+    missing: count(["NOT_UPLOADED"]),
+    optionalTotal: optional.length,
+    optionalUploaded: optional.filter((item) =>
+      (UPLOADED_STATUSES as readonly DocumentStatus[]).includes(item.status),
+    ).length,
+  };
+}

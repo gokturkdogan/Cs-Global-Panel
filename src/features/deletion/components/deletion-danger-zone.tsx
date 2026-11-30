@@ -36,12 +36,20 @@ export function DeletionDangerZone({
   return (
     <section
       aria-labelledby="danger-title"
-      className="grid gap-3 rounded-xl border border-destructive/40 bg-card p-4 shadow-xs sm:p-5"
+      className="grid gap-3 rounded-2xl border border-destructive/30 bg-destructive-soft/30 p-5 shadow-sm"
       data-testid="danger-zone"
     >
       <div className="grid gap-1">
-        <h2 id="danger-title" className="flex items-center gap-2 text-base leading-6 font-semibold">
-          <TriangleAlert aria-hidden="true" className="size-4 text-destructive" />
+        <h2
+          id="danger-title"
+          className="flex items-center gap-2.5 text-base leading-6 font-semibold text-destructive-strong"
+        >
+          <span
+            aria-hidden="true"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-card text-destructive-strong ring-1 ring-destructive/20"
+          >
+            <TriangleAlert className="size-4" />
+          </span>
           {messages.deletion.sectionTitle}
         </h2>
         <p className="text-sm text-muted-foreground">{messages.deletion.sectionDescription}</p>

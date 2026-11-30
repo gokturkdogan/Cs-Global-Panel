@@ -70,8 +70,8 @@ export function WhatsAppShareDialog({ applicationId, applicationNumber, trigger,
         <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
       )}
       <Dialog.Portal>
-        <Dialog.Overlay className="dialog-overlay fixed inset-0 z-50 bg-foreground/40" />
-        <Dialog.Content className="dialog-panel fixed top-1/2 left-1/2 z-50 grid max-h-[90dvh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl border bg-card p-5 shadow-lg focus:outline-none sm:p-6">
+        <Dialog.Overlay className="dialog-overlay fixed inset-0 z-50 bg-ink/60" />
+        <Dialog.Content className="dialog-panel fixed top-1/2 left-1/2 z-50 grid max-h-[90dvh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-2xl border bg-card p-5 shadow-lg focus:outline-none sm:p-6">
           <Dialog.Title className="pr-8 text-lg leading-7 font-semibold text-foreground">
             WhatsApp ile paylaş — {applicationNumber}
           </Dialog.Title>

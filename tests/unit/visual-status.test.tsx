@@ -1,0 +1,221 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { InitialsAvatar, initialsOf } from "@/components/shared/initials-avatar";
+import { SegmentedBar } from "@/components/shared/segmented-bar";
+import { APPLICATION_STATUSES, DOCUMENT_STATUSES } from "@/config/statuses";
+import {
+  JourneyMeter,
+  JourneyTrack,
+  journeySummary,
+} from "@/features/applications/components/application-journey";
+import { CompletionRing } from "@/features/applications/components/completion-ring";
+import { DocumentStatusBadge } from "@/features/applications/components/document-status-badge";
+import {
+  APPLICATION_STATUS_ICON,
+  DOCUMENT_STATUS_ICON,
+} from "@/features/applications/components/status-visuals";
+import { documentKindOf } from "@/features/applications/domain/document-kind";
+import { DOCUMENT_STATUS_PRESENTATION } from "@/features/applications/domain/document-status-labels";
+import {
+  APPLICATION_STATUS_PRESENTATION,
+  APPLICATION_STATUS_STAFF_HINT,
+} from "@/features/applications/domain/status-labels";
+import { documentBreakdown, documentCompletion } from "@/features/customer-portal/domain/progress";
+
+/**
+ * PHASE 13.2 görsel statü ve ilerleme sistemi: görsel bileşenler yalnızca mevcut modeli (BR §11) çizer,
+ * hesap üretmez; iptal/geri dönüş/onay durumları yanlış "tamamlandı" göstermez; sıfır payda güvenlidir.
+ */
+const count = (html: string, needle: string) => html.split(needle).length - 1;
+
+describe("ortak statü eşlemesi", () => {
+  it("her başvuru ve evrak statüsünün ikonu, tonu ve personel açıklaması var", () => {
+    for (const status of APPLICATION_STATUSES) {
+      expect(APPLICATION_STATUS_ICON[status]).toBeDefined();
+      expect(APPLICATION_STATUS_PRESENTATION[status].tone).toBeTruthy();
+      expect(APPLICATION_STATUS_STAFF_HINT[status].length).toBeGreaterThan(10);
+    }
+    for (const status of DOCUMENT_STATUSES) {
+      expect(DOCUMENT_STATUS_ICON[status]).toBeDefined();
+    }
+  });
+
+  it("anlam renkleri: onay yeşil, düzeltme amber, iptal kırmızı; 'Yüklendi' onay rengiyle karışmaz", () => {
+    expect(APPLICATION_STATUS_PRESENTATION.COMPLETED.tone).toBe("success");
+    expect(APPLICATION_STATUS_PRESENTATION.REVISION_REQUIRED.tone).toBe("warning");
+    expect(APPLICATION_STATUS_PRESENTATION.CANCELLED.tone).toBe("destructive");
+    expect(DOCUMENT_STATUS_PRESENTATION.APPROVED.tone).toBe("success");
+    expect(DOCUMENT_STATUS_PRESENTATION.UPLOADED.tone).not.toBe("success");
+    expect(DOCUMENT_STATUS_PRESENTATION.REVISION_REQUIRED.tone).toBe("warning");
+  });
+
+  it("evrak rozeti metin + dekoratif ikon içerir", () => {
+    for (const status of DOCUMENT_STATUSES) {
+      const html = renderToStaticMarkup(<DocumentStatusBadge status={status} />);
+      expect(html).toContain(DOCUMENT_STATUS_PRESENTATION[status].label);
+      expect(html).toContain('aria-hidden="true"');
+    }
+  });
+});
+
+describe("başvuru yolculuğu (stepper)", () => {
+  it("aktif aşama aria-current ile; tamamlananlar yalnızca modeldeki kadar", () => {
+    const html = renderToStaticMarkup(<JourneyTrack status="UNDER_REVIEW" layout="staff" />);
+    expect(count(html, 'data-state="done"')).toBe(2);
+    expect(count(html, 'aria-current="step"')).toBe(1);
+    expect(html).toContain("Evrak İnceleme");
+  });
+
+  it("düzeltme: 2. aşama aktif + 'Düzeltme bekleniyor'; sonraki aşamalar tamamlanmış görünmez", () => {
+    const html = renderToStaticMarkup(<JourneyTrack status="REVISION_REQUIRED" layout="portal" />);
+    expect(count(html, 'data-state="done"')).toBe(1);
+    expect(html).toContain("Düzeltme bekleniyor");
+    expect(count(html, 'data-state="upcoming"')).toBe(3);
+  });
+
+  it("evraklar onaylandı: aktif aşama yok (sahte ilerleme yok), sıradaki aşama gösterilir", () => {
+    const html = renderToStaticMarkup(<JourneyTrack status="DOCUMENTS_APPROVED" layout="staff" />);
+    expect(html).not.toContain('aria-current="step"');
+    expect(count(html, 'data-state="done"')).toBe(3);
+    expect(journeySummary("DOCUMENTS_APPROVED")).toMatchObject({
+      kind: "steps",
+      done: 3,
+      focus: "Başvuru İşlemleri",
+      focusIsCurrent: false,
+    });
+  });
+
+  it("iptal: adım göstergesi ve sayaç çizilmez (tamamlandı gibi görünmez)", () => {
+    expect(renderToStaticMarkup(<JourneyTrack status="CANCELLED" layout="staff" />)).toBe("");
+    expect(renderToStaticMarkup(<JourneyMeter status="CANCELLED" />)).toBe("");
+    expect(journeySummary("CANCELLED")).toEqual({ kind: "cancelled" });
+  });
+
+  it("geri alınan/yeniden açılan başvuru mevcut statüsüne göre çizilir", () => {
+    // T10 (IN_PROCESS → DOCUMENTS_APPROVED) sonrası 4. aşama artık aktif değildir.
+    const reverted = renderToStaticMarkup(
+      <JourneyTrack status="DOCUMENTS_APPROVED" layout="staff" />,
+    );
+    expect(count(reverted, 'data-state="done"')).toBe(3);
+    // T9 (COMPLETED → IN_PROCESS) sonrası 5. aşama tamamlanmış görünmez.
+    const reopened = renderToStaticMarkup(<JourneyTrack status="IN_PROCESS" layout="staff" />);
+    expect(count(reopened, 'data-state="done"')).toBe(3);
+    expect(count(reopened, 'aria-current="step"')).toBe(1);
+  });
+
+  it("sayaç metni ve çubuk yalnızca tamamlanan aşama sayısını taşır; progressbar rolü yok", () => {
+    const html = renderToStaticMarkup(<JourneyMeter status="AWAITING_DOCUMENTS" />);
+    expect(html).toContain("5 aşamadan 1 tamamlandı");
+    expect(html).toContain('width="20%"');
+    expect(html).not.toContain("progressbar");
+    expect(renderToStaticMarkup(<JourneyMeter status="COMPLETED" />)).toContain(
+      "Tüm aşamalar tamamlandı",
+    );
+  });
+});
+
+describe("evrak dökümü (BR-110…BR-112)", () => {
+  const docs = [
+    { isRequired: true, status: "APPROVED" },
+    { isRequired: true, status: "PENDING_REVIEW" },
+    { isRequired: true, status: "UPLOADED" },
+    { isRequired: true, status: "REVISION_REQUIRED" },
+    { isRequired: true, status: "NOT_UPLOADED" },
+    { isRequired: false, status: "APPROVED" },
+    { isRequired: false, status: "NOT_UPLOADED" },
+  ] as const;
+
+  it("gruplar ayrık, toplamı zorunlu evrak sayısı; isteğe bağlı ayrı sayılır", () => {
+    const breakdown = documentBreakdown(docs);
+    expect(breakdown).toEqual({
+      approved: 1,
+      inReview: 2,
+      revision: 1,
+      missing: 1,
+      optionalTotal: 2,
+      optionalUploaded: 1,
+    });
+    const completion = documentCompletion(docs);
+    expect(breakdown.approved + breakdown.inReview).toBe(completion.requiredUploaded);
+    expect(breakdown.approved + breakdown.inReview + breakdown.revision + breakdown.missing).toBe(
+      completion.requiredTotal,
+    );
+  });
+
+  it("yükleme ve onay ayrı değerlerdir (tek yüzdede birleşmez)", () => {
+    const completion = documentCompletion(docs);
+    expect(completion.percent).toBe(60);
+    expect(completion.requiredApproved).toBe(1);
+  });
+
+  it("sıfır evrak: NaN/yüzde üretilmez, segment çubuğu çizilmez", () => {
+    expect(documentBreakdown([])).toEqual({
+      approved: 0,
+      inReview: 0,
+      revision: 0,
+      missing: 0,
+      optionalTotal: 0,
+      optionalUploaded: 0,
+    });
+    expect(documentCompletion([]).percent).toBeNull();
+    expect(
+      renderToStaticMarkup(
+        <SegmentedBar
+          label="x"
+          total={0}
+          segments={[{ key: "a", label: "A", value: 0, tone: "info" }]}
+        />,
+      ),
+    ).toBe("");
+  });
+});
+
+describe("SVG göstergeler", () => {
+  it("segment çubuğu gerçek oranları nitelikle çizer, satır içi stil yok", () => {
+    const html = renderToStaticMarkup(
+      <SegmentedBar
+        label="Durumlar"
+        total={4}
+        segments={[
+          { key: "a", label: "A", value: 1, tone: "success" },
+          { key: "b", label: "B", value: 3, tone: "info" },
+          { key: "c", label: "C", value: 0, tone: "warning" },
+        ]}
+      />,
+    );
+    expect(html).toContain('x="0%" width="25%"');
+    expect(html).toContain('x="25%" width="75%"');
+    expect(html).not.toContain("style=");
+    expect(html).toContain('aria-label="Durumlar"');
+  });
+
+  it("ilerleme halkası sınırlanır ve dekoratiftir", () => {
+    const html = renderToStaticMarkup(<CompletionRing percent={140} caption="yüklendi" />);
+    expect(html).toContain("%100");
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).not.toContain("NaN");
+    expect(html).not.toContain("style=");
+  });
+});
+
+describe("evrak türü ikonu ve avatar (yalnızca görsel)", () => {
+  it("başlık anahtar kelimelerinden tür; eşleşme yoksa genel", () => {
+    expect(documentKindOf("Pasaport fotoğrafı")).toBe("passport");
+    expect(documentKindOf("Kimlik fotoğrafı")).toBe("identity");
+    expect(documentKindOf("E-devletten: Vukuatlı nüfus kaydı")).toBe("family");
+    expect(documentKindOf("E-devletten: SGK hizmet dökümü")).toBe("employment");
+    expect(documentKindOf("Banka Dökümü")).toBe("bank");
+    expect(documentKindOf("Varsa eski vizeler ve giriş-çıkış damgaları")).toBe("visa");
+    expect(documentKindOf("Ek Belge")).toBe("generic");
+  });
+
+  it("baş harfler Türkçe kurala uyar; avatar dekoratif ve yerel", () => {
+    expect(initialsOf("ismail çelik")).toBe("İÇ");
+    expect(initialsOf("Ada")).toBe("A");
+    expect(initialsOf("  ")).toBe("?");
+    const html = renderToStaticMarkup(<InitialsAvatar name="Ayşe Çelik" />);
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).not.toMatch(/<img|https?:/);
+  });
+});

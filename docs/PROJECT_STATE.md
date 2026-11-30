@@ -3,7 +3,9 @@
 > Her faz sonunda güncellenir. Son güncelleme: **2026-11-29** (PHASE 12.2 kabul + Neon migration 0012 — onay bekliyor)
 
 ## Current Phase
-**PHASE 13.1 — Premium UI/UX Redesign & Design System Refinement** — uygulandı ve izole ortamda doğrulandı; **Product Owner görsel onayı bekleniyor** (D-160 Proposed). Yalnızca sunum katmanı: backend, API, şema, migration, iş kuralı, yetki değişikliği yok. Önce/sonra ekran görüntüleri `screenshots/phase-13.1/{before,after}/` (git dışı).
+**PHASE 13.2 — Complete Premium Visual Redesign (SVG, görsel statü ve ilerleme sistemi)** — uygulandı ve izole ortamda doğrulandı; **Product Owner görsel onayı bekleniyor** (D-161 Proposed; D-160 Proposed). Yalnızca sunum katmanı: backend, API, şema, migration, iş kuralı, yetki, yükleme/görüntüleyici algoritması, CSP değişikliği yok; yeni bağımlılık yok. Önce/sonra ekran görüntüleri `screenshots/phase-13.2/{before,after}/` (git dışı). Tasarım: DESIGN_SYSTEM §00.
+
+Önceki — **PHASE 13.1 — Premium UI/UX Redesign & Design System Refinement** — uygulandı; Product Owner görsel değerlendirmesinde yeterli bulunmadı → PHASE 13.2 (D-160 Proposed). Yalnızca sunum katmanı: backend, API, şema, migration, iş kuralı, yetki değişikliği yok. Önce/sonra ekran görüntüleri `screenshots/phase-13.1/{before,after}/` (git dışı).
 
 **PHASE 12.2 — Serverless Upload Compatibility**
 Phase Status: **(Ek değişiklik — OD-31: hizmetler kod içinde sabit; migration 0013 development `neondb`'ye uygulandı, onay bekleniyor.)** **Geliştirme tamamlandı, kararlar kabul edildi, migration 0012 development `neondb`'ye uygulandı ve doğrulandı (2026-11-29) — Product Owner onayı bekleniyor.** OD-30; D-152, D-154, D-155, D-156 (koşullu); D-157, D-158 ACCEPTED; D-153 SUPERSEDED. `neondb`: 13 migration, 23 tablo; mevcut veri/şema/yetki parmak izi önce = sonra = test sonrası. Deployment yok; gerçek B2 mutasyonu yok. Vercel üzerinde doğrulama yapılmadı. PB-03 hukuki değerlendirmesi ve PB-01…PB-13 açık. Production: **NO-GO**. PHASE 13 başlatılmadı.
@@ -201,6 +203,14 @@ Blocker dışı açık doğrulamalar: gerçek cihaz + WhatsApp (VERIFICATION_PLA
 4. **PHASE 13 (ayrı onayla):** production Neon projesi + migration'lar (12) + `pnpm auth:bootstrap` (sahip rolü); production bucket + en az yetkili anahtar (§3.1 yöntemi) → `storage:inspect` + onaylı `storage:verify`; production env (9 GB / 8 GB açık, D-151); seçilen hosting'e dağıtım; HTTPS/`Secure` cookie, log redaksiyonu ve edge koruması doğrulaması; sentetik smoke test.
 5. **Production/staging URL'inde** gerçek cihaz + WhatsApp kontrol listesi (ara sayfa adımı dahil).
 6. **Nihai GO/NO-GO** kararı.
+
+## Latest Verification Results (2026-11-30, PHASE 13.2 — Complete Premium Visual Redesign)
+- lint ✓ · typecheck ✓ · format:check ✓ · unit **536/536** (yeni `visual-status.test.tsx` 16) · db:check ✓ · build ✓ · check:bundle ✓ (43 dosya) · audit: 1 moderate (esbuild ← drizzle-kit, değişmedi; yüksek/kritik yok).
+- İzole integration **301 / 10 atlandı**.
+- İzole E2E tam paket: 1. çalıştırma **520 / 10 başarısız / 106** — (a) `dashboard.spec` sidebar genişliği 248 px bekliyor, tasarım 256 px yapmıştı → 248 px'e geri dönüldü (test değişmedi); (b) `accessibility.spec` 320 px detay sayfasında 23 px taşma — kahraman başlıktaki kırılmaz başvuru numarası grid sütununu genişletiyordu (geçici ölçüm testiyle bulundu, silindi) → sarmalayıcı `minmax(0,1fr)`, mobilde küçük punto. 2. tam çalıştırma **530 / 0 / 106**. Son küçük değişiklikten (iş akışı düğmelerinin sarılması) sonra workflow/main-scenario/accessibility/operations 42/0/10.
+- Tema testi: beklenen zemin rengi yeni token'a (#f5f7fb) güncellendi.
+- Görsel inceleme (gerçek Chromium, Desktop 1440×900 + Pixel 7, izole DB + sentetik veri): önce 24 + 23, sonra 24 + 23 ekran (`screenshots/phase-13.2/`).
+- Gerçek ekran okuyucu, gerçek cihaz ve performans ölçümü (`perf:isolated`) yapılmadı.
 
 ## Latest Verification Results (2026-11-29, PHASE 13.1 — UI/UX)
 - lint ✓ · typecheck ✓ · format:check ✓ · unit 520/520 · db:check ✓ · build ✓ · check:bundle ✓ · audit: 1 moderate (esbuild ← drizzle-kit, değişmedi).

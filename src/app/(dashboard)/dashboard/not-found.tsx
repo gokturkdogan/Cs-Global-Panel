@@ -1,15 +1,15 @@
-import { FileQuestion } from "lucide-react";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/dashboard/empty-state";
+import { CompassIllustration } from "@/components/illustrations/illustrations";
 import { Button } from "@/components/ui/button";
 import { messages } from "@/lib/messages";
 
 export default function DashboardNotFound() {
   return (
-    <div className="rounded-xl border bg-card shadow-xs">
+    <div className="rounded-2xl border bg-card shadow-sm">
       <EmptyState
-        icon={FileQuestion}
+        illustration={<CompassIllustration />}
         title={messages.dashboard.notFoundTitle}
         description={messages.dashboard.notFoundDescription}
         action={

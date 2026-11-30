@@ -29,7 +29,7 @@ export function CreateSuccess({
   return (
     <section
       aria-labelledby="create-success-title"
-      className="grid gap-5 rounded-xl border bg-card p-4 shadow-xs sm:p-6"
+      className="grid gap-5 rounded-2xl border bg-card p-4 shadow-sm sm:p-6"
     >
       <div role="status" className="flex items-start gap-3">
         <CircleCheck aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-success-strong" />

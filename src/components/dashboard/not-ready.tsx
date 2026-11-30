@@ -13,7 +13,7 @@ export function NotReadyPage({ title }: { readonly title: string }) {
         title={title}
         breadcrumb={[{ label: "Panel", href: "/dashboard" }, { label: title }]}
       />
-      <div className="rounded-xl border bg-card shadow-xs">
+      <div className="rounded-2xl border bg-card shadow-sm">
         <EmptyState
           icon={Construction}
           title={messages.dashboard.notReadyTitle}

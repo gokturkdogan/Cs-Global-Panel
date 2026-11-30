@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil } from "lucide-react";
+import { Pencil, UserRound } from "lucide-react";
 import { useLayoutEffect, useRef, useState, useTransition, type FormEvent } from "react";
 
 import { describedBy, FormField } from "@/components/dashboard/form-field";
@@ -108,10 +108,19 @@ export function CustomerInfoCard({ applicationId, version, customer }: Props) {
   return (
     <section
       aria-labelledby="customer-title"
-      className="grid content-start gap-4 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
+      className="grid content-start gap-4 rounded-2xl border bg-card p-5 shadow-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="customer-title" className="text-base leading-6 font-semibold">
+        <h2
+          id="customer-title"
+          className="flex items-center gap-2.5 text-base leading-6 font-semibold"
+        >
+          <span
+            aria-hidden="true"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-light text-primary"
+          >
+            <UserRound className="size-4" />
+          </span>
           Müşteri bilgileri
         </h2>
         {!editing ? (

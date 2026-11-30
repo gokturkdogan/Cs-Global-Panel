@@ -75,6 +75,7 @@ export const messages = {
     entryDescription:
       "Başvurunuzun güncel durumunu takip etmek ve gerekli belgelerinizi yüklemek için devam edin.",
     entryButton: "Başvurumu Görüntüle",
+    entrySafety: "Bağlantınız yalnızca siz devam ettiğinizde kullanılır.",
     entryPending: "Açılıyor…",
     progressDisclaimer:
       "Bu gösterge danışmanlık sürecinin aşamasını gösterir; vize sonucu veya süre hakkında bilgi vermez.",

@@ -17,7 +17,7 @@ export function DeletionQueueCard({
   return (
     <section
       aria-labelledby="deletion-queue-title"
-      className="grid gap-3 rounded-xl border border-destructive/40 bg-card p-4 shadow-xs sm:p-5"
+      className="grid gap-3 rounded-2xl border border-destructive/30 bg-card p-5 shadow-sm sm:p-6"
       data-testid="deletion-queue"
     >
       <div className="grid gap-1">

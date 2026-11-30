@@ -1107,6 +1107,13 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Detay:** iki sütunlu düzen, evrak satırları bölünmüş liste; DOM sırası ana sütundan başlar.
 - **Görsel inceleme aracı:** `pnpm visual:isolated` (ayrı Playwright yapılandırması; normal E2E atlama sayısını etkilemez).
 
+### D-161 — PHASE 13.2 görsel kimlik, SVG ve görsel statü/ilerleme sistemi
+- **Date:** 2026-11-29 · **Status:** **Proposed** (Product Owner görsel onayı bekliyor) · D-160, D-064, BR §11, DESIGN_SYSTEM §00
+- **Decision:** Lacivert kabuk + canlı mavi vurgu + mavi tonlu zemin (B Modern Executive + C Visual Journey; tablolar A Premium CRM disiplininde). Ortak ton sistemi (`tone.ts`) ve tek statü → ikon/ton eşlemesi (`status-visuals.tsx`); "Yüklendi" evrak tonu yeşilden maviye (onayla karışmasın); "İşlemde" için ayrı mor ton. Yeni bağımlılık, font, ağ isteği yok; ikonlar mevcut Lucide + tek özel SVG (`PassportIcon`); illüstrasyonlar yerel satır içi SVG.
+- **İlerleme:** başvuru yolculuğu personel ve portalda aynı bileşen ve mevcut `processProgress` modeliyle (yeni hesap yok; iptalde gösterge yok; geri alınan/yeniden açılan başvuru mevcut statüye göre). Evrak ilerlemesi yükleme (BR-111/113) ve onay (BR-112) ayrı; segment dökümü için saf `documentBreakdown` (yalnızca evrak statüsü). Portalda tek `progressbar` (evrak yükleme) korunur; yolculuk sayacı dekoratif + metin.
+- **CSP:** tüm SVG genişlik/konumları nitelikle (satır içi `style` yok); `style-src` değişmedi.
+- **Bilinçli sınırlar:** sürükle-bırak eklenmedi (yeni işlev olurdu); panel dağılımı yalnızca mevcut dört sayaçtan ("Diğer" birleşik); "Şimdi ne yapmalıyım?" kartı yalnızca mevcut statü/engel/evrak sayılarından metin üretir; logo metin logo olarak kaldı (OD-15/BR-172 — işaret/amblem eklenmedi; yalnızca lacivert yüzeyde açık renk varyantı).
+
 ## C. Faz Onayları
 
 

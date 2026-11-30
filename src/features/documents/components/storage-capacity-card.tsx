@@ -17,7 +17,7 @@ export function StorageCapacityCard({ capacity }: { readonly capacity: StorageCa
   if (capacity === null) {
     return (
       <SectionCard id="storage-title" title={messages.files.capacityTitle}>
-        <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">
+        <p className="px-5 pb-5 text-sm text-muted-foreground sm:px-6">
           {messages.files.capacityUnavailable}
         </p>
       </SectionCard>
@@ -36,14 +36,21 @@ export function StorageCapacityCard({ capacity }: { readonly capacity: StorageCa
       id="storage-title"
       title={messages.files.capacityTitle}
       description={messages.files.capacityNote}
+      icon={
+        <span
+          aria-hidden="true"
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary"
+        >
+          <HardDrive className="size-[1.125rem]" />
+        </span>
+      }
     >
       <div
-        className="grid gap-3 px-4 py-4 sm:px-5"
+        className="grid gap-3 px-5 pb-5 sm:px-6 sm:pb-6"
         data-testid="storage-capacity"
         data-state={capacity.state}
       >
-        <p className="flex items-baseline gap-2 text-2xl font-semibold tabular-nums">
-          <HardDrive aria-hidden="true" className="size-5 self-center text-primary" />
+        <p className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight tabular-nums">
           {gb(capacity.total)}{" "}
           <span className="text-base font-normal text-muted-foreground">
             / {gb(capacity.maxTotalBytes, 0)}
@@ -56,7 +63,7 @@ export function StorageCapacityCard({ capacity }: { readonly capacity: StorageCa
           aria-valuemax={100}
           aria-valuenow={Math.round(percent)}
           aria-valuetext={`%${percentLabel} kullanıldı`}
-          className="h-3 overflow-hidden rounded-full bg-muted"
+          className="h-2.5 overflow-hidden rounded-full bg-muted"
         >
           <svg aria-hidden="true" className="block h-full w-full">
             <rect width={`${percent}%`} height="100%" rx="6" className={tone} />

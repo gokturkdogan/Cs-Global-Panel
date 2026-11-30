@@ -1,6 +1,14 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Download, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileWarning,
+  Loader2,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
 
@@ -218,7 +226,13 @@ export default function PdfViewer({ url, sizeBytes, downloadUrl, title }: Props)
 
   if (status === "error") {
     return (
-      <div className="grid place-items-center gap-4 p-6 text-center" data-testid="pdf-viewer-error">
+      <div className="grid place-items-center gap-4 p-8 text-center" data-testid="pdf-viewer-error">
+        <span
+          aria-hidden="true"
+          className="inline-flex size-12 items-center justify-center rounded-2xl bg-destructive-soft text-destructive-strong"
+        >
+          <FileWarning className="size-6" />
+        </span>
         <p role="alert" className="max-w-sm text-base text-foreground">
           {errorMessage}
         </p>
@@ -348,15 +362,19 @@ export default function PdfViewer({ url, sizeBytes, downloadUrl, title }: Props)
           </Button>
         </div>
       </div>
-      <div ref={frameRef} className="min-h-0 flex-1 overflow-auto bg-muted p-3">
+      <div ref={frameRef} className="min-h-0 flex-1 overflow-auto bg-[#e8ecf3] p-3 sm:p-5">
         {status === "loading" ? (
-          <p className="p-6 text-center text-sm text-muted-foreground" role="status">
+          <p
+            className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground"
+            role="status"
+          >
+            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
             {messages.viewer.loading}
           </p>
         ) : null}
         <canvas
           ref={canvasRef}
-          className={`mx-auto block rounded-sm bg-white shadow-md ${status === "ready" ? "" : "hidden"}`}
+          className={`mx-auto block rounded-sm bg-white shadow-lg ${status === "ready" ? "" : "hidden"}`}
           role="img"
           aria-label={messages.viewer.pageImage(title, page)}
           data-testid="pdf-viewer-canvas"

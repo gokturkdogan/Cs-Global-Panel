@@ -1,7 +1,8 @@
-import { ShieldCheck } from "lucide-react";
+import { LockKeyhole } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { SecureLinkIllustration } from "@/components/illustrations/illustrations";
 import { LinkEntryForm } from "@/features/customer-portal/components/link-entry-form";
 import { messages } from "@/lib/messages";
 import { isAccessTokenShape } from "@/server/customer-session/access";
@@ -29,20 +30,22 @@ export default async function LinkEntryPage({ params }: PageProps<"/b/[token]">)
   return (
     <section
       aria-labelledby="link-entry-title"
-      className="grid justify-items-center gap-4 rounded-xl border bg-card px-5 py-8 text-center shadow-xs"
+      className="cs-enter grid justify-items-center gap-4 rounded-3xl border bg-card px-5 py-10 text-center shadow-sm sm:px-8"
       data-portal-state="entry"
     >
-      <span
-        aria-hidden="true"
-        className="inline-flex size-12 items-center justify-center rounded-full bg-primary-light text-primary-dark"
+      <SecureLinkIllustration className="w-36" />
+      <h1
+        id="link-entry-title"
+        className="text-2xl leading-8 font-semibold tracking-tight text-foreground"
       >
-        <ShieldCheck className="size-6" />
-      </span>
-      <h1 id="link-entry-title" className="text-2xl leading-8 font-semibold text-foreground">
         {messages.portal.entryTitle}
       </h1>
       <p className="max-w-md text-base text-muted-foreground">{messages.portal.entryDescription}</p>
       <LinkEntryForm token={token} />
+      <p className="flex items-center gap-1.5 text-xs text-subtle-foreground">
+        <LockKeyhole aria-hidden="true" className="size-3.5" />
+        {messages.portal.entrySafety}
+      </p>
     </section>
   );
 }

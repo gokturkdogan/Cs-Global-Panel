@@ -4,9 +4,58 @@
 > Uygulama: Tailwind CSS v4 (CSS-first `@theme` token'ları) + shadcn/ui bileşenleri + Lucide ikonları. Token'lar `src/app/globals.css` içinde tanımlandı (PHASE 01 — §1.3, D-049).
 > Logo: gerçek kurumsal kimlik sağlanana kadar **metin logo** — "CS Global" (Primary Dark, 600 ağırlık). Rastgele logo tasarlanmaz (OD-15).
 
-> **PHASE 13.1 (geçerli standart):** Aşağıdaki §0 güncel tasarım sistemidir. §1–§17 önceki fazların kayıtlarıdır; §0 ile çelişen değerler (palet, gölge, başlık boyutları, native select/tarih) §0 ile **Superseded**.
+> **PHASE 13.2 (geçerli standart):** Aşağıdaki §00 güncel görsel kimliktir (Product Owner görsel onayı bekliyor — D-161 Proposed). §0 (PHASE 13.1) form bileşenleri, tablo ve doğrulama kuralları için geçerliliğini korur; §00 ile çelişen değerleri (palet, kabuk, kart köşesi/gölgesi, düzen) **Superseded**. §1–§17 önceki fazların kayıtlarıdır.
 
-## 0. PHASE 13.1 — Tasarım sistemi (güncel)
+## 00. PHASE 13.2 — Görsel kimlik, SVG ve görsel statü sistemi (güncel)
+
+### 00.1 Yön
+Değerlendirilen üç yön: **A Premium CRM** (ferah tablolar, güçlü tipografi), **B Modern Executive** (karakterli lacivert kabuk, katmanlı yüzeyler), **C Visual Journey** (SVG ikonlar, ilerleme göstergeleri, illüstrasyonlar). Seçim: **B + C, A'nın tablo disipliniyle** — lacivert kabuk ve kahraman yüzeyleri kimliği taşır; içerik alanı açık, ferah ve tablo odaklı kalır; ilerleme ve durum SVG ile anlatılır. İlke: *görsel netlik, premium estetik, anlamlı etkileşim, en az karmaşa*.
+
+### 00.2 Renk (`globals.css`, ölçülmüş kontrast)
+| Grup | Token | Not |
+|---|---|---|
+| Kabuk | `--ink` #0b1533 · `--ink-raised` #14214a · `--ink-muted` #c7d0ea (11.7:1) · `--ink-accent` #7aa2ff (7.2:1) · `.cs-ink-surface` (çok hafif radyal ışık) | Sidebar, giriş paneli, portal karşılama |
+| Zemin | `--background` #f5f7fb · `--card` #fff · `--muted` #eff2f7 · `.cs-tint-surface` | Mavi tonlu kırık beyaz |
+| Metin | `--foreground` #0f1a36 · `--muted-foreground` #475467 (7.2:1) · `--subtle-foreground` #667085 (4.6:1) | |
+| Vurgu | `--primary` #2b54e0 (6.1:1) · hover #1f45c9 · `--primary-light` #eef2ff · `--primary-dark` #1a2f86 | Tek birincil eylem rengi |
+| Durum | info #175cd3/#eff6ff · processing #5b3fd1/#f4f2ff · success #027a48/#ecfdf3 · warning #b54708/#fff8eb · destructive #b42318/#fef3f2 (≥ 5.1:1) | §00.4 anlam tablosu |
+| Dekoratif | `--teal` #14b8a6 · `--teal-soft` | Yalnızca illüstrasyon/işaret |
+
+### 00.3 Tipografi, köşe, gölge, hareket
+Sayfa başlığı 28px semibold `tracking-tight`; üst etiket (eyebrow) 11–12px büyük harf `tracking-[0.08em]`; bölüm başlığı 15–16px semibold; sayaç 32px tabular. Köşe: alan/düğme 8px, satır içi kutu 12px, kart 16px (`rounded-2xl`), portal kartı 24px (`rounded-3xl`), rozet hap (`rounded-full`). Gölge: `shadow-sm` kart, `shadow-md` açılır panel, `shadow-lg` pencere/kahraman. Hareket 120/180/240ms; `.cs-enter` (yükselerek beliriş), `.cs-skeleton` (ışıltı), menü/pencere/çekmece geçişleri; sürekli dekoratif animasyon yok; `prefers-reduced-motion` hepsini sıfırlar.
+
+### 00.4 Görsel statü sistemi (`src/components/ui/tone.ts`, `features/applications/components/status-visuals.tsx`)
+Tek eşleme: her statü → Türkçe etiket + ikon + ton; rozet, karo, liste, aşama göstergesi, zaman çizelgesi ve portal aynı eşlemeyi kullanır (renk tek başına anlam taşımaz).
+| Anlam | Ton | Başvuru | Evrak |
+|---|---|---|---|
+| Henüz yok | nötr | Evrak Bekleniyor (FileClock) | Yüklenmedi (FileUp) |
+| Elimizde / incelemede | info (mavi) | İncelemede (FileSearch) | Yüklendi (FileCheck2), İnceleme Bekliyor (FileSearch) |
+| CS Global işlemde | processing (mor) | Başvuru İşlemde (Stamp) | — |
+| Müşteriden işlem gerekli | warning (amber) | Düzeltme Bekleniyor (FilePen) | Düzeltme Gerekli (FilePen) |
+| Onay / tamam | success (yeşil) | Evraklar Onaylandı (ShieldCheck), Süreç Tamamlandı (BadgeCheck) | Onaylandı (CircleCheck) |
+| İptal | destructive | İptal Edildi (Ban) | — |
+Not: "Yüklendi" artık yeşil değil mavidir (onayla karışmasın).
+
+### 00.5 SVG dili
+İkonlar Lucide (tek kütüphane) + kütüphanede olmayan alan ikonu olarak özel `PassportIcon`; tümü 24 ızgara, 1.75 çizgi (`svg.lucide` kuralı), yuvarlak uç. Evrak **tür** ikonu (`DocumentKindIcon`, başlıktaki anahtar kelimeden — yalnızca görsel) ile **statü** ikonu ayrıdır. İllüstrasyonlar `src/components/illustrations/illustrations.tsx`: 160×120 ızgara, yumuşak zemin şekli, beyaz gövde, lacivert/mavi çizgi, tek vurgu; giriş, portal karşılama, boş liste/arama/evrak, yükleme alanı, tamamlanma, bağlantı ara sayfası, erişim hatası, 404. Hepsi yerel, statik, `aria-hidden`; satır içi stil, script, olay niteliği, harici kaynak yok (CSP değişmedi).
+
+### 00.6 İlerleme göstergeleri
+- **Başvuru yolculuğu** (`application-journey.tsx`): personel detayı ve portal aynı bileşen + aynı model (BR §11.1 `processProgress`); 5 aşama, SVG ikonlu düğümler, bağlantı çizgileri; dar ekranda dikey zaman çizelgesi (portal <640px, personel <768px). Aktif aşama `aria-current="step"` + hale; düzeltmede amber; `DOCUMENTS_APPROVED`'da aktif aşama yok ("Sıradaki"); iptalde gösterge yerine bilgi kartı. Sayaç yalnızca tamamlanan aşama sayısı ("5 aşamadan N tamamlandı"); `progressbar` rolü kullanılmaz. Tıklanamaz, statü değiştirmez.
+- **Evrak ilerlemesi** (`documentBreakdown` + `documentCompletion`): yükleme yüzdesi (halka + erişilebilir `progressbar`, BR-111/113) ile onay sayısı (BR-112) ayrı; segmentli döküm onaylı / yüklendi-incelemede / düzeltme / yüklenmedi (zorunlu evraklar; isteğe bağlı ayrı sayılır). Zorunlu evrak yoksa yüzde yok (BR-114); toplam 0 ise çubuk çizilmez.
+- **Panel dağılımı**: yalnızca mevcut dört sayaçtan ("Diğer" = toplam − üçü); yeni sorgu yok.
+- **Yükleme kuyruğu**: dosya satırı (PDF karosu, ad, boyut, aşama, gerçek yüzde) + kuyruk özeti segmentleri (yüklendi / işleniyor / tamamlanamadı / sırada) — yalnızca kuyruktaki gerçek aşamalar.
+
+### 00.7 Düzen
+- **Kabuk**: lacivert sidebar (metin logo — OD-15, amblem yok + "Çalışma alanı" grubu + etkin öğe sol çubuğu + hesap kutusu), açık üst bar, içerik `max-w-[90rem]`.
+- **Genel Bakış**: tek sayaç şeridi (4 hücre + durum dağılımı), avatarlı son başvurular, sıralı inceleme kuyruğu, depolama.
+- **Başvuru detayı**: kahraman başlık (statü karosu, numara `h1`, müşteri · hizmet, özet ızgarası) → süreç ve işlemler (yolculuk + personel açıklaması + işlem düğmeleri; ileri geçiş birincil, geri alma/düzeltme ikincil, iptal ikincil-yıkıcı) → iki sütun: evrak çalışma alanı (ilerleme özeti + evrak satırları), zaman çizelgeli geçmiş, yorumlar | müşteri, bağlantı, iç notlar, tehlikeli işlemler.
+- **Portal**: lacivert karşılama (özet + yolculuk illüstrasyonu), durum mesajı, "Şimdi ne yapmalıyım?" kartı (sayfa içi bağlantı; yalnızca mevcut veriden), süreç, evrak ilerlemesi, evrak kartları (tür ikonu, statü, düzeltme talebi kutusu, dosya satırı, yükleme alanı), gönderim, mesajlar, zaman çizelgesi, iletişim. `max-w-3xl`.
+- **Giriş**: geniş ekranda lacivert marka paneli + illüstrasyon; dar ekranda yalnızca form.
+
+### 00.8 Doğrulama
+`VISUAL_STAGE=before|after VISUAL_PHASE=phase-13.2 pnpm visual:isolated` (varsayılan faz `phase-13.2`; çıktı `screenshots/phase-13.2/`, git dışı). Birim: `tests/unit/visual-status.test.tsx`.
+
+## 0. PHASE 13.1 — Tasarım sistemi (form bileşenleri için geçerli; görsel değerler §00 ile Superseded)
 
 ### 0.1 İlke
 "En yüksek kullanılabilirlik, en düşük görsel karmaşa": nötr soğuk gri yüzeyler, tek baskın kurumsal mavi, durum renkleri yalnızca anlam için. Kart içinde kart, dekoratif gradyan/cam efekti, her metni rozet yapmak, gereksiz gölge yok. Bilgi hiyerarşisi boşluk ve tipografiyle kurulur.

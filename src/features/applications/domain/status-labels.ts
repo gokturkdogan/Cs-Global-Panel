@@ -1,3 +1,4 @@
+import type { Tone } from "@/components/ui/tone";
 import type { ApplicationStatus } from "@/config/statuses";
 
 /**
@@ -5,7 +6,7 @@ import type { ApplicationStatus } from "@/config/statuses";
  * Tek kaynak: UI'da statü etiketi/rengi elle yazılmaz. `satisfies Record<…>` her statünün eşlendiğini
  * derleme zamanında zorunlu kılar (yeni statü eklenirse tip hatası verir).
  */
-export type StatusTone = "neutral" | "info" | "warning" | "success" | "processing" | "destructive";
+export type StatusTone = Tone;
 
 export type StatusPresentation = { readonly label: string; readonly tone: StatusTone };
 
@@ -22,3 +23,17 @@ export const APPLICATION_STATUS_PRESENTATION = {
 export function presentApplicationStatus(status: ApplicationStatus): StatusPresentation {
   return APPLICATION_STATUS_PRESENTATION[status];
 }
+
+/**
+ * Personel arayüzünde statünün kısa açıklaması (PHASE 13.2): "şimdi ne bekleniyor?" sorusuna yanıt.
+ * Yalnızca STATE_TRANSITIONS §1.3 davranışlarını özetler; yeni kural içermez.
+ */
+export const APPLICATION_STATUS_STAFF_HINT = {
+  AWAITING_DOCUMENTS: "Müşterinin evrakları yükleyip incelemeye göndermesi bekleniyor.",
+  UNDER_REVIEW: "Evraklar incelemenizi bekliyor; her evrak için onay veya düzeltme kararı verin.",
+  REVISION_REQUIRED: "Müşteriden düzeltilmiş evraklar bekleniyor.",
+  DOCUMENTS_APPROVED: "Evraklar onaylandı; başvuru işleme alınmaya hazır.",
+  IN_PROCESS: "Başvuru işlemleri CS Global tarafından yürütülüyor.",
+  COMPLETED: "Danışmanlık süreci tamamlandı; panel salt okunur.",
+  CANCELLED: "Başvuru iptal edildi; panel salt okunur. Gerekirse gerekçeyle yeniden açılabilir.",
+} as const satisfies Record<ApplicationStatus, string>;
