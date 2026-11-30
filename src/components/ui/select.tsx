@@ -51,7 +51,7 @@ function SelectContent({
         sideOffset={4}
         collisionPadding={8}
         className={cn(
-          "menu-panel relative z-(--z-popover) max-h-[min(var(--radix-select-content-available-height),20rem)] min-w-(--radix-select-trigger-width) max-w-[calc(100vw-1rem)] overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-md",
+          "menu-panel relative z-(--z-popover) max-h-[min(var(--radix-select-content-available-height),22rem)] min-w-(--radix-select-trigger-width) max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg",
           className,
         )}
         {...props}
@@ -64,7 +64,7 @@ function SelectContent({
          * gerektirir (`unsafe-inline` yok — D-064): belgenin nonce'u `CspNonce` ile `get-nonce`'a verilir
          * (D-071) ve buradan aktarılır.
          */}
-        <SelectPrimitive.Viewport nonce={getNonce()} className="p-1">
+        <SelectPrimitive.Viewport nonce={getNonce()} className="grid gap-0.5 p-1.5">
           {children}
         </SelectPrimitive.Viewport>
         <SelectPrimitive.ScrollDownButton className="flex h-6 items-center justify-center text-subtle-foreground">
@@ -84,13 +84,13 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-9 cursor-pointer items-center rounded-md py-2 pr-8 pl-2.5 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted data-[state=checked]:font-medium",
+        "relative flex min-h-9 cursor-pointer items-center rounded-lg py-2 pr-9 pl-2.5 text-sm outline-none select-none transition-colors duration-(--duration-fast) data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted data-[state=checked]:bg-primary-light/70 data-[state=checked]:font-medium data-[state=checked]:text-primary-dark",
         className,
       )}
       {...props}
     >
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-      <SelectPrimitive.ItemIndicator className="absolute right-2 inline-flex items-center text-primary">
+      <SelectPrimitive.ItemIndicator className="absolute right-2.5 inline-flex items-center text-primary">
         <Check aria-hidden="true" className="size-4" />
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>
@@ -101,7 +101,22 @@ export type SelectOption = {
   readonly value: string;
   readonly label: string;
   readonly disabled?: boolean;
+  /** Etiketin önündeki dekoratif işaret (ikon / renk noktası); seçiliyken tetikleyicide de görünür. */
+  readonly icon?: React.ReactNode;
 };
+
+/** Seçenek içeriği: işaret + etiket (erişilebilir ad yalnızca etikettir; işaret `aria-hidden` olmalı). */
+function OptionLabel({ option }: { readonly option: SelectOption | undefined }) {
+  if (!option) return null;
+  return option.icon ? (
+    <span className="flex min-w-0 items-center gap-2">
+      {option.icon}
+      <span className="truncate">{option.label}</span>
+    </span>
+  ) : (
+    option.label
+  );
+}
 
 /** Radix öğe değeri boş olamaz; "Tümü" gibi boş değerli seçenek bu iç değere eşlenir. */
 const EMPTY = "__empty__";
@@ -119,6 +134,8 @@ type SelectFieldProps = {
   /** Form alanı adı: değer (boş seçenek dahil) birebir gizli `input` ile gönderilir. */
   readonly name?: string;
   readonly placeholder?: string;
+  /** Tetikleyicide değerden önce gösterilen sabit içerik (ör. ikon + "Durum"). */
+  readonly leading?: React.ReactNode;
   readonly disabled?: boolean;
   readonly className?: string;
   readonly "aria-invalid"?: boolean;
@@ -140,6 +157,7 @@ export function SelectField({
   defaultValue,
   name,
   placeholder = "Seçin",
+  leading,
   disabled,
   className,
   triggerRef,
@@ -177,7 +195,10 @@ export function SelectField({
             className,
           )}
         >
-          <span>{selected?.label ?? placeholder}</span>
+          <span className={leading ? "flex min-w-0 flex-1 items-center gap-2" : undefined}>
+            {leading}
+            {selected ? <OptionLabel option={selected} /> : placeholder}
+          </span>
           <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-subtle-foreground" />
         </button>
         {hidden}
@@ -204,12 +225,19 @@ export function SelectField({
           aria-label={aria["aria-label"]}
           data-testid={testId}
         >
-          <SelectPrimitive.Value placeholder={placeholder} />
+          {leading ? (
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              {leading}
+              <SelectPrimitive.Value placeholder={placeholder} />
+            </span>
+          ) : (
+            <SelectPrimitive.Value placeholder={placeholder} />
+          )}
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (
             <SelectItem key={option.value} value={toItem(option.value)} disabled={option.disabled}>
-              {option.label}
+              <OptionLabel option={option} />
             </SelectItem>
           ))}
         </SelectContent>

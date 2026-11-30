@@ -79,6 +79,17 @@ export async function listApplications(
   const conditions: (SQL | undefined)[] = [visible, searchCondition(query.q)];
   if (query.status !== "ALL") conditions.push(eq(applications.status, query.status));
   if (query.serviceKey !== "") conditions.push(eq(applications.serviceKey, query.serviceKey));
+  // Oluşturulma aralığı: Europe/Istanbul takvim günleri, uçlar dahil (parametreli; `created_at` indeksli).
+  if (query.createdFrom) {
+    conditions.push(
+      sql`${applications.createdAt} >= (${query.createdFrom}::date)::timestamp AT TIME ZONE 'Europe/Istanbul'`,
+    );
+  }
+  if (query.createdTo) {
+    conditions.push(
+      sql`${applications.createdAt} < (${query.createdTo}::date + 1)::timestamp AT TIME ZONE 'Europe/Istanbul'`,
+    );
+  }
   const where = and(...conditions);
 
   const [counted] = await db

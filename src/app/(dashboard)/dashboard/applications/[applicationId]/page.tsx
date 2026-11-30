@@ -247,7 +247,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
               </JourneyCancelled>
             ) : (
               <>
-                <JourneyMeter status={application.status} />
+                <JourneyMeter status={application.status} compact />
                 <JourneyTrack status={application.status} layout="staff" />
               </>
             )}

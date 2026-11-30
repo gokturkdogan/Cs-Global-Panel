@@ -50,6 +50,31 @@ const HORIZONTAL = {
   },
 } as const;
 
+/**
+ * Boyut: portal (müşteri, mobile-first) adım altı durum metniyle geniş; personel detayı kompakt — durum
+ * renk + ikon + `aria-current` ile anlaşılır, adım altı metin yok (D-164 ek 9).
+ */
+const SIZE = {
+  portal: {
+    node: "size-11",
+    icon: "size-5",
+    vLine: "top-12 left-[1.3125rem]",
+    hLine: "top-[1.3125rem] right-[calc(50%+1.75rem)] left-[calc(-50%+1.75rem)]",
+    text: "gap-0.5 pt-1.5",
+    label: "text-[0.9375rem] leading-snug font-semibold",
+    stateText: true,
+  },
+  staff: {
+    node: "size-9",
+    icon: "size-4",
+    vLine: "top-10 left-[1.125rem]",
+    hLine: "top-[1.125rem] right-[calc(50%+1.5rem)] left-[calc(-50%+1.5rem)]",
+    text: "gap-0 pt-1",
+    label: "text-xs leading-snug font-medium",
+    stateText: false,
+  },
+} as const;
+
 export type JourneySummary =
   | { readonly kind: "cancelled" }
   | {
@@ -89,6 +114,7 @@ export function JourneyTrack({
   const progress = processProgress(status);
   if (progress.kind === "cancelled") return null;
   const h = HORIZONTAL[layout];
+  const size = SIZE[layout];
   return (
     <ol className={cn("grid", h.list)} data-testid="process-steps">
       {progress.steps.map((step, index) => {
@@ -109,7 +135,8 @@ export function JourneyTrack({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "absolute top-10 bottom-1 left-[1.125rem] w-0.5 rounded-full",
+                  "absolute bottom-1 w-0.5 rounded-full",
+                  size.vLine,
                   h.vertical,
                   progress.steps[index + 1]!.state !== "upcoming"
                     ? "bg-success"
@@ -122,7 +149,8 @@ export function JourneyTrack({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "absolute top-[1.125rem] right-[calc(50%+1.5rem)] left-[calc(-50%+1.5rem)] h-0.5 rounded-full",
+                  "absolute h-0.5 rounded-full",
+                  size.hLine,
                   h.horizontal,
                   reached
                     ? step.state === "done"
@@ -137,7 +165,7 @@ export function JourneyTrack({
             <span
               aria-hidden="true"
               className={cn(
-                "relative z-[1] inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,box-shadow] duration-(--duration-slow)",
+                "relative z-[1] inline-flex shrink-0 items-center justify-center rounded-full transition-[background-color,box-shadow] duration-(--duration-slow)",
                 step.state === "done" && "bg-success text-white shadow-xs",
                 step.state === "current" &&
                   (revisionHere
@@ -145,26 +173,48 @@ export function JourneyTrack({
                     : "cs-step-current bg-primary text-primary-foreground"),
                 step.state === "upcoming" &&
                   "border-2 border-dashed border-border-strong bg-card text-subtle-foreground",
+                size.node,
               )}
             >
               {step.state === "done" ? (
-                <Check className="size-4" strokeWidth={2.5} />
+                <Check className={size.icon} strokeWidth={2.5} />
               ) : revisionHere ? (
-                <FilePen className="size-4" />
+                <FilePen className={size.icon} />
               ) : (
-                <Icon className="size-4" />
+                <Icon className={size.icon} />
               )}
             </span>
-            <span className="grid min-w-0 gap-0 pt-1">
+            <span className={cn("grid min-w-0", size.text)}>
               <span
                 className={cn(
-                  "text-xs leading-snug font-medium",
+                  size.label,
                   step.state === "upcoming" ? "text-muted-foreground" : "text-foreground",
-                  step.state === "current" && revisionHere && "text-warning-strong",
+                  !size.stateText && revisionHere && "text-warning-strong",
                 )}
               >
                 {step.label}
               </span>
+              {size.stateText ? (
+                <span
+                  className={cn(
+                    "text-sm",
+                    step.state === "done" && "text-success-strong",
+                    step.state === "current" &&
+                      (revisionHere
+                        ? "font-medium text-warning-strong"
+                        : "font-medium text-primary"),
+                    step.state === "upcoming" && "text-subtle-foreground",
+                  )}
+                >
+                  {step.state === "done"
+                    ? "Tamamlandı"
+                    : step.state === "current"
+                      ? revisionHere
+                        ? "Düzeltme bekleniyor"
+                        : "Devam ediyor"
+                      : "Sırada"}
+                </span>
+              ) : null}
             </span>
           </li>
         );
@@ -178,20 +228,67 @@ export function JourneyTrack({
  * çizer (yarım/tahmini değer yok) ve dekoratiftir; metin aynı bilgiyi taşır. `progressbar` rolü kullanılmaz:
  * müşteri portalındaki tek ilerleme çubuğu evrak yükleme ilerlemesidir (karışmasın diye).
  */
-export function JourneyMeter({ status }: { readonly status: ApplicationStatus }) {
+export function JourneyMeter({
+  status,
+  compact = false,
+}: {
+  readonly status: ApplicationStatus;
+  /** Personel detayı: yalnızca "N/5 aşama tamamlandı" + ince çubuk (D-164 ek 9). */
+  readonly compact?: boolean;
+}) {
   const summary = journeySummary(status);
   if (summary.kind === "cancelled") return null;
   const percent = (summary.done * 100) / summary.total;
-  return (
-    <div className="grid gap-1.5">
-      <p className="text-xs text-subtle-foreground tabular-nums">
-        {summary.done}/{summary.total} aşama tamamlandı
-      </p>
-      <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-muted">
-        <svg className="block h-full w-full">
-          <rect width={`${percent}%`} height="100%" rx="2" className="fill-success" />
-        </svg>
+  const bar = (
+    <div
+      aria-hidden="true"
+      className={cn("overflow-hidden rounded-full bg-muted", compact ? "h-1" : "h-1.5")}
+    >
+      <svg className="block h-full w-full">
+        <rect
+          width={`${percent}%`}
+          height="100%"
+          rx={compact ? "2" : "3"}
+          className="fill-success"
+        />
+      </svg>
+    </div>
+  );
+  if (compact) {
+    return (
+      <div className="grid gap-1.5">
+        <p className="text-xs text-subtle-foreground tabular-nums">
+          {summary.done}/{summary.total} aşama tamamlandı
+        </p>
+        {bar}
       </div>
+    );
+  }
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+        <p className="text-muted-foreground">
+          {summary.focus === null ? (
+            <span className="font-medium text-success-strong">Tüm aşamalar tamamlandı</span>
+          ) : (
+            <>
+              {summary.focusIsCurrent ? "Şu anki aşama: " : "Sıradaki aşama: "}
+              <span
+                className={cn(
+                  "font-semibold",
+                  summary.revision ? "text-warning-strong" : "text-foreground",
+                )}
+              >
+                {summary.focus}
+              </span>
+            </>
+          )}
+        </p>
+        <p className="text-subtle-foreground tabular-nums">
+          {summary.total} aşamadan {summary.done} tamamlandı
+        </p>
+      </div>
+      {bar}
     </div>
   );
 }

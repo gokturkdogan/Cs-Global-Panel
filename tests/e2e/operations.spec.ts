@@ -67,19 +67,11 @@ async function requestDeletionInDb(
   }
 }
 
-async function addNote(page: Page, text: string) {
-  const form = page.getByTestId("internal-note-form");
-  await form.getByRole("textbox").fill(text);
-  await form.getByRole("button", { name: "Not Ekle" }).click();
-  await expect(form.getByRole("status")).toContainText("Not eklendi.");
-  await expect(page.getByTestId("internal-note-list")).toContainText(text);
-}
-
 test.describe("PHASE 10 operasyonlar (izole veritabanı)", () => {
   test.skip(!isolated || !sessionsAvailable, ISOLATION_SKIP_REASON);
   test.describe.configure({ timeout: 90_000 });
 
-  test("S16: şirket içi not müşteri HTML/RSC yanıtlarında yoktur; müşteri cihazında görünmez", async ({
+  test("S16: şirket içi not müşteri HTML/RSC yanıtlarında yoktur; not bölümü şimdilik personel detayında da yok", async ({
     page,
     browser,
     runtimeDb,
@@ -91,13 +83,17 @@ test.describe("PHASE 10 operasyonlar (izole veritabanı)", () => {
     });
     const sentinel = `INTERNAL_NOTE_PRIVATE_SENTINEL_${randomUUID().slice(0, 8)}`;
 
-    await page.goto(`/dashboard/applications/${app.applicationId}`);
-    await expect(page.getByTestId("internal-notes")).toContainText(
-      "Yalnızca şirket personeli tarafından görülebilir.",
+    // D-164 ek 6: not bölümü detay sayfasından kaldırıldı (bileşen/action korunur). Not veritabanında olsa
+    // da personel detayı okumaz/göstermez; müşteri yolunda hiç sorgulanmaz.
+    await runtimeDb.query(
+      "INSERT INTO application_internal_notes (application_id, body, author_user_id) VALUES ($1, $2, $3)",
+      [app.applicationId, `${sentinel}\nGüncel iş sözleşmesi bekleniyor.`, admin.userId],
     );
-    await expect(page.getByTestId("internal-notes")).not.toContainText("henüz şirket içi not");
-    await addNote(page, `${sentinel}\nGüncel iş sözleşmesi bekleniyor.`);
-    await shot(page, testInfo, "staff-internal-notes");
+    await page.goto(`/dashboard/applications/${app.applicationId}`);
+    await expect(page.getByTestId("application-summary")).toBeVisible();
+    await expect(page.getByTestId("internal-notes")).toHaveCount(0);
+    await expect(page.getByTestId("internal-note-form")).toHaveCount(0);
+    expect(await page.content()).not.toContain(sentinel);
 
     // Müşteri: ayrı tarayıcı bağlamı; tüm belge ve RSC/fetch yanıt gövdeleri taranır.
     const customer = await newPage(browser, testInfo);

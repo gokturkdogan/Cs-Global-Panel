@@ -22,13 +22,18 @@ type PageProps = { searchParams: Promise<Record<string, string | string[] | unde
 const single = (value: string | string[] | undefined) =>
   typeof value === "string" ? value : undefined;
 
-/** Başvuru listesi — iki hesap için aynı (OD-24). Arama metni URL'de değil (bkz. ApplicationsBrowser). */
+/**
+ * Başvuru listesi — iki hesap için aynı (OD-24). URL'de yalnızca kişisel veri içermeyen filtreler (durum,
+ * hizmet, oluşturulma tarihi aralığı, sayfa); arama metni URL'de değil (bkz. ApplicationsBrowser).
+ */
 export default async function ApplicationsPage({ searchParams }: PageProps) {
   await requireStaff();
   const raw = await searchParams;
   const filters = applicationListFiltersSchema.parse({
     status: single(raw.status),
     serviceKey: single(raw.serviceKey),
+    createdFrom: single(raw.from),
+    createdTo: single(raw.to),
     page: single(raw.page),
     pageSize: single(raw.pageSize),
   });

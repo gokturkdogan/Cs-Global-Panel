@@ -67,12 +67,19 @@ describe("başvuru yolculuğu (stepper)", () => {
     expect(html).toContain("Evrak İnceleme");
   });
 
-  it("düzeltme: 2. aşama aktif (cs-step-warning) + amber metin; sonraki aşamalar tamamlanmış görünmez", () => {
+  it("düzeltme: 2. aşama aktif + 'Düzeltme bekleniyor'; sonraki aşamalar tamamlanmış görünmez", () => {
     const html = renderToStaticMarkup(<JourneyTrack status="REVISION_REQUIRED" layout="portal" />);
     expect(count(html, 'data-state="done"')).toBe(1);
-    // Durum metni kaldırıldı; renk sınıfı ve ikon (FilePen) düzeltme modunu gösterir.
-    expect(html).toContain("cs-step-warning");
+    expect(html).toContain("Düzeltme bekleniyor");
     expect(count(html, 'data-state="upcoming"')).toBe(3);
+  });
+
+  it("personel düzeni kompakt: adım altı durum metni yok; düzeltme amber düğüm + aria-current ile", () => {
+    const html = renderToStaticMarkup(<JourneyTrack status="REVISION_REQUIRED" layout="staff" />);
+    expect(html).toContain("cs-step-warning");
+    expect(html).not.toContain("Düzeltme bekleniyor");
+    expect(html).not.toContain("Sırada"); // ("Tamamlandı" 5. adımın adında geçer)
+    expect(count(html, 'aria-current="step"')).toBe(1);
   });
 
   it("evraklar onaylandı: aktif aşama yok (sahte ilerleme yok), sıradaki aşama gösterilir", () => {
@@ -107,10 +114,16 @@ describe("başvuru yolculuğu (stepper)", () => {
 
   it("sayaç metni ve çubuk yalnızca tamamlanan aşama sayısını taşır; progressbar rolü yok", () => {
     const html = renderToStaticMarkup(<JourneyMeter status="AWAITING_DOCUMENTS" />);
-    // Kompakt format: "N/5 aşama tamamlandı"
-    expect(html).toContain("1/5 aşama tamamlandı");
+    expect(html).toContain("5 aşamadan 1 tamamlandı");
     expect(html).toContain('width="20%"');
     expect(html).not.toContain("progressbar");
+    expect(renderToStaticMarkup(<JourneyMeter status="COMPLETED" />)).toContain(
+      "Tüm aşamalar tamamlandı",
+    );
+    // Personel detayı: kompakt sayaç.
+    const compact = renderToStaticMarkup(<JourneyMeter status="AWAITING_DOCUMENTS" compact />);
+    expect(compact).toContain("1/5 aşama tamamlandı");
+    expect(compact).not.toContain("Şu anki aşama");
   });
 });
 

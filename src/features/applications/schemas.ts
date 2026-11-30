@@ -98,6 +98,19 @@ export const accessLinkMutationSchema = z
   .object({ applicationId: id, expectedActiveTokenId: id.nullable() })
   .strict();
 
+/**
+ * Oluşturulma tarihi filtresi: `yyyy-mm-dd` (Europe/Istanbul takvim günü, uçlar dahil). Kişisel veri
+ * değildir → URL'de taşınabilir (`from`, `to`). Geçersiz/var olmayan gün reddedilir.
+ */
+const dayFilter = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const [y, m, d] = value.split("-").map(Number) as [number, number, number];
+    const date = new Date(Date.UTC(y, m - 1, d));
+    return y >= 2000 && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+  });
+
 export const APPLICATION_PAGE_SIZES = [10, 20, 50] as const;
 export const APPLICATION_STATUS_FILTERS = ["ALL", ...APPLICATION_STATUSES] as const;
 
@@ -112,6 +125,8 @@ export const applicationListFiltersSchema = z.object({
       (APPLICATION_PAGE_SIZES as readonly number[]).includes(value),
     )
     .catch(20),
+  createdFrom: dayFilter.optional().catch(undefined),
+  createdTo: dayFilter.optional().catch(undefined),
 });
 export type ApplicationListFilters = z.output<typeof applicationListFiltersSchema>;
 
@@ -126,6 +141,8 @@ export const applicationSearchSchema = z
     serviceKey: serviceKeyFilter,
     page: z.number().int().min(1).max(100_000),
     pageSize: z.union([z.literal(10), z.literal(20), z.literal(50)]),
+    createdFrom: dayFilter.optional(),
+    createdTo: dayFilter.optional(),
   })
   .strict();
 

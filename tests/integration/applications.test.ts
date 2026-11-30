@@ -460,6 +460,49 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
     );
   });
 
+  it("oluşturulma tarihi aralığı: Europe/Istanbul gün sınırları dahil; diğer filtre ve aramayla birlikte", async () => {
+    const unique = tag();
+    // Yerel gün sınırları (UTC+3): 10 Mart 00:00 İstanbul = 9 Mart 21:00 UTC.
+    const stamps = [
+      "2026-03-09T20:59:59.999Z", // 9 Mart 23:59 (aralık dışı)
+      "2026-03-09T21:00:00.000Z", // 10 Mart 00:00 (dahil)
+      "2026-03-10T20:59:59.999Z", // 10 Mart 23:59 (dahil)
+      "2026-03-10T21:00:00.000Z", // 11 Mart 00:00 (11 Mart)
+    ];
+    const ids: string[] = [];
+    for (let i = 0; i < stamps.length; i += 1) {
+      const result = await create({
+        lastName: `Tarih${unique}`,
+        email: `t${i}.${unique}@example.invalid`,
+      });
+      if (!result.ok) throw new Error(result.error.code);
+      ids.push(result.data.applicationId);
+      await owner.query("UPDATE applications SET created_at = $2 WHERE id = $1", [
+        result.data.applicationId,
+        stamps[i],
+      ]);
+    }
+    const range = async (createdFrom?: string, createdTo?: string) =>
+      (
+        await listApplications(db, {
+          q: `Tarih${unique}`,
+          status: "ALL",
+          serviceKey: TEST_SERVICE_KEY,
+          page: 1,
+          pageSize: 20,
+          createdFrom,
+          createdTo,
+        })
+      ).items
+        .map((item) => item.id)
+        .sort();
+    expect(await range("2026-03-10", "2026-03-10")).toEqual([ids[1], ids[2]].sort());
+    expect(await range("2026-03-10")).toEqual([ids[1], ids[2], ids[3]].sort());
+    expect(await range(undefined, "2026-03-09")).toEqual([ids[0]]);
+    expect(await range("2026-03-11", "2026-03-10")).toEqual([]); // ters aralık → sonuç yok
+    expect(await range()).toEqual([...ids].sort());
+  });
+
   it("bağlantı: görüntüleme aynı bağlantıyı verir; iptal, eski onay, yeniden oluşturma, yenileme ve WhatsApp", async () => {
     const created = await create();
     if (!created.ok) throw new Error("setup");

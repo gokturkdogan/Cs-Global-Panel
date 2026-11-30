@@ -7,7 +7,7 @@ import Link from "next/link";
 import { InitialsAvatar } from "@/components/shared/initials-avatar";
 import { Button } from "@/components/ui/button";
 import { table } from "@/components/ui/table-styles";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatTime } from "@/lib/format";
 
 import type { ApplicationListItem } from "../queries";
 import { ApplicationStatusBadge } from "./application-status-badge";
@@ -143,8 +143,13 @@ export function ApplicationTable({ items }: { readonly items: readonly Applicati
                 <td className={`${table.td} whitespace-nowrap`}>
                   <ApplicationStatusBadge status={item.status} />
                 </td>
-                <td className={`${table.td} whitespace-nowrap ${table.secondary} tabular-nums`}>
-                  <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>
+                <td className={`${table.td} whitespace-nowrap tabular-nums`}>
+                  <time dateTime={item.createdAt} title={formatDateTime(item.createdAt)}>
+                    <span className="text-foreground">{formatDate(item.createdAt)}</span>
+                    <span className={`ml-1.5 ${table.secondary}`}>
+                      {formatTime(item.createdAt)}
+                    </span>
+                  </time>
                 </td>
                 <td className={`${table.td} whitespace-nowrap ${LINK_COLUMN}`}>
                   {item.activeTokenId !== null ? (

@@ -477,6 +477,43 @@ describe("başvuru şemaları", () => {
     expect(
       applicationListFiltersSchema.parse({ status: "UNDER_REVIEW", page: "3", pageSize: "50" }),
     ).toMatchObject({ status: "UNDER_REVIEW", page: 3, pageSize: 50 });
+    // Oluşturulma tarihi aralığı (URL `from`/`to`): yalnızca gerçek takvim günü kabul edilir.
+    expect(
+      applicationListFiltersSchema.parse({ createdFrom: "2026-11-01", createdTo: "2026-11-30" }),
+    ).toMatchObject({ createdFrom: "2026-11-01", createdTo: "2026-11-30" });
+    for (const bad of [
+      "2026-02-30",
+      "2026-13-01",
+      "26-11-01",
+      "1999-12-31",
+      "2026-11-01T00:00",
+      "x",
+    ]) {
+      expect(applicationListFiltersSchema.parse({ createdFrom: bad }).createdFrom, bad).toBe(
+        undefined,
+      );
+    }
+    expect(
+      applicationSearchSchema.safeParse({
+        q: "",
+        status: "ALL",
+        serviceKey: "",
+        page: 1,
+        pageSize: 20,
+        createdFrom: "2026-11-01",
+        createdTo: undefined,
+      }).success,
+    ).toBe(true);
+    expect(
+      applicationSearchSchema.safeParse({
+        q: "",
+        status: "ALL",
+        serviceKey: "",
+        page: 1,
+        pageSize: 20,
+        createdFrom: "2026-02-30",
+      }).success,
+    ).toBe(false);
     expect(
       applicationSearchSchema.safeParse({
         q: "x".repeat(101),

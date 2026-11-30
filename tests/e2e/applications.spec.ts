@@ -41,6 +41,8 @@ async function screenshot(page: Page, testInfo: TestInfo, name: string, projects
 /** OD-31: seçilebilir tek katalog hizmeti (VİZE DANIŞMANLIK → Amerika Vizesi → Emekli; 10 evrak). */
 const SERVICE_NAME = "Amerika Vizesi — Emekli";
 const SERVICE_DOCUMENTS = 10;
+/** Amerika Vizesi — Emekli: zorunlu evrak sayısı (katalog). */
+const SERVICE_REQUIRED_DOCUMENTS = 6;
 
 async function selectEmekli(page: Page) {
   await chooseOption(page, page.locator("#application-serviceKey"), "VİZE DANIŞMANLIK");
@@ -131,17 +133,38 @@ test.describe("başvurular — salt okunur", () => {
     await signInAs("employee");
     await page.goto("/dashboard/applications");
     const secret = `Gizli Arama ${tag()}`;
+    // Canlı arama: yazmayı bırakınca kendiliğinden çalışır (düğme yok); ipucu metni yok.
+    await expect(page.getByText("adres çubuğuna yazılmaz")).toHaveCount(0);
     await page.getByRole("searchbox", { name: "Başvuru ara" }).fill(secret);
-    await page.getByRole("button", { name: "Ara" }).click();
     await expect(
       page.getByText(/Aramanıza veya filtrelere uygun başvuru bulunamadı\./),
     ).toBeVisible();
+    await expect(page.getByTestId("active-filters")).toContainText("Arama:");
     expect(page.url()).not.toContain(encodeURIComponent(secret.split(" ")[0]!));
     expect(page.url()).not.toContain("Gizli");
-    await page.getByRole("button", { name: "Temizle" }).click();
+    // Arama sürerken filtre değişimi aynı istekte uygulanır; URL'de yalnızca filtre var.
     await chooseOption(page, page.locator("#filter-status"), "İncelemede");
     await expect(page).toHaveURL(/status=UNDER_REVIEW/);
+    expect(page.url()).not.toContain("Gizli");
+    await page.getByRole("button", { name: "Aramayı temizle" }).click();
+    await expect(page.getByTestId("active-filters")).not.toContainText("Arama:");
     await expect(page.locator("#filter-status")).toContainText("İncelemede");
+
+    // Tarih aralığı: hazır aralık tek tıkla uygulanır; URL'de gün (kişisel veri değil), çip görünür.
+    await page.locator("#filter-created").click();
+    const picker = page.getByTestId("date-range-picker");
+    await expect(picker).toBeVisible();
+    await picker.getByRole("button", { name: "Son 7 gün" }).click();
+    await expect(picker).toBeHidden();
+    await expect(page).toHaveURL(/from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}/);
+    await expect(page.getByTestId("active-filters")).toContainText("Oluşturulma:");
+    // Yenileme filtreleri URL'den geri yükler.
+    await page.reload();
+    await expect(page.locator("#filter-status")).toContainText("İncelemede");
+    await expect(page.getByTestId("active-filters")).toContainText("Oluşturulma:");
+    await page.getByRole("button", { name: "Tümünü temizle" }).click();
+    await expect(page).toHaveURL(/\/dashboard\/applications$/);
+    await expect(page.getByTestId("active-filters")).toHaveCount(0);
   });
 
   test("yeni başvuru formu: yalnızca aktif hizmetler; boş gönderimde Türkçe hatalar (veri yazılmaz)", async ({
@@ -432,7 +455,17 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     await expect(page.getByTestId("application-requirements").getByRole("listitem")).toHaveCount(
       SERVICE_DOCUMENTS,
     );
-    await expect(page.getByTestId("application-requirements")).toContainText("Yüklenmedi");
+    // D-164 ek 8: "Yüklenmedi"/"Zorunlu" rozetleri ve sıra numarası yok; zorunlu evrak yıldızla işaretli.
+    await expect(page.getByTestId("application-requirements")).toContainText(
+      "Henüz dosya yüklenmedi.",
+    );
+    await expect(
+      page
+        .getByTestId("application-requirements")
+        .locator("[data-document-status='NOT_UPLOADED'] [data-document-status]"),
+    ).toHaveCount(0);
+    await expect(page.getByLabel("Zorunlu evrak")).toHaveCount(SERVICE_REQUIRED_DOCUMENTS);
+    await expect(page.getByText("Yıldızlı olanlar zorunludur")).toBeVisible();
     await expect(page.getByTestId("application-history")).toHaveCount(0); // OD-33
     // PHASE 08: personel müşteri adına yükleyebilir (her evrak için bir buton).
     await expect(page.getByRole("button", { name: "Müşteri Adına PDF Yükle" })).toHaveCount(
@@ -545,7 +578,7 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
       `/dashboard/applications?serviceKey=${encodeURIComponent(serviceKey)}&pageSize=10`,
     );
     await expect(page.getByTestId("pagination-summary")).toHaveText("11 kayıt · Sayfa 1 / 2");
-    await page.getByRole("button", { name: "Sonraki" }).click();
+    await page.getByRole("button", { name: "Sonraki sayfa" }).click();
     await expect(page).toHaveURL(/page=2/);
     await expect(page.getByTestId("pagination-summary")).toHaveText("11 kayıt · Sayfa 2 / 2");
     await screenshot(page, testInfo, "application-list-desktop", ["Desktop Chrome"]);
@@ -557,7 +590,7 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
       `k0.${unique}@example.invalid`,
     ]) {
       await page.getByRole("searchbox", { name: "Başvuru ara" }).fill(query);
-      await page.getByRole("button", { name: "Ara" }).click();
+      await page.getByRole("searchbox", { name: "Başvuru ara" }).press("Enter");
       await expect(page.getByTestId("pagination-summary"), query).toHaveText(
         "1 kayıt · Sayfa 1 / 1",
       );

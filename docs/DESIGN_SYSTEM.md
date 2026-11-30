@@ -1,5 +1,7 @@
 # Tasarım Sistemi
 
+> **2026-11-30 (D-165 Proposed):** Başvuru listesi araç çubuğu — tek satır (masaüstü): arama (canlı, içinde yükleniyor/temizle) + "Durum" / "Hizmet" ön ekli seçim kutuları (seçenekler ikon/renkli; etkin filtre `border-primary/40 bg-primary-light/50`) + tarih aralığı seçici (`DateRangePicker`: hazır aralıklar + iki ay; mobilde tek ay). Aktif filtre çipleri (yuvarlak, kaldırılabilir) + "Tümünü temizle". Yenilenirken liste `opacity-55` + `cs-loading-bar`. Sayfalama: numaralı düğmeler + "N / sayfa". Seçim paneli: `rounded-xl shadow-lg`, seçili öğe `bg-primary-light/70`. WhatsApp düğmesi: `#25D366` zemin, beyaz metin (kontrast istisnası — D-164 ek 7).
+
 > **2026-11-30 (D-164 Proposed):** Başvuru detayı — masaüstünde sağ yan panel `sticky` (başlığın altında, görünür yükseklikle sınırlı, kendi içinde kayar); evrak kartları alan genişliğine göre 3 / 2 / 1 sütun (container query `@lg`/`@2xl`); evrak ilerlemesi tek satır sayı + açıklamasız ince çubuk; bölüm açıklaması yok. Tıklanabilir her öğede el imleci (genel kural, `globals.css`); bileşenlerde `cursor-default` kullanılmaz. Bağlantı kartı: bağlantı sürekli görünür, Yenile/İptal Et yok (OD-34/OD-35).
 
 > Hedef: modern, sade, kurumsal, **açık tema** (dark mode kapsam dışı). Erişilebilirlik hedefi **WCAG 2.2 AA**.

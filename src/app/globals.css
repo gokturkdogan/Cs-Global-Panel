@@ -337,6 +337,17 @@
     background-size: 200% 100%;
     animation: cs-shimmer 1.6s ease-in-out infinite;
   }
+  /* Filtre çipi belirişi (başvuru listesi). */
+  .cs-pop-in {
+    animation: cs-pop-in var(--duration-base) var(--ease-out);
+  }
+  /* İnce belirsiz yükleme çizgisi (liste yenilenirken; gerçek bekleme göstergesi). */
+  .cs-loading-bar {
+    background: linear-gradient(90deg, transparent 0%, var(--primary) 50%, transparent 100%);
+    background-size: 50% 100%;
+    background-repeat: no-repeat;
+    animation: cs-loading-slide 1.1s ease-in-out infinite;
+  }
   /* Lacivert kahraman yüzeyi: çok hafif radyal ışık (yoğun gradyan yok). */
   .cs-ink-surface {
     background:
@@ -477,6 +488,15 @@
   }
   to {
     background-position: -100% 0;
+  }
+}
+
+@keyframes cs-loading-slide {
+  from {
+    background-position: -100% 0;
+  }
+  to {
+    background-position: 200% 0;
   }
 }
 

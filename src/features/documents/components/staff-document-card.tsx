@@ -53,6 +53,7 @@ export function StaffDocumentCard({
     >
       {requirement.isRequired && (
         <span
+          role="img"
           aria-label="Zorunlu evrak"
           className="absolute top-3 right-3 inline-flex size-5 items-center justify-center rounded-full bg-primary/10"
         >

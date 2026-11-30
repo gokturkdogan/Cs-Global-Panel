@@ -180,6 +180,21 @@ test.describe("görsel inceleme (izole)", () => {
     }
     await page.goto("/dashboard/applications");
     await shot(page, testInfo, "04-applications-list");
+    // D-165: seçim paneli, etkin filtreler (çipler) ve tarih aralığı seçici.
+    await page.locator("#filter-status").click();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await shot(page, testInfo, "04b-status-select-open", [], false);
+    await page.keyboard.press("Escape");
+    await page.goto(
+      "/dashboard/applications?status=AWAITING_DOCUMENTS&from=2026-11-01&to=2026-11-30",
+    );
+    await expect(page.getByTestId("active-filters")).toBeVisible();
+    await shot(page, testInfo, "04c-applications-filtered");
+    await page.locator("#filter-created").click();
+    await expect(page.getByTestId("date-range-picker")).toBeVisible();
+    await page.waitForTimeout(250);
+    await shot(page, testInfo, "04d-date-range-open", [], false);
+    await page.keyboard.press("Escape");
     // Yükleniyor durumu: istemci gezinmesinde sunucu yanıtı (yalnızca testte) geciktirilir.
     const overviewLink = page
       .getByRole("navigation", { name: "Ana menü" })

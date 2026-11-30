@@ -2,6 +2,18 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [Başvuru listesi yeniden tasarımı — D-165] — 2026-11-30 (Product Owner onayı bekliyor)
+- Canlı arama (300 ms; Enter hemen), "Ara" düğmesi ve "Arama metni adres çubuğuna yazılmaz…" ipucu kaldırıldı; arama metni yine URL'ye yazılmaz.
+- Yeni **oluşturulma tarihi aralığı** filtresi (hazır aralıklar + iki aylık takvim; URL `from`/`to`; Europe/Istanbul gün sınırları).
+- Arama, durum, hizmet, tarih ve sayfalama tek istekte birlikte uygulanır; filtreler URL ile eşitlenir (yenileme aynı filtreyi açar); istek sürerken liste soluk + ilerleme çizgisi.
+- Seçim kutuları yenilendi (ikonlu/renkli seçenekler, ön ekli tetikleyici, vurgulu etkin durum); aktif filtre çipleri ve "Tümünü temizle"; numaralı sayfalama; tabloda tarih + saat ayrı tonda.
+
+## [Başvuru detayı sadeleştirme — D-164 ek] — 2026-11-30 (Product Owner onayı bekliyor)
+- "Tehlikeli İşlemler" kartı ve şirket içi notlar bölümü detay sayfasından kaldırıldı (bileşen, action ve servisler korunur).
+- Bağlantı kartı: oluşturulma tarihi yok; "Yalnızca müşteriyle paylaşın" kırmızı rozet; Kopyala + WhatsApp yan yana; WhatsApp düğmeleri marka yeşili, gerçek logo, beyaz metin.
+- Evrak kartları: numara ve "Zorunlu/İsteğe bağlı"/"Yüklenmedi" rozetleri yok; zorunlu evrakta mavi yıldız + "Yıldızlı olanlar zorunludur".
+- Süreç bölümü ve başvuru özeti kompakt (adım altı metinler, ipucu kutusu, işlem başlığı yok; özet dört karo, tarihler saatsiz); "Düzenle" düğmesi küçük.
+
 ## [Detay sayfası düzeni ve bağlantı kartı — OD-34, OD-35] — 2026-11-30 (Product Owner onayı bekliyor)
 - Evrak bölümündeki açıklama metni kaldırıldı; evrak ilerlemesi sadeleşti (tek satır: yüklenen/zorunlu, onaylanan, varsa düzeltmede + ince çubuk; halka, açıklama listesi ve statü rozet özeti yok).
 - Evrak kartları ızgarada: alan genişliğine göre satır başına 3 / 2 / 1.

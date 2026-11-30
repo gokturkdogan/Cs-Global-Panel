@@ -84,7 +84,8 @@ test.describe("PHASE 12 güvenlik denetimi (izole)", () => {
       await expectNoXss(page);
     }
     await page.goto(`/dashboard/applications/${app.applicationId}`);
-    await expect(page.getByText(`Not ${XSS}`)).toBeVisible();
+    // D-164 ek 6: iç not bölümü şimdilik detayda yok (bileşen korunur; React metni olarak render eder).
+    expect(await page.content()).not.toContain("Not <img");
     await expect(page.getByText(`Yorum ${XSS}`).first()).toBeVisible();
 
     // Müşteri paneli (aynı bağlamda personel cookie'si de var: müşteri kapsamı yalnızca kendi oturumundan).

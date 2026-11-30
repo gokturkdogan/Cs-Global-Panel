@@ -3,6 +3,8 @@
 > Her faz sonunda güncellenir. Son güncelleme: **2026-11-29** (PHASE 12.2 kabul + Neon migration 0012 — onay bekliyor)
 
 ## Current Phase
+**Ek değişiklik — Başvuru listesi yeniden tasarımı ve detay sadeleştirme** (Product Owner talimatları, 2026-11-30) — liste: canlı arama, oluşturulma tarihi aralığı filtresi (URL `from`/`to`), tek istekte birleşik filtreleme + URL eşitlemesi, yeni seçim kutuları, filtre çipleri, numaralı sayfalama (D-165 Proposed). Detay: "Tehlikeli İşlemler" ve şirket içi notlar panelden kaldırıldı (kod korunur), bağlantı kartı/evrak kartları/süreç/özet kompakt (D-164 ek). Migration yok. **Product Owner onayı bekleniyor.**
+
 **Ek değişiklik — OD-33: Başvuru statü geçmişi kaldırıldı** (Product Owner talimatı, 2026-11-30) — personel "Başvuru geçmişi" bölümü, müşteri süreç zaman çizelgesi, geçiş gerekçesi alanları ve `application_status_history` tablosu kaldırıldı; T8 hedefi `applications.cancelled_from_status` (migration **0015**). **Product Owner onayı bekleniyor** (D-163 Proposed).
 
 **Ek değişiklik — OD-32: İşlem Geçmişi (audit) kaldırıldı** (Product Owner talimatı, 2026-11-30) — uygulandı, izole ortamda doğrulandı, migration **0014** development `neondb`'ye uygulandı; **Product Owner onayı bekleniyor** (D-162 Proposed). "İşlem Geçmişi" menüsü/sayfası, başvuru detayındaki bağlantı, `src/features/audit-logs`, `src/server/audit`, tüm audit yazımları (uygulama + CLI) ve `audit_logs` tablosu kaldırıldı. İş kayıtları (statü geçmişi, kararlar, yorumlar, iç notlar) değişmedi. PHASE 13.2 görsel onayı ayrıca beklenmektedir.
