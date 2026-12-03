@@ -182,15 +182,8 @@ test.describe("iş akışı (izole veritabanı)", () => {
     }
     expect(await appStatus(runtimeDb, app.applicationId)).toBe("COMPLETED");
 
-    // Yorum ekle (düz metin).
-    await page
-      .getByTestId("comment-form")
-      .getByRole("textbox")
-      .fill("Danışmanlık süreciniz tamamlandı.\n<b>Teşekkürler</b>");
-    await page.getByTestId("comment-form").getByRole("button", { name: "Yorum Ekle" }).click();
-    await expect(page.getByTestId("staff-comments")).toContainText(
-      "Danışmanlık süreciniz tamamlandı.",
-    );
+    // Yorum alanı panelden kaldırıldı (action/servis duruyor).
+    await expect(page.getByTestId("comment-form")).toHaveCount(0);
 
     // Yeniden aç → iptal (OD-33: gerekçe alanı yok; yalnızca onay penceresi).
     await page.locator('[data-action="REOPEN_COMPLETED"]').click();
@@ -476,24 +469,5 @@ test.describe("iş akışı (izole veritabanı)", () => {
       expect(await appStatus(runtimeDb, app.applicationId)).toBe("REVISION_REQUIRED");
     }
     await context.close();
-  });
-
-  test("yorum: çift tıklama tek yorum oluşturur", async ({ page, runtimeDb, signInAs }) => {
-    const admin = await signInAs("employee");
-    const app = await seedApplication(runtimeDb, admin.userId, {
-      documents: [{ title: "Pasaport" }],
-    });
-    await page.goto(`/dashboard/applications/${app.applicationId}`);
-    await page
-      .getByTestId("comment-form")
-      .getByRole("textbox")
-      .fill("Evraklarınız tarafımıza ulaştı.");
-    await page.getByTestId("comment-form").getByRole("button", { name: "Yorum Ekle" }).dblclick();
-    await expect(page.getByTestId("staff-comments").getByRole("listitem")).toHaveCount(1);
-    const rows = await runtimeDb.query(
-      "SELECT 1 FROM document_comments WHERE application_id = $1",
-      [app.applicationId],
-    );
-    expect(rows.rowCount).toBe(1);
   });
 });

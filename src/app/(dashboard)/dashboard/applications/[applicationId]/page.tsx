@@ -1,4 +1,4 @@
-import { FolderCheck, MessageSquareText, Route, Star } from "lucide-react";
+import { FolderCheck, Route, Star } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -30,15 +30,13 @@ import {
   StatusTile,
 } from "@/features/applications/components/status-visuals";
 import { Breadcrumb } from "@/components/dashboard/breadcrumb";
-import { InitialsAvatar } from "@/components/shared/initials-avatar";
 import { TONE } from "@/components/ui/tone";
 import { getActiveFiles } from "@/features/documents/queries";
 // InternalNotesSection şimdilik bu sayfada yok — bileşen, action ve sorgular korunur (ileride uygun alana eklenecek).
-import { CommentForm } from "@/features/workflow/components/comment-form";
 import { WorkflowPanel } from "@/features/workflow/components/workflow-panel";
 import { getWorkflowDetail, type WorkflowDetail } from "@/features/workflow/queries";
 import { messages } from "@/lib/messages";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { requireStaff } from "@/server/auth/staff";
 import { getDb } from "@/server/db/client";
 import { pgErrorCode } from "@/server/db/errors";
@@ -280,7 +278,8 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             <StaffDocumentProgress requirements={application.requirements} />
             <UploadQueueProvider>
               <UploadQueueSummary />
-              {application.requirements.some((r) => r.isRequired) && <RequiredLegend />}
+              {application.status === "AWAITING_DOCUMENTS" &&
+                application.requirements.some((r) => r.isRequired) && <RequiredLegend />}
               {/* Alan genişliğine göre satır başına 3 / 2 / 1 evrak (masaüstünde 3 — alan kazanımı). */}
               <ol
                 className="grid gap-4 @lg:grid-cols-2 @2xl:grid-cols-3"
@@ -296,45 +295,6 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
                 ))}
               </ol>
             </UploadQueueProvider>
-          </section>
-
-          <section
-            aria-labelledby="comments-title"
-            className="grid gap-4 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
-          >
-            <div className="flex items-center gap-3">
-              <span
-                aria-hidden="true"
-                className="inline-flex size-9 items-center justify-center rounded-xl bg-processing-soft text-processing-strong"
-              >
-                <MessageSquareText className="size-[1.125rem]" />
-              </span>
-              <h2 id="comments-title" className="text-base leading-6 font-semibold tracking-tight">
-                {messages.workflow.commentsTitle}
-              </h2>
-            </div>
-            {workflow.comments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{messages.workflow.noComments}</p>
-            ) : (
-              <ol className="grid gap-3" data-testid="staff-comments">
-                {workflow.comments.map((comment) => (
-                  <li key={comment.id} className="flex gap-3 text-sm">
-                    <InitialsAvatar name={comment.author} className="size-8 text-xs" />
-                    <div className="grid min-w-0 flex-1 gap-1 rounded-2xl rounded-tl-sm bg-muted/60 px-4 py-3">
-                      <p className="wrap-anywhere whitespace-pre-line">{comment.body}</p>
-                      <p className="text-xs text-subtle-foreground">
-                        {comment.author}
-                        {comment.documentTitle ? ` · ${comment.documentTitle}` : ""} ·{" "}
-                        <time dateTime={comment.createdAt}>
-                          {formatDateTime(comment.createdAt)}
-                        </time>
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-            <CommentForm applicationId={application.id} />
           </section>
         </div>
         <aside

@@ -23,7 +23,6 @@ export const messages = {
     internal: "İşlem şu anda tamamlanamadı. Lütfen biraz sonra tekrar deneyin.",
     unauthenticated: "Oturumunuz sona ermiş. Lütfen yeniden giriş yapın.",
     saved: "Değişiklikler kaydedildi.",
-    unsavedChanges: "Kaydedilmemiş değişiklikler var.",
   },
   applications: {
     created: "Başvuru başarıyla oluşturuldu!",
@@ -187,15 +186,12 @@ export const messages = {
       "Dosya bu evrakın güncel dosyası olmaktan çıkarılır. Yeni bir PDF yükleyebilirsiniz.",
     removeConfirmStaffDescription:
       "Dosya bu evrakın aktif dosyası olmaktan çıkarılır; dosya geçmişinde korunur (fiziksel olarak silinmez).",
-    removed: "Dosya kaldırıldı.",
     approve: "Onayla",
     requestRevision: "Düzeltme İste",
     approveConfirmTitle: "Evrak onaylansın mı?",
     revisionDialogTitle: "Düzeltme iste",
     revisionMessageLabel: "Müşteriye görünecek düzeltme açıklaması",
     revisionMessageHint: "10–1000 karakter. Müşteri bu metni evrak kartında görür.",
-    approved: "Evrak onaylandı.",
-    revisionRequested: "Düzeltme istendi.",
     commentLabel: "Müşteriye görünecek yorum",
     commentHint: "Müşteri bu metni başvuru panelinde görür. Düzenlenemez ve silinemez.",
     commentAdd: "Yorum Ekle",

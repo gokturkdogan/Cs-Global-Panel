@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
+import { useToast } from "@/components/shared/toast";
 import { Button } from "@/components/ui/button";
 import { messages } from "@/lib/messages";
 
@@ -12,7 +13,10 @@ import { resumeDeletionAction } from "../actions";
 export function ResumeDeletionButton({ applicationId }: { readonly applicationId: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const toast = useToast();
+  const setNotice = (result: { ok: boolean; text: string } | null) => {
+    if (result) toast(result.ok ? "success" : "danger", result.text);
+  };
   const busy = useRef(false);
 
   return (
@@ -53,13 +57,6 @@ export function ResumeDeletionButton({ applicationId }: { readonly applicationId
           {pending ? messages.deletion.resuming : messages.deletion.resume}
         </Button>
       </div>
-      <p
-        role="status"
-        aria-live="polite"
-        className={`text-sm ${notice?.ok ? "text-success-strong" : "text-destructive"}`}
-      >
-        {notice?.text}
-      </p>
     </div>
   );
 }

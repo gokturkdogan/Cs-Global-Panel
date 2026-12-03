@@ -133,8 +133,8 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await chooseOption(page, page.locator("#application-serviceKey"), "VİZE DANIŞMANLIK");
     await chooseOption(page, page.locator("#application-serviceKey-1"), "Amerika Vizesi");
     await chooseOption(page, page.locator("#application-serviceKey-2"), "Emekli");
-    await expect(page.getByTestId("service-preview").getByRole("listitem")).toHaveCount(
-      documents.length,
+    await expect(page.getByTestId("service-preview").locator("summary")).toContainText(
+      `(${documents.length})`,
     );
     await page.getByRole("button", { name: "Başvuru Oluştur" }).click();
     await expect(

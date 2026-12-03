@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ApplicationsBrowser } from "@/features/applications/components/applications-browser";
 import { DeletionQueueCard } from "@/features/deletion/components/deletion-queue-card";
 import { listDeletionQueue } from "@/features/deletion/queries";
+import { FlashToast } from "@/components/shared/flash-toast";
 import { messages } from "@/lib/messages";
 import { listApplications } from "@/features/applications/queries";
 import { applicationListFiltersSchema } from "@/features/applications/schemas";
@@ -66,9 +67,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps) {
         }
       />
       {single(raw.deleted) === "1" ? (
-        <p role="status" className="rounded-lg border border-success/40 bg-card p-3 text-sm">
-          {messages.deletion.deleted}
-        </p>
+        <FlashToast tone="success" text={messages.deletion.deleted} param="deleted" />
       ) : null}
       <DeletionQueueCard items={deletionQueue.items} total={deletionQueue.total} />
       {data === null ? (

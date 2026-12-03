@@ -5,6 +5,7 @@ import { WhatsAppIcon, WHATSAPP_BUTTON } from "@/components/icons/whatsapp-icon"
 import { Dialog } from "radix-ui";
 import { useRef, useState, type ReactNode } from "react";
 
+import { useToast } from "@/components/shared/toast";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { copyText } from "@/lib/clipboard";
@@ -30,7 +31,7 @@ export function WhatsAppShareDialog({ applicationId, applicationNumber, trigger,
   const [open, setOpen] = useState(false);
   const [share, setShare] = useState<WhatsAppShare | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
 
@@ -58,7 +59,6 @@ export function WhatsAppShareDialog({ applicationId, applicationNumber, trigger,
           // Kapanınca bağlantı içeren mesaj bellekten temizlenir.
           setShare(null);
           setError(null);
-          setNotice(null);
         }
       }}
     >
@@ -120,11 +120,9 @@ export function WhatsAppShareDialog({ applicationId, applicationNumber, trigger,
                   variant="outline"
                   className="h-11"
                   onClick={async () =>
-                    setNotice(
-                      (await copyText(share.message))
-                        ? messages.applications.messageCopied
-                        : messages.applications.copyFailed,
-                    )
+                    (await copyText(share.message))
+                      ? toast("success", messages.applications.messageCopied)
+                      : toast("danger", messages.applications.copyFailed)
                   }
                 >
                   <Copy aria-hidden="true" />
@@ -136,11 +134,6 @@ export function WhatsAppShareDialog({ applicationId, applicationNumber, trigger,
           {error ? (
             <p role="alert" className="text-sm text-destructive-strong">
               {error}
-            </p>
-          ) : null}
-          {notice ? (
-            <p role="status" className="text-sm text-primary-dark">
-              {notice}
             </p>
           ) : null}
           <Dialog.Close asChild>

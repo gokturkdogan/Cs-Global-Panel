@@ -1,10 +1,10 @@
 "use client";
 
-import { CheckCircle2, Send, TriangleAlert } from "lucide-react";
+import { Send, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
+import { useToast } from "@/components/shared/toast";
 import { Button } from "@/components/ui/button";
 import { messages } from "@/lib/messages";
 
@@ -27,7 +27,7 @@ export function SubmitPanel({
   readonly blockers: readonly string[];
 }) {
   const router = useRouter();
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const toast = useToast();
   const label =
     kind === "SUBMIT" ? messages.workflow.submitButton : messages.workflow.resubmitButton;
   const disabled = blockers.length > 0;
@@ -79,30 +79,12 @@ export function SubmitPanel({
         confirmLabel={label}
         onConfirm={async () => {
           const result = await submitForReviewAction({ contextId, expectedVersion });
-          if (result.ok) {
-            setNotice({ ok: true, text: messages.workflow.submitted });
-            router.refresh();
-          } else {
-            setNotice({ ok: false, text: result.error.message });
-            router.refresh();
-          }
+          if (result.ok) toast("success", messages.workflow.submitted);
+          else toast("danger", result.error.message);
+          router.refresh();
           return true;
         }}
       />
-      <div role="status" aria-live="polite" data-testid="submit-status">
-        {notice ? (
-          <p
-            className={`flex items-start gap-2 text-base ${notice.ok ? "text-success-strong" : "text-destructive"}`}
-          >
-            {notice.ok ? (
-              <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-            ) : (
-              <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-            )}
-            <span>{notice.text}</span>
-          </p>
-        ) : null}
-      </div>
     </section>
   );
 }

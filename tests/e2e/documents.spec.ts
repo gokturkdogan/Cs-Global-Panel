@@ -7,6 +7,7 @@ import { fixtures } from "../support/pdf-fixtures";
 import { isIsolatedTestDatabase, ISOLATION_SKIP_REASON } from "../support/isolation";
 import { seedApplication } from "../support/portal-seed";
 import { openCustomerLink } from "./customer-link";
+import { uploadAsCustomer } from "./customer-upload";
 import { expect, sessionsAvailable, test } from "./fixtures";
 
 /**
@@ -355,8 +356,10 @@ test.describe("PDF yükleme (izole veritabanı)", () => {
 test.describe("personel dosya yönetimi (izole veritabanı)", () => {
   test.skip(!isolated || !sessionsAvailable, ISOLATION_SKIP_REASON);
 
-  test("müşteri adına yükleme, değiştirme onayı, sade dosya satırı (geçmiş/versiyon yok); kapasite kartı", async ({
+  test("personel kartında yükleme/değiştirme düğmesi yok; müşterinin yüklediği dosya sade satır olarak görünür ve iner; kapasite kartı", async ({
     page,
+    browser,
+    baseURL,
     runtimeDb,
     signInAs,
   }, testInfo) => {
@@ -366,22 +369,23 @@ test.describe("personel dosya yönetimi (izole veritabanı)", () => {
     });
     await page.goto(`/dashboard/applications/${app.applicationId}`);
     const card = page.getByTestId("staff-document").first();
-    await choose(card, pdfFile("ilk.pdf"));
-    const activeFile = card.getByTestId("staff-active-file");
-    await expect(activeFile).toContainText("ilk.pdf", { timeout: 20_000 });
-    await expect(card).toHaveAttribute("data-review-mark", "pending");
-    await expect(activeFile).not.toContainText("v1");
+    // UI'dan kaldırıldı (action/endpoint'ler duruyor): müşteri adına yükleme ve değiştirme yok.
+    await expect(card.getByTestId("pdf-upload")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Müşteri Adına PDF Yükle" })).toHaveCount(0);
 
-    // Değiştirme: onay penceresi yeni dosyanın mevcut dosyanın yerini alacağını söyler.
-    await card.getByRole("button", { name: "Değiştir" }).click();
-    const dialog = page.getByRole("alertdialog");
-    await expect(dialog).toContainText("mevcut dosyanın yerini alır");
-    const chooser = page.waitForEvent("filechooser");
-    await dialog.getByRole("button", { name: "Değiştir" }).click();
-    await (await chooser).setFiles(pdfFile("ikinci.pdf"));
-    await expect(activeFile).toContainText("ikinci.pdf", { timeout: 20_000 });
-    await expect(activeFile).not.toContainText("ilk.pdf");
-    await expect(card).not.toContainText("v2");
+    const requirement = (
+      await runtimeDb.query<{ id: string }>(
+        "SELECT id FROM application_document_requirements WHERE application_id = $1",
+        [app.applicationId],
+      )
+    ).rows[0]!.id;
+    await uploadAsCustomer(browser, runtimeDb, baseURL!, app.token, requirement, fixtures.valid());
+    await page.reload();
+    const activeFile = card.getByTestId("staff-active-file");
+    await expect(activeFile).toBeVisible();
+    await expect(card).toHaveAttribute("data-review-mark", "pending");
+    await expect(card.getByRole("button", { name: "Değiştir" })).toHaveCount(0);
+    await expect(card.getByTestId("pdf-upload")).toHaveCount(0);
     await expect(card.getByText(/Geçmiş/)).toHaveCount(0);
     await expect(card.getByRole("button", { name: /Görüntüle/ })).toHaveCount(0);
     await shot(page, testInfo, "staff-file-row");
@@ -389,9 +393,7 @@ test.describe("personel dosya yönetimi (izole veritabanı)", () => {
     const href = await activeFile.getAttribute("href");
     const download = await page.request.get(href!);
     expect(download.status()).toBe(200);
-    expect(download.headers()["content-disposition"]).toMatch(
-      /^attachment; filename="ikinci\.pdf"/,
-    );
+    expect(download.headers()["content-disposition"]).toMatch(/^attachment; filename="/);
     expect(download.headers()["content-security-policy"]).toContain("sandbox");
 
     await page.goto("/dashboard");

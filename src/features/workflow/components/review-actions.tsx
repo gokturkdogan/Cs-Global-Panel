@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/shared/toast";
 import { Textarea } from "@/components/ui/textarea";
 import { messages } from "@/lib/messages";
 
@@ -34,14 +35,11 @@ export function ReviewActions({
   const id = useId();
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const toast = useToast();
 
   if (!canApprove && !canRequestRevision && !canRemove) return null;
-  const finish = (
-    result: { ok: true } | { ok: false; error: { message: string } },
-    success: string,
-  ) => {
-    setNotice(result.ok ? { ok: true, text: success } : { ok: false, text: result.error.message });
+  const finish = (result: { ok: true } | { ok: false; error: { message: string } }) => {
+    if (!result.ok) toast("danger", result.error.message);
     router.refresh();
   };
 
@@ -51,8 +49,14 @@ export function ReviewActions({
         {canApprove ? (
           <ConfirmDialog
             trigger={
-              <Button type="button" size="sm">
-                <CheckCircle2 aria-hidden="true" />
+              <Button
+                type="button"
+                className="group h-9 gap-2 bg-success-strong px-4 font-semibold text-white shadow-sm hover:-translate-y-0.5 hover:bg-success-strong hover:shadow-md hover:brightness-110 active:translate-y-0"
+              >
+                <CheckCircle2
+                  aria-hidden="true"
+                  className="size-4 transition-transform duration-(--duration-fast) group-hover:scale-110"
+                />
                 {messages.workflow.approve}
               </Button>
             }
@@ -66,7 +70,7 @@ export function ReviewActions({
                 fileId,
                 expectedVersion,
               });
-              finish(result, messages.workflow.approved);
+              finish(result);
               return true;
             }}
           />
@@ -74,8 +78,15 @@ export function ReviewActions({
         {canRequestRevision ? (
           <ConfirmDialog
             trigger={
-              <Button type="button" size="sm" variant="outline">
-                <MessageSquareWarning aria-hidden="true" />
+              <Button
+                type="button"
+                variant="outline"
+                className="group h-9 gap-2 border-warning bg-warning-soft px-4 font-semibold text-warning-strong shadow-sm hover:-translate-y-0.5 hover:border-warning-strong hover:bg-warning-soft hover:shadow-md hover:brightness-95 active:translate-y-0"
+              >
+                <MessageSquareWarning
+                  aria-hidden="true"
+                  className="size-4 transition-transform duration-(--duration-fast) group-hover:-rotate-6 group-hover:scale-110"
+                />
                 {messages.workflow.requestRevision}
               </Button>
             }
@@ -122,7 +133,7 @@ export function ReviewActions({
               }
               setError(null);
               setMessage("");
-              finish(result, messages.workflow.revisionRequested);
+              finish(result);
               return true;
             }}
           />
@@ -130,7 +141,11 @@ export function ReviewActions({
         {canRemove ? (
           <ConfirmDialog
             trigger={
-              <Button type="button" size="sm" variant="ghost" className="text-destructive">
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-9 gap-2 px-3 text-destructive hover:bg-destructive-soft"
+              >
                 <Trash2 aria-hidden="true" />
                 {messages.workflow.removeButton}
               </Button>
@@ -141,19 +156,12 @@ export function ReviewActions({
             destructive
             onConfirm={async () => {
               const result = await removeFileAction({ fileId, expectedVersion });
-              finish(result, messages.workflow.removed);
+              finish(result);
               return true;
             }}
           />
         ) : null}
       </div>
-      <p
-        role="status"
-        aria-live="polite"
-        className={`text-sm ${notice?.ok ? "text-success-strong" : "text-destructive"}`}
-      >
-        {notice?.text}
-      </p>
     </div>
   );
 }

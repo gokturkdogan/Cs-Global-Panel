@@ -337,6 +337,10 @@
     background-size: 200% 100%;
     animation: cs-shimmer 1.6s ease-in-out infinite;
   }
+  /* Bildirim (toast) girişi: sağdan kayarak belirir. */
+  .cs-toast-in {
+    animation: cs-toast-in var(--duration-slow) var(--ease-out);
+  }
   /* Filtre çipi belirişi (başvuru listesi). */
   .cs-pop-in {
     animation: cs-pop-in var(--duration-base) var(--ease-out);
@@ -500,6 +504,16 @@
   }
 }
 
+@keyframes cs-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
 @keyframes cs-pop-in {
   from {
     opacity: 0;

@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock } from "lucide-react";
+import { ChevronRight, Clock } from "lucide-react";
 
 import { describedBy, FormField } from "@/components/dashboard/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -68,7 +68,6 @@ type Props = {
 export function ServicePicker({ path, onChange, error, firstFieldRef }: Props) {
   const levels = levelsOf(path);
   const selection = selectionOf(path);
-  const service = selection.kind === "service" ? findCatalogService(selection.key) : null;
 
   return (
     <div className="grid gap-4" data-testid="service-picker">
@@ -95,7 +94,7 @@ export function ServicePicker({ path, onChange, error, firstFieldRef }: Props) {
         );
       })}
 
-      <div aria-live="polite" data-testid="service-preview" className="grid gap-3">
+      <div aria-live="polite" data-testid="service-status" className="grid gap-3">
         {selection.kind === "none" ? (
           <div className="flex items-center gap-4 rounded-2xl border border-dashed border-border-strong bg-muted/30 p-4">
             <DocumentsIllustration className="w-20" />
@@ -110,47 +109,65 @@ export function ServicePicker({ path, onChange, error, firstFieldRef }: Props) {
             <AlertDescription>{messages.applications.serviceComingSoon}</AlertDescription>
           </Alert>
         ) : null}
-        {service !== null ? (
-          <>
-            <h3 className="text-sm font-semibold text-foreground">
-              Müşteriden istenecek evraklar{" "}
-              <span className="font-normal text-subtle-foreground tabular-nums">
-                ({service.documents.length})
-              </span>
-            </h3>
-            <ol className="grid divide-y overflow-hidden rounded-xl border">
-              {service.documents.map((document, index) => (
-                <li key={document.title} className="flex gap-3 px-3 py-2.5">
-                  <DocumentKindIcon
-                    title={document.title}
-                    className="size-8 rounded-lg [&>svg]:size-4"
-                  />
-                  <div className="grid min-w-0 flex-1 gap-1">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <span className="text-sm font-medium wrap-anywhere">
-                        <span className="mr-1.5 text-muted-foreground tabular-nums">
-                          {index + 1}.
-                        </span>
-                        {document.title}
-                      </span>
-                      <RequiredBadge isRequired={document.isRequired} />
-                    </div>
-                    {document.instructions ? (
-                      <p className="text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
-                        {document.instructions}
-                      </p>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <p className="text-xs text-muted-foreground">
-              Tüm evraklar: yalnızca PDF, dosya başına en fazla {MAX_PDF_MB} MB, evrak başına tek
-              aktif dosya.
-            </p>
-          </>
-        ) : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * Seçilen hizmetin evrak listesi: formun altında tam genişlikte, varsayılan kapalı açılır bölüm.
+ * Liste katalogdan gelir; sunucu çağrısı yoktur. Hizmet seçilmediyse hiçbir şey çizilmez.
+ */
+export function ServiceDocumentsPreview({ path }: { readonly path: readonly string[] }) {
+  const selection = selectionOf(path);
+  const service = selection.kind === "service" ? findCatalogService(selection.key) : null;
+  if (service === null) return null;
+  return (
+    <details
+      key={service.key}
+      className="group grid rounded-2xl border bg-card shadow-sm xl:col-span-2"
+      data-testid="service-preview"
+    >
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-2xl px-5 py-3 text-base font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-6 [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground transition-transform duration-(--duration-fast) group-open:rotate-90"
+        />
+        Müşteriden istenecek evraklar{" "}
+        <span className="font-normal text-subtle-foreground tabular-nums">
+          ({service.documents.length})
+        </span>
+      </summary>
+      <div className="grid gap-3 px-5 pb-5 sm:px-6 sm:pb-6">
+        <ol className="grid divide-y overflow-hidden rounded-xl border">
+          {service.documents.map((document, index) => (
+            <li key={document.title} className="flex gap-3 px-3 py-2.5">
+              <DocumentKindIcon
+                title={document.title}
+                className="size-8 rounded-lg [&>svg]:size-4"
+              />
+              <div className="grid min-w-0 flex-1 gap-1">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <span className="text-sm font-medium wrap-anywhere">
+                    <span className="mr-1.5 text-muted-foreground tabular-nums">{index + 1}.</span>
+                    {document.title}
+                  </span>
+                  <RequiredBadge isRequired={document.isRequired} />
+                </div>
+                {document.instructions ? (
+                  <p className="text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
+                    {document.instructions}
+                  </p>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="text-xs text-muted-foreground">
+          Tüm evraklar: yalnızca PDF, dosya başına en fazla {MAX_PDF_MB} MB, evrak başına tek aktif
+          dosya.
+        </p>
+      </div>
+    </details>
   );
 }

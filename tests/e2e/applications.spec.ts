@@ -72,7 +72,7 @@ async function createViaUi(
   await page.goto("/dashboard/applications/new");
   await fillCustomer(page, customer);
   await selectEmekli(page);
-  await expect(page.getByTestId("service-preview").getByRole("listitem").first()).toBeVisible();
+  await expect(page.getByTestId("service-preview")).toBeVisible();
   await page.getByRole("button", { name: "Başvuru Oluştur" }).click();
   await expect(page.getByRole("heading", { name: "Başvuru başarıyla oluşturuldu!" })).toBeVisible();
   const number = (await page
@@ -290,6 +290,11 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     await page.locator("#application-phone").fill("12");
     await selectEmekli(page);
     const preview = page.getByTestId("service-preview");
+    // Evrak listesi varsayılan kapalı; başlıkta sayı görünür, açınca liste görünür.
+    await expect(preview).not.toHaveAttribute("open", "");
+    await expect(preview.locator("summary")).toContainText(`(${SERVICE_DOCUMENTS})`);
+    await expect(preview.getByRole("listitem").first()).toBeHidden();
+    await preview.locator("summary").click();
     await expect(preview.getByRole("listitem")).toHaveCount(SERVICE_DOCUMENTS);
     await expect(preview.getByRole("listitem").nth(0)).toContainText("DS-160 Ön Bilgi Formu");
     await expect(preview.getByRole("listitem").nth(1)).toContainText("Pasaport fotoğrafı");
@@ -382,7 +387,7 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     await chooseOption(page, page.locator("#application-serviceKey-2"), "Memur (yakında)");
     const comingSoon = page.getByTestId("service-coming-soon");
     await expect(comingSoon).toHaveText("Bu hizmet yakında verilecektir.");
-    await expect(page.getByTestId("service-preview").getByRole("listitem")).toHaveCount(0);
+    await expect(page.getByTestId("service-preview")).toHaveCount(0);
     await page.getByRole("button", { name: "Başvuru Oluştur" }).click();
     await expect(page.locator("#application-serviceKey-2")).toHaveAttribute("aria-invalid", "true");
     // Alt kategorisi olmayan vize: doğrudan sonuç (yakında); üst seçim değişince alt alan kalkar.
@@ -468,10 +473,8 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     await expect(page.getByLabel("Zorunlu evrak")).toHaveCount(SERVICE_REQUIRED_DOCUMENTS);
     await expect(page.getByText("Yıldızlı olanlar zorunludur")).toBeVisible();
     await expect(page.getByTestId("application-history")).toHaveCount(0); // OD-33
-    // PHASE 08: personel müşteri adına yükleyebilir (her evrak için bir buton).
-    await expect(page.getByRole("button", { name: "Müşteri Adına PDF Yükle" })).toHaveCount(
-      SERVICE_DOCUMENTS,
-    );
+    // Müşteri adına yükleme butonu panelden kaldırıldı (action/endpoint duruyor).
+    await expect(page.getByRole("button", { name: "Müşteri Adına PDF Yükle" })).toHaveCount(0);
     await screenshot(page, testInfo, "application-detail-desktop", ["Desktop Chrome"]);
     await screenshot(page, testInfo, "application-detail-mobile", ["Mobile Chrome"]);
 

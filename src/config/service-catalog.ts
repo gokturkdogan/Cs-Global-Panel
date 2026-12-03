@@ -27,8 +27,6 @@ export type CatalogDocument = {
 const DS160_PRE_FORM: CatalogDocument = {
   title: "DS-160 Ön Bilgi Formu",
   isRequired: true,
-  instructions:
-    'Formu indirin, bilgisayarınızda veya telefonunuzda doldurup kaydedin ve doldurduğunuz PDF\'i buraya yükleyin. Uygulanmayan alanlara "Uygulanmaz", bilmediklerinize "Bilinmiyor" yazın.',
   template: {
     href: "/forms/cs-global-ds160-on-bilgi-formu.pdf",
     label: "Boş formu indir",

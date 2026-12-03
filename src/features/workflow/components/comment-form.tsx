@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/shared/toast";
 import { Textarea } from "@/components/ui/textarea";
 import { messages } from "@/lib/messages";
 
@@ -15,7 +16,9 @@ export function CommentForm({ applicationId }: { readonly applicationId: string 
   const id = useId();
   const [body, setBody] = useState("");
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const toast = useToast();
+  const setNotice = (result: { ok: boolean; text: string }) =>
+    toast(result.ok ? "success" : "danger", result.text);
   const busy = useRef(false);
   // Mantıksal işlem anahtarı (D-113): aynı metnin tekrar denemesinde (ağ hatası) korunur; başarıdan veya
   // metin değişikliğinden sonra yenilenir. Sunucu aynı anahtarla tek yorum oluşturur.
@@ -78,13 +81,6 @@ export function CommentForm({ applicationId }: { readonly applicationId: string 
           {pending ? "Ekleniyor…" : messages.workflow.commentAdd}
         </Button>
       </div>
-      <p
-        role="status"
-        aria-live="polite"
-        className={`text-sm ${notice?.ok ? "text-success-strong" : "text-destructive"}`}
-      >
-        {notice?.text}
-      </p>
     </form>
   );
 }

@@ -224,9 +224,9 @@ test.describe("PHASE 10 operasyonlar (izole veritabanı)", () => {
     await page.reload();
     await page.getByTestId("resume-deletion").click();
 
-    await expect(page).toHaveURL(/\/dashboard\/applications\?deleted=1/, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/dashboard\/applications(\?deleted=1)?$/, { timeout: 20_000 });
     await expect(
-      page.getByRole("status").filter({ hasText: "Başvuru kalıcı olarak silindi." }),
+      page.getByTestId("toast").filter({ hasText: "Başvuru kalıcı olarak silindi." }),
     ).toBeVisible();
     await expect(page.getByText(app.number)).toHaveCount(0);
     expect(
@@ -324,7 +324,7 @@ test.describe("PHASE 10 operasyonlar (izole veritabanı)", () => {
       [attempt.rows[0]!.id, `late-version-${pendingFileId}`],
     );
     await page.getByTestId("resume-deletion").click();
-    await expect(page).toHaveURL(/\/dashboard\/applications\?deleted=1/, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/dashboard\/applications(\?deleted=1)?$/, { timeout: 20_000 });
     await expect(page.getByText(app.number)).toHaveCount(0);
   });
 

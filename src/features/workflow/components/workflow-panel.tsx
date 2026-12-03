@@ -8,7 +8,6 @@ import {
   Send,
   ShieldCheck,
   Stamp,
-  TriangleAlert,
   Undo2,
   type LucideIcon,
 } from "lucide-react";
@@ -16,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
+import { useToast } from "@/components/shared/toast";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { AvailableAction } from "@/features/applications/domain/application-status";
@@ -81,7 +81,9 @@ export function WorkflowPanel({
   readonly approvedDocuments: readonly ApprovedDocument[];
 }) {
   const router = useRouter();
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const toast = useToast();
+  const setNotice = (result: { ok: boolean; text: string }) =>
+    toast(result.ok ? "success" : "danger", result.text);
 
   if (actions.length === 0) return null;
   return (
@@ -114,29 +116,6 @@ export function WorkflowPanel({
           ),
         )}
       </div>
-      {actions.some((action) => !action.enabled) ? (
-        <ul className="grid gap-1 text-sm text-muted-foreground" data-testid="workflow-blockers">
-          {[...new Set(actions.flatMap((action) => action.blockers))]
-            .filter((blocker) => blocker !== "WRONG_STATUS")
-            .map((blocker) => (
-              <li key={blocker} className="flex items-start gap-1.5 rounded-lg">
-                <TriangleAlert
-                  aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-warning-strong"
-                />
-                {messages.workflow.blockers[blocker]}
-              </li>
-            ))}
-        </ul>
-      ) : null}
-      <p
-        role="status"
-        aria-live="polite"
-        className={`text-sm ${notice?.ok ? "text-success-strong" : "text-destructive"}`}
-        data-testid="workflow-status"
-      >
-        {notice?.text}
-      </p>
     </div>
   );
 }

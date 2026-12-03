@@ -9,11 +9,14 @@ import { cn } from "@/lib/utils";
 import { ReviewActions } from "@/features/workflow/components/review-actions";
 
 import { canRemoveFile, reviewTarget } from "../domain/document-status";
-import { canUploadDocument } from "../domain/upload-rules";
 import type { StaffActiveFile } from "../queries";
-import { PdfUpload } from "./pdf-upload";
-import { TemplateLink } from "./template-link";
-import { ReviewMarkIcon, UploadedFile, reviewBorderClass, reviewMarkOf } from "./uploaded-file";
+import {
+  ReviewMarkIcon,
+  ReviewStatusText,
+  UploadedFile,
+  reviewBorderClass,
+  reviewMarkOf,
+} from "./uploaded-file";
 
 /**
  * Personel evrak kartı (PHASE 08 §25; D-166). İki hesap aynı arayüzü görür (OD-24). Yalnızca aktif dosya
@@ -37,8 +40,6 @@ export function StaffDocumentCard({
   readonly applicationStatus: ApplicationStatus;
   readonly activeFile: StaffActiveFile | null;
 }) {
-  const canUpload = canUploadDocument("STAFF", applicationStatus, requirement.status);
-  const documentEndpoint = `/api/documents/${requirement.id}`;
   const mark = activeFile ? reviewMarkOf(requirement.status) : null;
 
   return (
@@ -91,7 +92,6 @@ export function StaffDocumentCard({
           {requirement.description}
         </p>
       ) : null}
-      <TemplateLink title={requirement.title} size="compact" />
 
       {activeFile ? (
         <UploadedFile
@@ -107,40 +107,21 @@ export function StaffDocumentCard({
         </p>
       )}
 
-      {activeFile || canUpload ? (
-        <div className="flex flex-wrap items-start gap-2">
-          {activeFile ? (
-            <ReviewActions
-              requirementId={requirement.id}
-              fileId={activeFile.id}
-              expectedVersion={requirement.version}
-              canApprove={reviewTarget(applicationStatus, requirement.status, "APPROVED") !== null}
-              canRequestRevision={
-                reviewTarget(applicationStatus, requirement.status, "REVISION_REQUIRED") !== null
-              }
-              canRemove={canRemoveFile("STAFF", applicationStatus, requirement.status)}
-            />
-          ) : null}
-
-          {canUpload ? (
-            <PdfUpload
-              documentEndpoint={documentEndpoint}
-              expectedVersion={requirement.version}
-              size="sm"
-              label={activeFile ? messages.files.replaceButton : messages.files.uploadOnBehalf}
-              {...(activeFile
-                ? {
-                    confirm: {
-                      title: messages.files.replaceConfirmTitle,
-                      description:
-                        requirement.status === "APPROVED"
-                          ? `${messages.files.replaceConfirmDescription} ${messages.files.replaceConfirmApprovedNote}`
-                          : messages.files.replaceConfirmDescription,
-                    },
-                  }
-                : {})}
-            />
-          ) : null}
+      {activeFile ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <ReviewActions
+            requirementId={requirement.id}
+            fileId={activeFile.id}
+            expectedVersion={requirement.version}
+            canApprove={reviewTarget(applicationStatus, requirement.status, "APPROVED") !== null}
+            canRequestRevision={
+              reviewTarget(applicationStatus, requirement.status, "REVISION_REQUIRED") !== null
+            }
+            canRemove={canRemoveFile("STAFF", applicationStatus, requirement.status)}
+          />
+          <div className="ml-auto">
+            <ReviewStatusText status={requirement.status} />
+          </div>
         </div>
       ) : null}
     </li>

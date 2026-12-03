@@ -2,8 +2,14 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [Toast bildirimleri — D-166 ek] — 2026-12-03
+- İşlem sonucu mesajları ("Başvuru durumu güncellendi", yorum eklendi, mesaj kopyalandı, silme adımı/silindi, incelemeye gönderildi, dosya hataları vb.) satır içi metin yerine sağ üstte kaybolan toast bildirimiyle gösterilir (`src/components/shared/toast.tsx`; panel ve müşteri portalı iskeletinde `ToastProvider`). Evrak kararı kartta kalıcı durum metni ("Onaylandı"/"Düzeltme istendi") olarak gösterilir.
+
+## [Personel yükleme düğmeleri kaldırıldı — D-166 ek] — 2026-12-03
+- Personel evrak kartından "Müşteri Adına PDF Yükle" ve "Değiştir" düğmeleri kaldırıldı; yükleme bileşeni, endpoint ve servisler korunur.
+
 ## [DS-160 Ön Bilgi Formu — D-167] — 2026-12-03 (Product Owner onayı bekliyor)
-- Amerika Vizesi — Emekli: yeni zorunlu ilk evrak "DS-160 Ön Bilgi Formu" (yalnızca yeni başvurular); müşteri ve personel kartında "Boş formu indir" bağlantısı; doldurulan form diğer evraklar gibi yüklenir ve tek tek incelenir.
+- Amerika Vizesi — Emekli: yeni zorunlu ilk evrak "DS-160 Ön Bilgi Formu" (yalnızca yeni başvurular); müşteri kartında "Boş formu indir" bağlantısı; doldurulan form diğer evraklar gibi yüklenir ve tek tek incelenir.
 - Şablondaki gömülü C2PA ("Content Credentials") eki temizlendi; aksi hâlde yapısal doğrulama formu reddediyordu.
 
 ## [Sade evrak kartı — D-166] — 2026-11-30

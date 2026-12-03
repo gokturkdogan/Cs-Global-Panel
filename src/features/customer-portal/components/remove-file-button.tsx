@@ -2,9 +2,9 @@
 
 import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
+import { useToast } from "@/components/shared/toast";
 import { Button } from "@/components/ui/button";
 import { messages } from "@/lib/messages";
 
@@ -21,7 +21,7 @@ export function RemoveFileButton({
   readonly expectedVersion: number;
 }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   return (
     <div className="grid gap-1.5">
       <ConfirmDialog
@@ -42,14 +42,11 @@ export function RemoveFileButton({
         destructive
         onConfirm={async () => {
           const result = await removeOwnFileAction({ contextId, fileId, expectedVersion });
-          setError(result.ok ? null : result.error.message);
+          if (!result.ok) toast("danger", result.error.message);
           router.refresh();
           return true;
         }}
       />
-      <p role="status" aria-live="polite" className="text-sm text-destructive-strong empty:hidden">
-        {error}
-      </p>
     </div>
   );
 }

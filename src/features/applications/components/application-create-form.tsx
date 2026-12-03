@@ -17,7 +17,7 @@ import { createApplicationAction } from "../actions";
 import { customerFieldsSchema } from "../schemas";
 import type { CreatedApplication } from "../service";
 import { CreateSuccess } from "./create-success";
-import { selectionOf, ServicePicker } from "./service-picker";
+import { selectionOf, ServiceDocumentsPreview, ServicePicker } from "./service-picker";
 
 const EMPTY = { firstName: "", lastName: "", phone: "", email: "" };
 type Field = keyof typeof EMPTY | "serviceKey";
@@ -217,26 +217,29 @@ export function ApplicationCreateForm() {
         />
       </section>
 
-      <div className="grid gap-3 xl:col-span-2">
-        {errors._form ? (
-          <Alert variant="destructive">
-            <AlertDescription>{errors._form}</AlertDescription>
-          </Alert>
-        ) : null}
-        {feedback ? (
-          <p role="alert" className="text-sm text-destructive-strong">
-            {feedback}
-          </p>
-        ) : null}
-        <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
-          {dirty && !pending ? (
-            <span className="text-sm text-muted-foreground sm:mr-auto">
-              {messages.common.unsavedChanges}
-            </span>
+      <ServiceDocumentsPreview path={servicePath} />
+
+      <div aria-hidden="true" className="h-16 xl:col-span-2" />
+      <div
+        className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:left-62"
+        data-testid="create-action-bar"
+      >
+        <div className="mx-auto grid w-full max-w-[90rem] gap-2 px-4 py-3 sm:px-6 lg:px-10">
+          {errors._form ? (
+            <Alert variant="destructive">
+              <AlertDescription>{errors._form}</AlertDescription>
+            </Alert>
           ) : null}
-          <Button type="submit" size="lg" loading={pending}>
-            {pending ? "Oluşturuluyor…" : "Başvuru Oluştur"}
-          </Button>
+          {feedback ? (
+            <p role="alert" className="text-sm text-destructive-strong">
+              {feedback}
+            </p>
+          ) : null}
+          <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
+            <Button type="submit" size="lg" loading={pending}>
+              {pending ? "Oluşturuluyor…" : "Başvuru Oluştur"}
+            </Button>
+          </div>
         </div>
       </div>
     </form>
