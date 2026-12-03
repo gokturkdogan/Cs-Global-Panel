@@ -9,12 +9,30 @@
  * değişse de başvurunun adı ve evrak listesi korunur — BR-30).
  */
 
+/** Müşterinin indirip doldurarak geri yükleyeceği boş form (D-167; `public/forms` altında, kişisel veri yok). */
+export type DocumentTemplate = {
+  readonly href: string;
+  readonly label: string;
+};
+
 export type CatalogDocument = {
   /** Evrak adı (2–150 karakter; DB CHECK ile aynı). */
   readonly title: string;
   readonly isRequired: boolean;
   readonly description?: string;
   readonly instructions?: string;
+  readonly template?: DocumentTemplate;
+};
+
+const DS160_PRE_FORM: CatalogDocument = {
+  title: "DS-160 Ön Bilgi Formu",
+  isRequired: true,
+  instructions:
+    'Formu indirin, bilgisayarınızda veya telefonunuzda doldurup kaydedin ve doldurduğunuz PDF\'i buraya yükleyin. Uygulanmayan alanlara "Uygulanmaz", bilmediklerinize "Bilinmiyor" yazın.',
+  template: {
+    href: "/forms/cs-global-ds160-on-bilgi-formu.pdf",
+    label: "Boş formu indir",
+  },
 };
 
 export type CatalogNode =
@@ -57,6 +75,7 @@ export const SERVICE_CATALOG: readonly CatalogNode[] = [
             key: "emekli",
             name: "Emekli",
             documents: [
+              DS160_PRE_FORM,
               { title: "Pasaport fotoğrafı", isRequired: true },
               { title: "Varsa eski vizeler ve giriş-çıkış damgaları", isRequired: false },
               { title: "Kimlik fotoğrafı", isRequired: true },
@@ -119,6 +138,20 @@ function collect(
 
 /** Seçilebilir tüm hizmetler (katalog sırasıyla). */
 export const CATALOG_SERVICES: readonly CatalogService[] = collect(SERVICE_CATALOG, [], []);
+
+/**
+ * Evrak başlığına bağlı boş form. Başvuruya yalnızca başlık kopyalandığından (BR-30) eşleşme katalogdaki
+ * başlıkla yapılır; başlığı katalogda olmayan evrakta şablon yoktur.
+ */
+export function findDocumentTemplate(title: string): DocumentTemplate | null {
+  for (const service of CATALOG_SERVICES) {
+    const match = service.documents.find(
+      (document) => document.title === title && document.template,
+    );
+    if (match?.template) return match.template;
+  }
+  return null;
+}
 
 /** Seçilebilir hizmeti anahtarıyla bulur; "yakında" veya bilinmeyen anahtar → `null`. */
 export function findCatalogService(key: string): CatalogService | null {

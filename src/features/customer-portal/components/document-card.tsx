@@ -4,6 +4,7 @@ import { DocumentKindIcon } from "@/features/applications/components/document-ki
 import { DocumentStatusBadge } from "@/features/applications/components/document-status-badge";
 import { PdfUpload } from "@/features/documents/components/pdf-upload";
 import { RequiredBadge } from "@/features/documents/components/required-badge";
+import { TemplateLink } from "@/features/documents/components/template-link";
 import {
   ReviewMarkIcon,
   UploadedFile,
@@ -102,6 +103,7 @@ export function DocumentCard({
           </p>
         </details>
       ) : null}
+      {canUpload ? <TemplateLink title={document.title} size="large" /> : null}
       {file && fileUrl ? (
         <UploadedFile
           filename={file.name}

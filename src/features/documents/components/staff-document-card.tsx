@@ -12,6 +12,7 @@ import { canRemoveFile, reviewTarget } from "../domain/document-status";
 import { canUploadDocument } from "../domain/upload-rules";
 import type { StaffActiveFile } from "../queries";
 import { PdfUpload } from "./pdf-upload";
+import { TemplateLink } from "./template-link";
 import { ReviewMarkIcon, UploadedFile, reviewBorderClass, reviewMarkOf } from "./uploaded-file";
 
 /**
@@ -90,6 +91,7 @@ export function StaffDocumentCard({
           {requirement.description}
         </p>
       ) : null}
+      <TemplateLink title={requirement.title} size="compact" />
 
       {activeFile ? (
         <UploadedFile

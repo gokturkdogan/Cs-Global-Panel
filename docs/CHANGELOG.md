@@ -2,6 +2,10 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [DS-160 Ön Bilgi Formu — D-167] — 2026-12-03 (Product Owner onayı bekliyor)
+- Amerika Vizesi — Emekli: yeni zorunlu ilk evrak "DS-160 Ön Bilgi Formu" (yalnızca yeni başvurular); müşteri ve personel kartında "Boş formu indir" bağlantısı; doldurulan form diğer evraklar gibi yüklenir ve tek tek incelenir.
+- Şablondaki gömülü C2PA ("Content Credentials") eki temizlendi; aksi hâlde yapısal doğrulama formu reddediyordu.
+
 ## [Sade evrak kartı — D-166] — 2026-11-30
 - Personel ve müşteri evrak kartı: yalnızca dosya adı (satırın tamamı tıklanınca indirir); dosya/inceleme geçmişi, versiyon, boyut, tarih ve "Görüntüle" kaldırıldı.
 - Sağ üst köşede inceleme işareti (✓ onaylı, kum saati bekliyor, ✗ düzeltme) ve duruma göre ince renkli kenarlık; dosya yokken zorunlu evrak yıldızı.

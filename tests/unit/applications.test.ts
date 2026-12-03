@@ -337,9 +337,10 @@ describe("hizmet kataloğu (OD-31, kod içi)", () => {
     ]);
   });
 
-  it("Emekli evrak listesi: 10 evrak, 4 isteğe bağlı; başlıklar DB kısıtlarına uygun", () => {
+  it("Emekli evrak listesi: 11 evrak (DS-160 ön bilgi formu dahil), 4 isteğe bağlı; başlıklar DB kısıtlarına uygun", () => {
     const documents = findCatalogService("vize-danismanlik/amerika-vizesi/emekli")!.documents;
     expect(documents.map((document) => document.title)).toEqual([
+      "DS-160 Ön Bilgi Formu",
       "Pasaport fotoğrafı",
       "Varsa eski vizeler ve giriş-çıkış damgaları",
       "Kimlik fotoğrafı",

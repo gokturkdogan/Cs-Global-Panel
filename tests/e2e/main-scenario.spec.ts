@@ -90,7 +90,7 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     );
     test.setTimeout(240_000);
     const tag = randomBytes(3).toString("hex");
-    // OD-31: hizmet kod içi katalogdan — Amerika Vizesi → Emekli (10 evrak; 6 zorunlu).
+    // OD-31: hizmet kod içi katalogdan — Amerika Vizesi → Emekli (11 evrak; 7 zorunlu).
     const documents = findCatalogService("vize-danismanlik/amerika-vizesi/emekli")!.documents;
     const required = documents.flatMap((document, index) => (document.isRequired ? [index] : []));
     const revised = documents.findIndex((document) => document.title === "Kimlik fotoğrafı");

@@ -38,11 +38,11 @@ async function screenshot(page: Page, testInfo: TestInfo, name: string, projects
   });
 }
 
-/** OD-31: seçilebilir tek katalog hizmeti (VİZE DANIŞMANLIK → Amerika Vizesi → Emekli; 10 evrak). */
+/** OD-31: seçilebilir tek katalog hizmeti (VİZE DANIŞMANLIK → Amerika Vizesi → Emekli; 11 evrak). */
 const SERVICE_NAME = "Amerika Vizesi — Emekli";
-const SERVICE_DOCUMENTS = 10;
+const SERVICE_DOCUMENTS = 11;
 /** Amerika Vizesi — Emekli: zorunlu evrak sayısı (katalog). */
-const SERVICE_REQUIRED_DOCUMENTS = 6;
+const SERVICE_REQUIRED_DOCUMENTS = 7;
 
 async function selectEmekli(page: Page) {
   await chooseOption(page, page.locator("#application-serviceKey"), "VİZE DANIŞMANLIK");
@@ -291,9 +291,10 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
     await selectEmekli(page);
     const preview = page.getByTestId("service-preview");
     await expect(preview.getByRole("listitem")).toHaveCount(SERVICE_DOCUMENTS);
-    await expect(preview.getByRole("listitem").nth(0)).toContainText("Pasaport fotoğrafı");
-    await expect(preview.getByRole("listitem").nth(0)).toContainText("Zorunlu");
-    await expect(preview.getByRole("listitem").nth(1)).toContainText("İsteğe bağlı");
+    await expect(preview.getByRole("listitem").nth(0)).toContainText("DS-160 Ön Bilgi Formu");
+    await expect(preview.getByRole("listitem").nth(1)).toContainText("Pasaport fotoğrafı");
+    await expect(preview.getByRole("listitem").nth(1)).toContainText("Zorunlu");
+    await expect(preview.getByRole("listitem").nth(2)).toContainText("İsteğe bağlı");
     await expect(preview).toContainText("yalnızca PDF, dosya başına en fazla 10 MB");
     await screenshot(page, testInfo, "service-preview-desktop", ["Desktop Chrome"]);
 
