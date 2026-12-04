@@ -11,11 +11,13 @@ import {
   isStageWorkspaceStatus,
   StageWorkspace,
 } from "@/features/applications/components/stage-workspace";
+import { CustomerDocumentsDialog } from "@/features/applications/components/customer-documents-dialog";
 import { CustomerInfoCard } from "@/features/applications/components/customer-info-card";
 import { staffActions } from "@/features/applications/domain/application-status";
 import { APPLICATION_STATUS_PRESENTATION } from "@/features/applications/domain/status-labels";
 import { getApplicationDetail, type ApplicationDetail } from "@/features/applications/queries";
 import { revealAccessLink } from "@/features/applications/service";
+import type { ApplicationStatus } from "@/config/statuses";
 import { DeletionProgressCard } from "@/features/deletion/components/deletion-progress-card";
 import { getDeletionProgress, type DeletionProgress } from "@/features/deletion/queries";
 import { StaffDocumentCard } from "@/features/documents/components/staff-document-card";
@@ -49,6 +51,25 @@ import { getAccessTokenEnv, type AccessTokenEnv } from "@/server/env";
 export const metadata: Metadata = { title: "Başvuru Detayı | CS Global" };
 
 type PageProps = { params: Promise<{ applicationId: string }> };
+
+/**
+ * Evrak incelemesi tamamlandıktan sonraki statüler (D-170): müşteri evrakları artık düzenlenemez, bu
+ * yüzden büyük evrak ızgarası yerine yan panelde kompakt düğme + modal gösterilir (ekran sadeliği).
+ * `DOCUMENTS_APPROVED`/`IN_PROCESS`/`COMPLETED` yalnızca eski kayıtlarda görülür (OD-36); `DS160`,
+ * `APPOINTMENT_ACCOUNT`, `VISA_FEE` için ana alanda ayrıca `StageWorkspace` gösterilir.
+ */
+const POST_REVIEW_STATUSES = [
+  "DOCUMENTS_APPROVED",
+  "DS160",
+  "APPOINTMENT_ACCOUNT",
+  "VISA_FEE",
+  "IN_PROCESS",
+  "COMPLETED",
+] as const satisfies readonly ApplicationStatus[];
+
+function isPostReviewStatus(status: ApplicationStatus): boolean {
+  return (POST_REVIEW_STATUSES as readonly ApplicationStatus[]).includes(status);
+}
 
 /**
  * Başvuru detayı. Geçersiz/bilinmeyen kimlik → 404. Silme sürecindeki başvuru (BR-153): yalnızca silme
@@ -136,6 +157,22 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
 
   const statusPresentation = APPLICATION_STATUS_PRESENTATION[application.status];
   const customerName = `${application.firstName} ${application.lastName}`;
+  const postReview = isPostReviewStatus(application.status);
+  const customerDocuments = postReview
+    ? application.requirements.flatMap((requirement) => {
+        const file = activeFiles.get(requirement.id);
+        return file === undefined
+          ? []
+          : [
+              {
+                id: requirement.id,
+                title: requirement.title,
+                fileId: file.id,
+                filename: file.filename,
+              },
+            ];
+      })
+    : [];
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
@@ -271,7 +308,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
               confirmation={application.staffDocuments[0] ?? null}
               activeFiles={activeFiles}
             />
-          ) : (
+          ) : postReview ? null : (
             <section
               aria-labelledby="documents-title"
               className="@container grid gap-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
@@ -318,6 +355,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
           className="grid min-w-0 gap-6 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto xl:overscroll-contain xl:p-1 xl:-m-1"
           data-testid="detail-side-panel"
         >
+          {postReview ? <CustomerDocumentsDialog documents={customerDocuments} /> : null}
           <CustomerInfoCard
             applicationId={application.id}
             version={application.version}

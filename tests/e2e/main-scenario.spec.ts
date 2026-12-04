@@ -228,17 +228,24 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await staffDocs.nth(revised).getByRole("button", { name: "Onayla" }).click();
     await confirm(page, "Onayla");
     await expect(page.getByTestId("application-summary")).toContainText("DS-160");
-    // 17. DS-160 ekranı: CEAC bağlantısı, ön bilgi formu, kapalı "Müşteriye ait belgeler".
+    // 17. DS-160 ekranı: CEAC bağlantısı, ön bilgi formu.
     const workspace = page.getByTestId("stage-workspace");
     await expect(workspace.getByTestId("ceac-link")).toHaveAttribute(
       "href",
       "https://ceac.state.gov/genniv/",
     );
     await expect(workspace.getByTestId("ceac-link")).toHaveAttribute("target", "_blank");
-    const customerDocs = workspace.getByTestId("customer-documents");
-    await expect(customerDocs).not.toHaveAttribute("open", "");
-    await customerDocs.locator("summary").click();
-    await expect(customerDocs.getByRole("listitem")).toHaveCount(required.length);
+    // Müşteriye ait evraklar artık ana alanda değil — yan panelde düğme + modal (D-170; ekran sadeliği).
+    await expect(workspace.getByTestId("customer-documents")).toHaveCount(0);
+    const docsTrigger = page.getByTestId("customer-documents-trigger");
+    await expect(docsTrigger).toContainText(`(${required.length})`);
+    await docsTrigger.click();
+    const docsDialog = page.getByRole("dialog", { name: "Müşteriye ait evraklar" });
+    await expect(
+      docsDialog.getByTestId("customer-documents-list").getByRole("listitem"),
+    ).toHaveCount(required.length);
+    await docsDialog.getByRole("button", { name: "Kapat" }).click();
+    await expect(docsDialog).toBeHidden();
     await expect(page.locator('[data-action="COMPLETE_DS160"]')).toBeDisabled();
     // 18. Onay belgesi (PDF) yüklenir → "Randevu Hesabı Aşamasına Geç".
     const confirmation = workspace.getByTestId("ds160-confirmation");
