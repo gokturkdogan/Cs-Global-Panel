@@ -2,6 +2,10 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [Müşteri evrakları yan panelde — D-170] — 2026-12-04
+- DS-160 ekranında CEAC bağlantısı ve müşterinin ön bilgi formu artık yan yana, iki ayrı kart.
+- Evrak incelemesi sonrası tüm statülerde (DS-160, Randevu Hesabı, Vize Harcı, İşlemde, Tamamlandı, Evraklar Onaylandı) "Müşteriye ait evraklar" listesi ana alandan kaldırıldı; yan panelde sayaçlı bir düğme + modal olarak açılıyor (salt indirme).
+
 ## [Randevu Hesabı ve Vize Harcı — OD-37 / D-169] — 2026-12-04
 - "Randevu" aşaması **Randevu Hesabı** oldu: personel ekranında ABD vize randevu sistemi bağlantısı; müşteri adına hesap oluşturulunca "Vize Harcı Aşamasına Geç".
 - Yeni **Vize Harcı** aşaması (içeriği sonra). Süreç göstergesi 8 aşama. Migration 0017.

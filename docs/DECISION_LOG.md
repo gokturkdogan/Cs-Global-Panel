@@ -1186,6 +1186,11 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Decision:** (1) `APPOINTMENT` statüsü `APPOINTMENT_ACCOUNT` ("Randevu Hesabı") olarak yeniden adlandırıldı (ileride ayrı bir "randevu alma" aşamasıyla karışmasın); `VISA_FEE` ("Vize Harcı") eklendi; ikisi de iptal edilebilir. (2) T13 `COMPLETE_DS160` hedefi `APPOINTMENT_ACCOUNT`; yeni T14 `COMPLETE_APPOINTMENT_ACCOUNT` (`APPOINTMENT_ACCOUNT → VISA_FEE`), guard yok — personel onay penceresinde hesabın oluşturulduğunu teyit eder (dış sistemde doğrulanabilecek bir veri tutulmaz). Vize Harcı'ndan çıkış henüz yok. (3) Personel çalışma alanı aşamaya göre (`StageWorkspace`): DS-160 bloğu yalnızca `DS160`'ta; Randevu Hesabı'nda randevu sistemi bağlantısı (yeni sekme, `noopener noreferrer`); her aşamada DS-160 onay belgesi (DS160 dışında salt indirme) ve kapalı "Müşteriye ait belgeler". (4) Süreç göstergesi 8 aşama. (5) Migration 0017: CHECK'ler genişletildi; varsa `APPOINTMENT` kayıtları yeni ada taşınır.
 - **Doğrulama:** unit 557 ✓; izole integration 282 ✓ / 10 atlandı; E2E (izole, Desktop Chrome + müşteri mobil bağlamı) `main-scenario`, `workflow` ✓.
 
+### D-170 — Evrak incelemesi sonrası statülerde müşteri evrakları: yan panelde düğme + modal
+- **Date:** 2026-12-04 · **Status:** **Accepted** (Product Owner talimatı) · D-166/D-168'i genişletir
+- **Decision:** Evrak incelemesi tamamlandıktan sonraki statülerde (`DOCUMENTS_APPROVED`, `DS160`, `APPOINTMENT_ACCOUNT`, `VISA_FEE`, `IN_PROCESS`, `COMPLETED` — yalnızca bu aşamalarda müşteri evrakı artık düzenlenemez) ana alandaki büyük evrak ızgarası/`StageWorkspace` içi açılır liste kaldırıldı; yerine yan panelde kompakt bir "Müşteriye ait evraklar" düğmesi (`CustomerDocumentsDialog`) eklendi. Düğme sayıyı gösterir; tıklanınca modal içinde evrak başlığı + dosya adıyla salt indirme listesi açılır (yükleme/karar aksiyonu yok — zaten bu aşamalarda izinli değil). Amaç ekran sadeliğidir; yetki/guard davranışı değişmedi.
+- **Doğrulama:** typecheck, lint; unit 557 ✓; E2E (izole, Desktop Chrome) `main-scenario`, `workflow` ✓.
+
 ## C. Faz Onayları
 
 
