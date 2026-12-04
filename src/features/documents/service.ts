@@ -5,7 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { MAX_RANGE_CHUNK_BYTES, UPLOAD_PENDING_TTL_SECONDS } from "@/config/constants";
-import type { DocumentStatus, WriteAttemptOutcome } from "@/config/statuses";
+import type { DocumentProvider, DocumentStatus, WriteAttemptOutcome } from "@/config/statuses";
 import type { Database } from "@/server/db/client";
 import { pgErrorCode } from "@/server/db/errors";
 import {
@@ -169,6 +169,7 @@ type Target = {
   readonly applicationStatus: (typeof applications.$inferSelect)["status"];
   readonly deletionRequested: boolean;
   readonly documentStatus: DocumentStatus;
+  readonly provider: DocumentProvider;
   readonly version: number;
 };
 
@@ -198,7 +199,11 @@ export async function readTarget(
   if (application === undefined) return null;
 
   const reqQuery = tx
-    .select({ status: requirements.status, version: requirements.version })
+    .select({
+      status: requirements.status,
+      version: requirements.version,
+      provider: requirements.providedBy,
+    })
     .from(requirements)
     .where(
       and(eq(requirements.id, requirementId), eq(requirements.applicationId, owner.applicationId)),
@@ -211,6 +216,7 @@ export async function readTarget(
     applicationStatus: application.status,
     deletionRequested: application.deletionRequestedAt !== null,
     documentStatus: requirement.status,
+    provider: requirement.provider,
     version: requirement.version,
   };
 }
@@ -231,7 +237,14 @@ export async function precheckUpload(
   if (!(await customerStillAllowed(deps.db, actor))) return failure("ACCESS_ENDED");
   const target = await readTarget(deps.db, actor, input.requirementId, false);
   if (target === null || target.deletionRequested) return failure("NOT_FOUND");
-  if (!canUploadDocument(uploadActor(actor), target.applicationStatus, target.documentStatus)) {
+  if (
+    !canUploadDocument(
+      uploadActor(actor),
+      target.applicationStatus,
+      target.documentStatus,
+      target.provider,
+    )
+  ) {
     return failure("NOT_ALLOWED");
   }
   if (target.version !== input.expectedVersion) return failure("CONFLICT");
@@ -326,7 +339,14 @@ async function reserve(
     const target = await readTarget(tx, actor, input.requirementId, true);
     if (target === null || target.deletionRequested) return failure("NOT_FOUND");
     if (!(await customerStillAllowed(tx, actor))) return failure("ACCESS_ENDED");
-    if (!canUploadDocument(uploadActor(actor), target.applicationStatus, target.documentStatus)) {
+    if (
+      !canUploadDocument(
+        uploadActor(actor),
+        target.applicationStatus,
+        target.documentStatus,
+        target.provider,
+      )
+    ) {
       return failure("NOT_ALLOWED");
     }
     if (target.version !== input.expectedVersion) return failure("CONFLICT");
@@ -427,7 +447,11 @@ async function activate(
       .where(eq(applications.id, reservation.applicationId))
       .for("update");
     const [requirement] = await tx
-      .select({ status: requirements.status, version: requirements.version })
+      .select({
+        status: requirements.status,
+        version: requirements.version,
+        provider: requirements.providedBy,
+      })
       .from(requirements)
       .where(
         and(
@@ -447,7 +471,12 @@ async function activate(
     const accessOk = await customerStillAllowed(tx, actor);
     const nextStatus =
       application && requirement
-        ? documentStatusAfterUpload(uploadActor(actor), application.status, requirement.status)
+        ? documentStatusAfterUpload(
+            uploadActor(actor),
+            application.status,
+            requirement.status,
+            requirement.provider,
+          )
         : null;
     const stale =
       application === undefined ||

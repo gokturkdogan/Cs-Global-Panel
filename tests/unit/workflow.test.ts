@@ -6,6 +6,7 @@ import {
   fixedTarget,
   requestRevisionBlockers,
   staffActions,
+  transitionBlockers,
   submissionBlockers,
   submissionTransition,
   TRANSITIONS,
@@ -24,7 +25,7 @@ const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: stri
   SUBMIT: { from: ["AWAITING_DOCUMENTS"], to: "UNDER_REVIEW" },
   RESUBMIT: { from: ["REVISION_REQUIRED"], to: "UNDER_REVIEW" },
   REQUEST_REVISION: { from: ["UNDER_REVIEW"], to: "REVISION_REQUIRED" },
-  APPROVE_DOCUMENTS: { from: ["UNDER_REVIEW"], to: "DOCUMENTS_APPROVED" },
+  APPROVE_DOCUMENTS: { from: ["UNDER_REVIEW"], to: "DS160" },
   START_PROCESSING: { from: ["DOCUMENTS_APPROVED"], to: "IN_PROCESS" },
   COMPLETE: { from: ["IN_PROCESS"], to: "COMPLETED" },
   CANCEL: {
@@ -33,6 +34,8 @@ const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: stri
       "UNDER_REVIEW",
       "REVISION_REQUIRED",
       "DOCUMENTS_APPROVED",
+      "DS160",
+      "APPOINTMENT",
       "IN_PROCESS",
     ],
     to: "CANCELLED",
@@ -40,11 +43,12 @@ const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: stri
   REOPEN_CANCELLED: { from: ["CANCELLED"], to: "PREVIOUS" },
   REOPEN_COMPLETED: { from: ["COMPLETED"], to: "IN_PROCESS" },
   REVERT_TO_DOCUMENTS_APPROVED: { from: ["IN_PROCESS"], to: "DOCUMENTS_APPROVED" },
-  REVERT_TO_REVIEW: { from: ["DOCUMENTS_APPROVED"], to: "UNDER_REVIEW" },
+  REVERT_TO_REVIEW: { from: ["DOCUMENTS_APPROVED", "DS160"], to: "UNDER_REVIEW" },
   REVERT_FOR_REVISION: {
-    from: ["DOCUMENTS_APPROVED", "IN_PROCESS"],
+    from: ["DOCUMENTS_APPROVED", "DS160", "IN_PROCESS"],
     to: "REVISION_REQUIRED",
   },
+  COMPLETE_DS160: { from: ["DS160"], to: "APPOINTMENT" },
 };
 
 const doc = (overrides: Partial<DocumentFacts> = {}): DocumentFacts => ({
@@ -273,5 +277,39 @@ describe("depolama regresyonu (statik)", () => {
         /@\/server\/storage|@aws-sdk|openDocumentFile|uploadDocumentFile|getStorage\(/,
       );
     }
+  });
+});
+
+describe("DS-160 → Randevu (OD-36, D-168)", () => {
+  const approved = [doc({ status: "APPROVED" })];
+
+  it("onay belgesi yoksa geçilemez; yüklüyse geçilir", () => {
+    expect(transitionBlockers("COMPLETE_DS160", "DS160", approved)).toEqual([
+      "DS160_CONFIRMATION_MISSING",
+    ]);
+    expect(
+      transitionBlockers("COMPLETE_DS160", "DS160", approved, { ds160ConfirmationUploaded: true }),
+    ).toEqual([]);
+    expect(
+      transitionBlockers("COMPLETE_DS160", "UNDER_REVIEW", approved, {
+        ds160ConfirmationUploaded: true,
+      }),
+    ).toEqual(["WRONG_STATUS"]);
+  });
+
+  it("DS-160'ta personel aksiyonları: Randevu, yeniden inceleme, düzeltme iste, iptal", () => {
+    const codes = staffActions("DS160", approved, { ds160ConfirmationUploaded: true }).map(
+      (action) => [action.code, action.enabled],
+    );
+    expect(Object.fromEntries(codes)).toEqual({
+      COMPLETE_DS160: true,
+      REVERT_TO_REVIEW: true,
+      REVERT_FOR_REVISION: true,
+      CANCEL: true,
+    });
+  });
+
+  it("Randevu'dan çıkış henüz tanımlı değil (yalnızca iptal)", () => {
+    expect(staffActions("APPOINTMENT", approved).map((action) => action.code)).toEqual(["CANCEL"]);
   });
 });

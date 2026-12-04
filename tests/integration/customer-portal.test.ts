@@ -274,16 +274,19 @@ describe.runIf(isIsolatedTestDatabase())(`müşteri portalı — ${ISOLATION_SKI
     expect(view!.documents.map((item) => [item.title, item.isRequired])).toEqual(
       findCatalogService(TEST_SERVICE_KEY)!.documents.map((item) => [item.title, item.isRequired]),
     );
-    expect(view!.documents[0]).toMatchObject({
+    const passport = view!.documents.find((item) => item.requirementId === requirement.id)!;
+    expect(passport).toMatchObject({
       status: "REVISION_REQUIRED",
       revisionMessage: "Sayfa okunaklı değil, lütfen yeniden tarayın.",
     });
-    expect(view!.documents[1]!.revisionMessage).toBeNull();
-    expect(view!.documents[0]!.instructions).toContain("<script>alert(1)</script>"); // düz metin; render'da inert
+    expect(
+      view!.documents.find((item) => item.requirementId !== requirement.id)!.revisionMessage,
+    ).toBeNull();
+    expect(passport.instructions).toContain("<script>alert(1)</script>"); // düz metin; render'da inert
     // PHASE 08 (D-091 güncellemesi): kendi evrak kimliği/sürümü ve yalnızca ACTIVE dosyanın görünen
     // bilgileri DTO'dadır; storage anahtarı, sağlayıcı versiyonu, SHA-256 ve yükleyen bilgisi yoktur.
-    expect(view!.documents[0]!.requirementId).toBe(requirement.id);
-    expect(Object.keys(view!.documents[0]!.activeFile ?? {}).sort()).toEqual([
+    expect(passport.requirementId).toBe(requirement.id);
+    expect(Object.keys(passport.activeFile ?? {}).sort()).toEqual([
       "id",
       "name",
       "sizeBytes",

@@ -10,6 +10,8 @@ export const APPLICATION_STATUSES = [
   "UNDER_REVIEW",
   "REVISION_REQUIRED",
   "DOCUMENTS_APPROVED",
+  "DS160",
+  "APPOINTMENT",
   "IN_PROCESS",
   "COMPLETED",
   "CANCELLED",
@@ -25,6 +27,14 @@ export const DOCUMENT_STATUSES = [
   "REVISION_REQUIRED",
 ] as const;
 export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
+
+/**
+ * Evrakı kim sağlar (D-168): `CUSTOMER` — müşterinin yükleyip personelin incelediği evrak; `STAFF` —
+ * personelin yüklediği, müşterinin yalnızca indirebildiği belge (ör. DS-160 onay belgesi). Personel
+ * belgeleri inceleme/gönderim kurallarına ve ilerleme göstergelerine girmez.
+ */
+export const DOCUMENT_PROVIDERS = ["CUSTOMER", "STAFF"] as const;
+export type DocumentProvider = (typeof DOCUMENT_PROVIDERS)[number];
 
 /** Dosyanın teknik yaşam döngüsü (STATE_TRANSITIONS §3) — evrak statüsünden ayrı eksendir. */
 export const FILE_STATUSES = [
@@ -72,6 +82,7 @@ export const TRANSITION_CODES = [
   "REVERT_TO_DOCUMENTS_APPROVED",
   "REVERT_TO_REVIEW",
   "REVERT_FOR_REVISION",
+  "COMPLETE_DS160",
 ] as const;
 export type TransitionCode = (typeof TRANSITION_CODES)[number];
 
@@ -81,6 +92,8 @@ export const CANCELLABLE_STATUSES = [
   "UNDER_REVIEW",
   "REVISION_REQUIRED",
   "DOCUMENTS_APPROVED",
+  "DS160",
+  "APPOINTMENT",
   "IN_PROCESS",
 ] as const;
 

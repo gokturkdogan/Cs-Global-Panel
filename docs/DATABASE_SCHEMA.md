@@ -234,6 +234,7 @@ Index:
 | `application_id` | uuid | ✗ | | FK applications CASCADE |
 | `source_requirement_id` | uuid | ✓ | | FK service_document_requirements SET NULL |
 | `title`, `description`, `instructions`, `is_required`, `sort_order` | | | | **Snapshot** — §4.2 kısıtları |
+| `provided_by` | text | ✗ | `CUSTOMER` | CHECK `CUSTOMER`/`STAFF` (D-168, migration 0016). `STAFF`: personelin yüklediği, müşterinin yalnızca indirdiği belge (DS-160 onay belgesi); müşteri guard'larına ve ilerlemeye girmez |
 | `status` | text | ✗ | `'NOT_UPLOADED'` | CHECK 5 değer |
 | `status_changed_at` | timestamptz | ✗ | now() | |
 | `version` | integer | ✗ | 1 | Optimistic lock; her dosya aktivasyonunda ve kararda artar |

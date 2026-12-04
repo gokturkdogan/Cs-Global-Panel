@@ -98,10 +98,18 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
   const docStates = async (id: string) =>
     (
       await owner.query<{ status: string }>(
-        "SELECT status FROM application_document_requirements WHERE application_id = $1 ORDER BY sort_order",
+        "SELECT status FROM application_document_requirements WHERE application_id = $1 AND provided_by = 'CUSTOMER' ORDER BY sort_order",
         [id],
       )
     ).rows.map((r) => r.status);
+  /** D-168: DS-160 aşamasına girişte oluşturulan personel belgesi satırı. */
+  const staffDocIds = async (id: string) =>
+    (
+      await owner.query<{ id: string }>(
+        "SELECT id FROM application_document_requirements WHERE application_id = $1 AND provided_by = 'STAFF'",
+        [id],
+      )
+    ).rows.map((r) => r.id);
   const reqVersion = async (id: string) =>
     (
       await owner.query<{ version: number }>(
@@ -183,7 +191,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
 
   // ------------------------------------------------------------------ ana akış
 
-  it("ana akış: gönderim → karar → düzeltme → yeniden gönderim → onay → işlem → tamamla → yeniden aç → iptal → iptal öncesine dön", async () => {
+  it("ana akış: gönderim → karar → düzeltme → yeniden gönderim → son onayda otomatik DS-160 → onay belgesi → Randevu → iptal → iptal öncesine dön", async () => {
     const app = await seed({ optional: true });
     const [passport, bank] = app.reqIds as [string, string, string];
     expect(await submit(app.customer, app.applicationId)).toMatchObject({
@@ -254,38 +262,61 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       "NOT_UPLOADED",
     ]);
 
-    expect(await review(bank, "APPROVED")).toMatchObject({ ok: true });
+    // OD-36: son evrak onaylanınca başvuru aynı transaction'da otomatik DS-160'a geçer.
+    expect(await staffDocIds(app.applicationId)).toEqual([]);
+    expect(await review(bank, "APPROVED")).toMatchObject({
+      ok: true,
+      data: { status: "APPROVED", applicationStatus: "DS160" },
+    });
+    expect((await appState(app.applicationId)).status).toBe("DS160");
+    const [confirmation] = await staffDocIds(app.applicationId);
+    expect(confirmation).toBeDefined();
+    expect(await docStates(app.applicationId)).toEqual(["APPROVED", "APPROVED", "NOT_UPLOADED"]);
+    // Manuel T3 artık yanlış statü; onay belgesi olmadan Randevu'ya geçilemez.
     expect(await transition(app.applicationId, "APPROVE_DOCUMENTS")).toMatchObject({
-      ok: true,
-      data: { status: "DOCUMENTS_APPROVED" },
+      ok: false,
+      error: { code: "NOT_ALLOWED" },
     });
-    expect(await transition(app.applicationId, "START_PROCESSING", employee)).toMatchObject({
-      ok: true,
-      data: { status: "IN_PROCESS" },
+    expect(await transition(app.applicationId, "COMPLETE_DS160")).toMatchObject({
+      ok: false,
+      error: { code: "NOT_ALLOWED" },
     });
-    expect(await transition(app.applicationId, "COMPLETE")).toMatchObject({
-      ok: true,
-      data: { status: "COMPLETED" },
+    // Müşteri personel belgesine yükleyemez; müşteri evrakları DS-160'ta kilitli.
+    await expect(upload(app.customer, confirmation!)).rejects.toThrow("NOT_ALLOWED");
+    await expect(upload(app.customer, bank)).rejects.toThrow("NOT_ALLOWED");
+    await upload(staffActor(employee), confirmation!);
+    // Personel belgesi müşteri portalında yalnızca dosyası varsa ve ayrı listede görünür.
+    const ds160View = await getCustomerPortalView(db, {
+      applicationId: app.applicationId,
+      tokenId: app.tokenId,
     });
-    // T9 (OD-33: gerekçe alanı yok).
-    expect(await transition(app.applicationId, "REOPEN_COMPLETED", employee)).toMatchObject({
+    expect(ds160View!.documents.map((item) => item.requirementId)).not.toContain(confirmation);
+    expect(ds160View!.staffDocuments.map((item) => item.requirementId)).toEqual([confirmation]);
+    expect(await transition(app.applicationId, "COMPLETE_DS160", employee)).toMatchObject({
       ok: true,
-      data: { status: "IN_PROCESS" },
+      data: { status: "APPOINTMENT" },
     });
-    // T7 iptal → T8 iptal öncesi statüye (IN_PROCESS).
+    // Randevu'da onay belgesi artık değiştirilemez; çıkış yalnızca iptal (henüz tanımlı değil).
+    await expect(upload(staffActor(), confirmation!)).rejects.toThrow("NOT_ALLOWED");
+    expect(await transition(app.applicationId, "START_PROCESSING")).toMatchObject({
+      ok: false,
+      error: { code: "NOT_ALLOWED" },
+    });
+    // T7 iptal → T8 iptal öncesi statüye (APPOINTMENT).
     expect(await transition(app.applicationId, "CANCEL")).toMatchObject({
       ok: true,
       data: { status: "CANCELLED" },
     });
     expect(await transition(app.applicationId, "REOPEN_CANCELLED")).toMatchObject({
       ok: true,
-      data: { status: "IN_PROCESS" },
+      data: { status: "APPOINTMENT" },
     });
     // Matriste olmayan geçiş reddedilir.
     expect(await transition(app.applicationId, "REQUEST_REVISION")).toMatchObject({
       ok: false,
       error: { code: "NOT_ALLOWED" },
     });
+    expect(await staffDocIds(app.applicationId)).toEqual([confirmation]); // tekrar oluşturulmaz
 
     // Token iptal/tamamlama nedeniyle otomatik iptal edilmedi; dosyalar ve kararlar korunur.
     const token = await owner.query(
@@ -303,7 +334,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       "SELECT status, cancelled_from_status FROM applications WHERE id = $1",
       [app.applicationId],
     );
-    expect(row.rows[0]).toEqual({ status: "IN_PROCESS", cancelled_from_status: null });
+    expect(row.rows[0]).toEqual({ status: "APPOINTMENT", cancelled_from_status: null });
   });
 
   it("personel müşteri adına gönderir; eksik evrakı atlayamaz", async () => {
@@ -682,24 +713,24 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
     expect((await appState(a.applicationId)).status).toBe("AWAITING_DOCUMENTS");
   });
 
-  it("T12: seçilen onaylı evraklar düzeltmeye; diğer onaylar korunur; T10/T11", async () => {
+  it("T12 (DS-160'tan): seçilen onaylı evraklar düzeltmeye; diğer onaylar korunur; T11 + yedek T3", async () => {
     const app = await seed();
     const [passport, bank] = app.reqIds as [string, string];
     for (const id of app.reqIds) await upload(app.customer, id);
     await submit(app.customer, app.applicationId);
     await review(passport, "APPROVED");
-    await review(bank, "APPROVED");
-    await transition(app.applicationId, "APPROVE_DOCUMENTS");
-    await transition(app.applicationId, "START_PROCESSING");
-    expect(await transition(app.applicationId, "REVERT_TO_DOCUMENTS_APPROVED")).toMatchObject({
-      ok: true,
-      data: { status: "DOCUMENTS_APPROVED" },
-    });
+    await review(bank, "APPROVED"); // OD-36: otomatik DS-160
+    expect((await appState(app.applicationId)).status).toBe("DS160");
     expect(await transition(app.applicationId, "REVERT_TO_REVIEW")).toMatchObject({
       ok: true,
       data: { status: "UNDER_REVIEW" },
     });
-    await transition(app.applicationId, "APPROVE_DOCUMENTS");
+    // Kararlar korunduğundan yedek manuel T3 doğrudan DS-160'a döner; personel belgesi tekrar oluşmaz.
+    expect(await transition(app.applicationId, "APPROVE_DOCUMENTS")).toMatchObject({
+      ok: true,
+      data: { status: "DS160" },
+    });
+    expect(await staffDocIds(app.applicationId)).toHaveLength(1);
     const result = await workflow.revertForRevision(
       db,
       { userId: employee },

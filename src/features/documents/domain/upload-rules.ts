@@ -1,4 +1,4 @@
-import type { ApplicationStatus, DocumentStatus } from "@/config/statuses";
+import type { ApplicationStatus, DocumentProvider, DocumentStatus } from "@/config/statuses";
 
 /**
  * Yükleme/değiştirme kuralları (BR-44, BR-45, BR-48; STATE_TRANSITIONS §2 D1, D7, D9). Saf fonksiyonlar:
@@ -20,11 +20,29 @@ const STAFF_UPLOADABLE: Partial<Record<ApplicationStatus, readonly DocumentStatu
   UNDER_REVIEW: ["NOT_UPLOADED", "UPLOADED", "PENDING_REVIEW", "APPROVED", "REVISION_REQUIRED"],
 };
 
-export function canUploadDocument(
+/**
+ * D-168: personel belgesi (`STAFF`) yalnızca personel tarafından ve yalnızca `DS160` aşamasında yüklenir
+ * veya değiştirilir; müşteri hiçbir zaman yükleyemez.
+ */
+function canUploadStaffDocument(
   actor: UploadActor,
   applicationStatus: ApplicationStatus,
   documentStatus: DocumentStatus,
 ): boolean {
+  return (
+    actor === "STAFF" &&
+    applicationStatus === "DS160" &&
+    (documentStatus === "NOT_UPLOADED" || documentStatus === "UPLOADED")
+  );
+}
+
+export function canUploadDocument(
+  actor: UploadActor,
+  applicationStatus: ApplicationStatus,
+  documentStatus: DocumentStatus,
+  provider: DocumentProvider,
+): boolean {
+  if (provider === "STAFF") return canUploadStaffDocument(actor, applicationStatus, documentStatus);
   const table = actor === "CUSTOMER" ? CUSTOMER_UPLOADABLE : STAFF_UPLOADABLE;
   return table[applicationStatus]?.includes(documentStatus) ?? false;
 }
@@ -38,7 +56,9 @@ export function documentStatusAfterUpload(
   actor: UploadActor,
   applicationStatus: ApplicationStatus,
   documentStatus: DocumentStatus,
+  provider: DocumentProvider,
 ): DocumentStatus | null {
-  if (!canUploadDocument(actor, applicationStatus, documentStatus)) return null;
+  if (!canUploadDocument(actor, applicationStatus, documentStatus, provider)) return null;
+  if (provider === "STAFF") return "UPLOADED";
   return applicationStatus === "UNDER_REVIEW" ? "PENDING_REVIEW" : "UPLOADED";
 }

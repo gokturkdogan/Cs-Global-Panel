@@ -15,6 +15,7 @@ import {
 import { MAX_PDF_SIZE_BYTES } from "../../../config/constants";
 import {
   ACTOR_TYPES,
+  DOCUMENT_PROVIDERS,
   DOCUMENT_STATUSES,
   FILE_REJECTION_REASONS,
   FILE_STATUSES,
@@ -40,6 +41,8 @@ export const applicationDocumentRequirements = pgTable(
     description: text("description"),
     instructions: text("instructions"),
     isRequired: boolean("is_required").notNull(),
+    /** D-168: `CUSTOMER` müşteri evrakı; `STAFF` personelin yüklediği, müşterinin indirdiği belge. */
+    providedBy: text("provided_by", { enum: DOCUMENT_PROVIDERS }).notNull().default("CUSTOMER"),
     sortOrder: integer("sort_order").notNull(),
     status: text("status", { enum: DOCUMENT_STATUSES }).notNull().default("NOT_UPLOADED"),
     statusChangedAt: timestamptz("status_changed_at").notNull().defaultNow(),
@@ -68,6 +71,7 @@ export const applicationDocumentRequirements = pgTable(
       sql`${t.instructions} IS NULL OR char_length(${t.instructions}) <= 4000`,
     ),
     check("app_doc_reqs_status_check", inList(t.status, DOCUMENT_STATUSES)),
+    check("app_doc_reqs_provided_by_check", inList(t.providedBy, DOCUMENT_PROVIDERS)),
     check("app_doc_reqs_version_check", sql`${t.version} >= 1`),
   ],
 );

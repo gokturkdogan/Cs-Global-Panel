@@ -62,6 +62,7 @@ export const STAFF_TRANSITION_CODES = [
   "REOPEN_COMPLETED",
   "REVERT_TO_DOCUMENTS_APPROVED",
   "REVERT_TO_REVIEW",
+  "COMPLETE_DS160",
 ] as const;
 
 export const transitionSchema = z

@@ -173,6 +173,7 @@ export const messages = {
       NO_REVISION: "Düzeltme istenen evrak yok.",
       NOT_ALL_APPROVED:
         "Zorunlu evrakların ve yüklenmiş isteğe bağlı evrakların tamamı onaylanmalıdır.",
+      DS160_CONFIRMATION_MISSING: "Randevu aşamasına geçmek için DS-160 onay belgesini yükleyin.",
     },
     submitButton: "İncelemeye Gönder",
     resubmitButton: "Yeniden İncelemeye Gönder",

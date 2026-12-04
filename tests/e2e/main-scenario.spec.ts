@@ -219,7 +219,7 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await confirm(customer, "Yeniden İncelemeye Gönder");
     await expect(customer.getByTestId("submitted-notice")).toBeVisible();
 
-    // 16. EMPLOYEE yeni dosyayı onaylar → "Evrakları Onayla".
+    // 16. EMPLOYEE yeni dosyayı onaylar → son onayla otomatik DS-160 (OD-36).
     await page.reload();
     await expect(staffDocs.nth(revised).getByTestId("staff-active-file")).toContainText(
       "kimlik-v2.pdf",
@@ -227,32 +227,56 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await expect(staffDocs.nth(revised)).toHaveAttribute("data-review-mark", "pending");
     await staffDocs.nth(revised).getByRole("button", { name: "Onayla" }).click();
     await confirm(page, "Onayla");
-    await page.locator('[data-action="APPROVE_DOCUMENTS"]').click();
-    await confirm(page, "Evrakları Onayla");
-    // 17. Başvuru "İşlemde".
-    await page.locator('[data-action="START_PROCESSING"]').click();
-    await confirm(page, "Başvuruyu İşleme Al");
-    await expect(page.getByTestId("application-summary")).toContainText("Başvuru İşlemde");
-    // 18. Tamamlandı.
-    await page.locator('[data-action="COMPLETE"]').click();
-    await confirm(page, "Başvuruyu Tamamla");
-    await expect(page.getByTestId("application-summary")).toContainText("Süreç Tamamlandı");
-    await shot(page, testInfo, "staff-completed");
+    await expect(page.getByTestId("application-summary")).toContainText("DS-160");
+    // 17. DS-160 ekranı: CEAC bağlantısı, ön bilgi formu, kapalı "Müşteriye ait belgeler".
+    const workspace = page.getByTestId("ds160-workspace");
+    await expect(workspace.getByTestId("ceac-link")).toHaveAttribute(
+      "href",
+      "https://ceac.state.gov/genniv/",
+    );
+    await expect(workspace.getByTestId("ceac-link")).toHaveAttribute("target", "_blank");
+    const customerDocs = workspace.getByTestId("customer-documents");
+    await expect(customerDocs).not.toHaveAttribute("open", "");
+    await customerDocs.locator("summary").click();
+    await expect(customerDocs.getByRole("listitem")).toHaveCount(required.length);
+    await expect(page.locator('[data-action="COMPLETE_DS160"]')).toBeDisabled();
+    // 18. Onay belgesi (PDF) yüklenir → "Randevu Aşamasına Geç".
+    const confirmation = workspace.getByTestId("ds160-confirmation");
+    await expect(async () => {
+      await confirmation.getByTestId("pdf-upload-input").setInputFiles({
+        name: "ds160-onay.pdf",
+        mimeType: "application/pdf",
+        buffer: fixtures.valid(),
+      });
+      await expect(confirmation.getByTestId("pdf-upload-status")).not.toBeEmpty({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await expect(confirmation.getByTestId("ds160-confirmation-file")).toContainText(
+      "ds160-onay.pdf",
+      { timeout: 30_000 },
+    );
+    await page.locator('[data-action="COMPLETE_DS160"]').click();
+    await confirm(page, "Randevu Aşamasına Geç");
+    await expect(page.getByTestId("application-summary")).toContainText("Randevu");
+    await shot(page, testInfo, "staff-appointment");
 
-    // 19. Müşteri güncel süreci salt okunur görür; bağlantı hâlâ geçerli.
+    // 19. Müşteri güncel süreci salt okunur görür; onay belgesini indirebilir; bağlantı hâlâ geçerli.
     await openCustomerLink(customer, token);
     await expect(customer).toHaveURL(/\/portal\/[A-Za-z0-9_-]{22}$/);
     await expect(customer.getByTestId("portal-status-message")).toContainText(
-      "CS Global danışmanlık süreciniz tamamlandı.",
+      "Başvurunuz randevu aşamasında.",
     );
+    await expect(customer.getByTestId("portal-staff-documents")).toContainText(
+      "DS-160 Onay Belgesi",
+    );
+    await expect(customer.getByTestId("portal-staff-file")).toContainText("ds160-onay.pdf");
     await expect(customer.getByTestId("pdf-upload")).toHaveCount(0);
     await expect(customer.getByTestId("submit-panel")).toHaveCount(0);
     await expect(customer.getByRole("button", { name: "Kaldır" })).toHaveCount(0);
     await expect(customer.getByTestId("process-steps").locator('[data-state="done"]')).toHaveCount(
-      5,
+      4,
     );
     await expect(customer.getByTestId("portal-timeline")).toHaveCount(0); // OD-33
-    await shot(customer, testInfo, "customer-completed");
+    await shot(customer, testInfo, "customer-appointment");
 
     // Bütünlük: dosya versiyonları, kararlar, başvuru durumu, bağlantı.
     const db = await connect(resolveDatabaseUrls().runtime, "cs-global-e2e-main");
@@ -260,7 +284,7 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
       const files = await db.query<{ title: string; status: string; version_number: number }>(
         `SELECT r.title, f.status, f.version_number FROM application_document_files f
            JOIN application_document_requirements r ON r.id = f.requirement_id
-          WHERE f.application_id = $1 ORDER BY r.sort_order, f.version_number`,
+          WHERE f.application_id = $1 AND r.provided_by = 'CUSTOMER' ORDER BY r.sort_order, f.version_number`,
         [applicationId],
       );
       expect(files.rows.map((r) => [r.title, r.status, r.version_number])).toEqual(
@@ -297,7 +321,11 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
         "SELECT status, submitted_at IS NOT NULL AS submitted, cancelled_from_status AS cancelled_from FROM applications WHERE id = $1",
         [applicationId],
       );
-      expect(state.rows[0]).toEqual({ status: "COMPLETED", submitted: true, cancelled_from: null });
+      expect(state.rows[0]).toEqual({
+        status: "APPOINTMENT",
+        submitted: true,
+        cancelled_from: null,
+      });
       const tokenRow = await db.query(
         "SELECT count(*)::int AS n FROM application_access_tokens WHERE application_id = $1 AND revoked_at IS NULL",
         [applicationId],

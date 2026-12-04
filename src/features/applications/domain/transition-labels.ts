@@ -14,6 +14,7 @@ export const TRANSITION_ACTION_LABELS: Record<Exclude<TransitionCode, "CREATE">,
   REVERT_TO_DOCUMENTS_APPROVED: "Evraklar Onaylandı Aşamasına Geri Al",
   REVERT_TO_REVIEW: "Yeniden İncelemeye Al",
   REVERT_FOR_REVISION: "Evrak Düzeltmesi İste",
+  COMPLETE_DS160: "Randevu Aşamasına Geç",
 };
 
 /** Onay penceresi açıklamaları. */
@@ -23,8 +24,7 @@ export const TRANSITION_CONFIRM: Record<Exclude<TransitionCode, "CREATE">, strin
   RESUBMIT: "Düzeltilen evraklar müşteri adına yeniden incelemeye gönderilir.",
   REQUEST_REVISION:
     "Başvuru 'Düzeltme Bekleniyor' durumuna geçer; müşteri düzeltme istenen evrakları ve açıklamaları görür.",
-  APPROVE_DOCUMENTS:
-    "Tüm evraklar onaylı. Başvuru 'Evraklar Onaylandı' durumuna geçer; yükleme kapanır.",
+  APPROVE_DOCUMENTS: "Tüm evraklar onaylı. Başvuru 'DS-160' aşamasına geçer; yükleme kapanır.",
   START_PROCESSING: "Başvuru 'Başvuru İşlemde' durumuna geçer.",
   COMPLETE: "Danışmanlık süreci tamamlandı olarak işaretlenir. Bu resmî vize sonucu değildir.",
   CANCEL:
@@ -37,4 +37,6 @@ export const TRANSITION_CONFIRM: Record<Exclude<TransitionCode, "CREATE">, strin
     "Başvuru 'İncelemede' durumuna döner; evrak kararları korunur ve değiştirilebilir.",
   REVERT_FOR_REVISION:
     "Seçilen onaylı evraklar için müşteriden düzeltme istenir; diğer onaylar korunur.",
+  COMPLETE_DS160:
+    "DS-160 tamamlandı olarak işaretlenir ve başvuru 'Randevu' aşamasına geçer. Onay belgesi müşteri panelinde görünür.",
 };

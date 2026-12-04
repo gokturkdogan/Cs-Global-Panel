@@ -161,6 +161,13 @@ export type ApplicationDetail = {
     /** Optimistic lock — dosya yüklemesinde `expectedVersion` (BR-90). */
     readonly version: number;
   }[];
+  /** D-168: personelin yüklediği belgeler (ör. DS-160 onay belgesi); `requirements`'a girmez. */
+  readonly staffDocuments: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly status: DocumentStatus;
+    readonly version: number;
+  }[];
 };
 
 export async function getApplicationDetail(
@@ -201,6 +208,7 @@ export async function getApplicationDetail(
         isRequired: snapshots.isRequired,
         status: snapshots.status,
         version: snapshots.version,
+        providedBy: snapshots.providedBy,
       })
       .from(snapshots)
       .where(eq(snapshots.applicationId, applicationId))
@@ -216,6 +224,24 @@ export async function getApplicationDetail(
     updatedAt: row.updatedAt.toISOString(),
     activeLink: active ? { tokenId: active.id, createdAt: active.createdAt.toISOString() } : null,
     lastRevokedAt: lastRevoked?.revokedAt?.toISOString() ?? null,
-    requirements: requirementRows,
+    requirements: requirementRows
+      .filter((item) => item.providedBy === "CUSTOMER")
+      .map((item) => ({
+        id: item.id,
+        title: item.title,
+        description: item.description,
+        instructions: item.instructions,
+        isRequired: item.isRequired,
+        status: item.status,
+        version: item.version,
+      })),
+    staffDocuments: requirementRows
+      .filter((item) => item.providedBy === "STAFF")
+      .map((item) => ({
+        id: item.id,
+        title: item.title,
+        status: item.status,
+        version: item.version,
+      })),
   };
 }

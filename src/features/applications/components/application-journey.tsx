@@ -1,7 +1,9 @@
 import {
   Ban,
   BadgeCheck,
+  CalendarClock,
   Check,
+  ClipboardPen,
   FilePen,
   FileSearch,
   FileUp,
@@ -20,7 +22,7 @@ import { cn } from "@/lib/utils";
  * - Aşama durumları yalnızca mevcut statüden; geri dönülen/yeniden açılan başvuru da mevcut statüsünün
  *   satırına göre çizilir (geçmişte tamamlanmış ama artık geçerli olmayan aşama "tamamlandı" görünmez).
  * - `REVISION_REQUIRED`: 2. aşama aktif + amber "Düzeltme bekleniyor" (model kuralı).
- * - `DOCUMENTS_APPROVED`: 1–3 tamam, 4 "Sırada" (aktif aşama yok — sahte ilerleme yok).
+ * - `DOCUMENTS_APPROVED` (eski kayıtlar): 1–3 tamam, 4 "Sırada" (aktif aşama yok — sahte ilerleme yok).
  * - `CANCELLED`: aşama göstergesi yerine bilgi kartı (iptal "tamamlandı" gibi görünmez).
  * Salt görseldir: tıklanamaz, statü değiştirmez. Aktif aşama `aria-current="step"`; durum metinle verilir.
  */
@@ -28,22 +30,24 @@ const STEP_ICONS = [
   FolderPlus,
   FileUp,
   FileSearch,
+  ClipboardPen,
+  CalendarClock,
   Stamp,
   BadgeCheck,
 ] as const satisfies readonly LucideIcon[];
 
 type Layout = "portal" | "staff";
 
-/** Yatay düzene geçiş: portal dar kapta `sm`, personel ana sütununda `md`. */
+/** Yatay düzene geçiş (7 aşama): portal ve personel `md`; daha darda dikey liste. */
 const HORIZONTAL = {
   portal: {
-    list: "sm:grid-cols-5 sm:gap-2",
-    item: "sm:flex-col sm:items-center sm:gap-2.5 sm:pb-0 sm:text-center",
-    vertical: "sm:hidden",
-    horizontal: "hidden sm:block",
+    list: "md:grid-cols-7 md:gap-1.5",
+    item: "md:flex-col md:items-center md:gap-2 md:pb-0 md:text-center",
+    vertical: "md:hidden",
+    horizontal: "hidden md:block",
   },
   staff: {
-    list: "md:grid-cols-5 md:gap-2",
+    list: "md:grid-cols-7 md:gap-1.5",
     item: "md:flex-col md:items-center md:gap-2.5 md:pb-0 md:text-center",
     vertical: "md:hidden",
     horizontal: "hidden md:block",
@@ -233,7 +237,7 @@ export function JourneyMeter({
   compact = false,
 }: {
   readonly status: ApplicationStatus;
-  /** Personel detayı: yalnızca "N/5 aşama tamamlandı" + ince çubuk (D-164 ek 9). */
+  /** Personel detayı: yalnızca "N/7 aşama tamamlandı" + ince çubuk (D-164 ek 9). */
   readonly compact?: boolean;
 }) {
   const summary = journeySummary(status);

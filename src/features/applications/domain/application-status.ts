@@ -10,7 +10,9 @@ import {
  * butonları ve sunucu mutasyonları aynı tablodan beslenir; sunucu kilit altında YENİDEN değerlendirir.
  * Hedef statü istemciden alınmaz — aksiyon kodundan (ve T8'de `applications.cancelled_from_status`'tan)
  * sunucu belirler. OD-33: statü geçmişi ve geçiş gerekçesi tutulmaz.
- * Matriste olmayan her geçiş reddedilir. Geçişler manueldir (BR-61): otomatik geçiş yoktur.
+ * Matriste olmayan her geçiş reddedilir. Tek otomatik geçiş (OD-36, D-168): `UNDER_REVIEW`'da son evrak
+ * onaylandığında T3 (`APPROVE_DOCUMENTS` → `DS160`) aynı transaction'da uygulanır; diğerleri manueldir.
+ * Guard'lar yalnızca müşteri evraklarını değerlendirir (personel belgeleri `DocumentFacts`'e girmez).
  */
 
 export type WorkflowTransition = Exclude<TransitionCode, "CREATE">;
@@ -27,20 +29,30 @@ export const TRANSITIONS: Record<WorkflowTransition, TransitionRule> = {
   SUBMIT: { from: ["AWAITING_DOCUMENTS"], to: "UNDER_REVIEW", customer: true },
   RESUBMIT: { from: ["REVISION_REQUIRED"], to: "UNDER_REVIEW", customer: true },
   REQUEST_REVISION: { from: ["UNDER_REVIEW"], to: "REVISION_REQUIRED", customer: false },
-  APPROVE_DOCUMENTS: { from: ["UNDER_REVIEW"], to: "DOCUMENTS_APPROVED", customer: false },
+  APPROVE_DOCUMENTS: { from: ["UNDER_REVIEW"], to: "DS160", customer: false },
   START_PROCESSING: { from: ["DOCUMENTS_APPROVED"], to: "IN_PROCESS", customer: false },
   COMPLETE: { from: ["IN_PROCESS"], to: "COMPLETED", customer: false },
   CANCEL: { from: CANCELLABLE_STATUSES, to: "CANCELLED", customer: false },
   REOPEN_CANCELLED: { from: ["CANCELLED"], to: "PREVIOUS", customer: false },
   REOPEN_COMPLETED: { from: ["COMPLETED"], to: "IN_PROCESS", customer: false },
   REVERT_TO_DOCUMENTS_APPROVED: { from: ["IN_PROCESS"], to: "DOCUMENTS_APPROVED", customer: false },
-  REVERT_TO_REVIEW: { from: ["DOCUMENTS_APPROVED"], to: "UNDER_REVIEW", customer: false },
+  REVERT_TO_REVIEW: { from: ["DOCUMENTS_APPROVED", "DS160"], to: "UNDER_REVIEW", customer: false },
   REVERT_FOR_REVISION: {
-    from: ["DOCUMENTS_APPROVED", "IN_PROCESS"],
+    from: ["DOCUMENTS_APPROVED", "DS160", "IN_PROCESS"],
     to: "REVISION_REQUIRED",
     customer: false,
   },
+  // OD-36: DS-160 onay belgesi yüklendikten sonra Randevu. Randevu'dan çıkış henüz tanımlı değil (iptal hariç).
+  COMPLETE_DS160: { from: ["DS160"], to: "APPOINTMENT", customer: false },
 };
+
+/** Müşteri evrakları dışındaki guard girdisi (personel belgeleri). */
+export type WorkflowContext = {
+  /** DS-160 onay belgesinin (personel belgesi) aktif dosyası var mı. */
+  readonly ds160ConfirmationUploaded: boolean;
+};
+
+const NO_CONTEXT: WorkflowContext = { ds160ConfirmationUploaded: false };
 
 /** Guard'ların değerlendirdiği evrak görünümü (kilit altında gerçek kayıtlardan üretilir). */
 export type DocumentFacts = {
@@ -59,7 +71,8 @@ export type Blocker =
   | "REVISION_PENDING"
   | "PENDING_REVIEW"
   | "NO_REVISION"
-  | "NOT_ALL_APPROVED";
+  | "NOT_ALL_APPROVED"
+  | "DS160_CONFIRMATION_MISSING";
 
 /** Gönderim aksiyonu (T1/T4): statüye göre. Gönderilemiyorsa `null`. */
 export function submissionTransition(status: ApplicationStatus): "SUBMIT" | "RESUBMIT" | null {
@@ -114,8 +127,12 @@ export function transitionBlockers(
   code: WorkflowTransition,
   status: ApplicationStatus,
   documents: readonly DocumentFacts[],
+  context: WorkflowContext = NO_CONTEXT,
 ): Blocker[] {
   if (!TRANSITIONS[code].from.includes(status)) return ["WRONG_STATUS"];
+  if (code === "COMPLETE_DS160") {
+    return context.ds160ConfirmationUploaded ? [] : ["DS160_CONFIRMATION_MISSING"];
+  }
   if (code === "SUBMIT" || code === "RESUBMIT") return submissionBlockers(status, documents);
   if (code === "REQUEST_REVISION") return requestRevisionBlockers(documents);
   if (code === "APPROVE_DOCUMENTS") return approveDocumentsBlockers(documents);
@@ -135,11 +152,12 @@ export type AvailableAction = {
 export function staffActions(
   status: ApplicationStatus,
   documents: readonly DocumentFacts[],
+  context: WorkflowContext = NO_CONTEXT,
 ): AvailableAction[] {
   return (Object.keys(TRANSITIONS) as WorkflowTransition[])
     .filter((code) => TRANSITIONS[code].from.includes(status))
     .map((code) => {
-      const blockers = transitionBlockers(code, status, documents);
+      const blockers = transitionBlockers(code, status, documents, context);
       return { code, enabled: blockers.length === 0, blockers };
     });
 }

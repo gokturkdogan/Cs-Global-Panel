@@ -4,12 +4,14 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import type { ApplicationStatus, DocumentStatus } from "@/config/statuses";
 import {
+  approveDocumentsBlockers,
   fixedTarget,
   submissionTransition,
   transitionBlockers,
   TRANSITIONS,
   type Blocker,
   type DocumentFacts,
+  type WorkflowContext,
   type WorkflowTransition,
 } from "@/features/applications/domain/application-status";
 import {
@@ -40,8 +42,13 @@ import {
  *   domain) → yazma (aynı transaction; biri başarısızsa tamamı geri alınır). OD-33: statü geçmişi yok.
  * Kilit sırası (BR-91, D-074): applications → application_document_requirements →
  * application_document_files. Transaction içinde storage/ağ çağrısı yok; PDF baytı okunmaz.
- * Statü geçişleri manueldir (BR-61); hedef statü istemciden alınmaz.
+ * Statü geçişleri manueldir (BR-61) — tek istisna OD-36: son evrak onayında T3 otomatik (`DS160`).
+ * Hedef statü istemciden alınmaz. Personel belgeleri (`provided_by = STAFF`) guard'lara girmez.
  */
+
+/** D-168: DS-160 aşamasında personelin yüklediği, müşterinin indirebildiği onay belgesi. */
+export const DS160_CONFIRMATION_TITLE = "DS-160 Onay Belgesi";
+const STAFF_DOCUMENT_SORT_ORDER = 1000;
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -105,19 +112,27 @@ type LockedRequirement = {
   version: number;
 };
 
-/** Evrakları belirleyici sırada kilitler ve dosya durumlarıyla birlikte guard girdisini üretir. */
-async function lockDocuments(tx: Tx, applicationId: string) {
-  const reqs: LockedRequirement[] = await tx
+/**
+ * Evrakları belirleyici sırada kilitler ve dosya durumlarıyla birlikte guard girdisini üretir. `reqs` ve
+ * `facts` yalnızca müşteri evraklarıdır; personel belgesi yalnızca `context`'e yansır. `lock = false`:
+ * başvuru satırı zaten kilitliyken (tüm evrak yazımları önce başvuruyu kilitler) kilitsiz okuma — kilit
+ * sırasını bozmamak için (applications → requirements → files).
+ */
+async function lockDocuments(tx: Tx, applicationId: string, lock = true) {
+  const reqQuery = tx
     .select({
       id: requirements.id,
       isRequired: requirements.isRequired,
       status: requirements.status,
       version: requirements.version,
+      provider: requirements.providedBy,
     })
     .from(requirements)
     .where(eq(requirements.applicationId, applicationId))
-    .orderBy(asc(requirements.id))
-    .for("update");
+    .orderBy(asc(requirements.id));
+  const allReqs = lock ? await reqQuery.for("update") : await reqQuery;
+  const reqs: LockedRequirement[] = allReqs.filter((r) => r.provider === "CUSTOMER");
+  const staffIds = new Set(allReqs.filter((r) => r.provider === "STAFF").map((r) => r.id));
   const fileRows = await tx
     .select({
       requirementId: files.requirementId,
@@ -141,7 +156,27 @@ async function lockDocuments(tx: Tx, applicationId: string) {
     hasActiveFile: active.has(r.id),
     hasPendingUpload: pending.has(r.id),
   }));
-  return { reqs, facts, active };
+  const context: WorkflowContext = {
+    ds160ConfirmationUploaded: [...staffIds].some((id) => active.has(id)),
+  };
+  return { reqs, facts, active, context };
+}
+
+/** DS-160 aşamasına girişte onay belgesi satırını (yoksa) oluşturur — başvuru kilitliyken çağrılır. */
+async function ensureDs160Confirmation(tx: Tx, applicationId: string) {
+  const [existing] = await tx
+    .select({ id: requirements.id })
+    .from(requirements)
+    .where(and(eq(requirements.applicationId, applicationId), eq(requirements.providedBy, "STAFF")))
+    .limit(1);
+  if (existing !== undefined) return;
+  await tx.insert(requirements).values({
+    applicationId,
+    title: DS160_CONFIRMATION_TITLE,
+    isRequired: false,
+    providedBy: "STAFF",
+    sortOrder: STAFF_DOCUMENT_SORT_ORDER,
+  });
 }
 
 async function changeApplicationStatus(
@@ -227,7 +262,8 @@ export function submitApplication(
 /**
  * Evrak kararı (BR-55…BR-58): yalnızca `UNDER_REVIEW`; karar istemcinin gördüğü `fileId`'ye bağlıdır ve
  * kilit altında hâlâ aktif dosya olmalıdır (BR-57) — eski versiyona verilen karar yeni dosyaya
- * uygulanmaz. Review kaydı değiştirilemez; başvuru statüsü değişmez (T2/T3 manuel — BR-61).
+ * uygulanmaz. Review kaydı değiştirilemez. Son evrak onaylanınca başvuru otomatik `DS160` olur (OD-36);
+ * düzeltme kararı başvuru statüsünü değiştirmez (T2 manuel).
  */
 export function reviewDocument(
   db: Database,
@@ -239,7 +275,15 @@ export function reviewDocument(
     readonly decision: ReviewDecision;
     readonly customerMessage: string | null;
   },
-): Promise<ActionResult<{ status: DocumentStatus; version: number; reviewId: string }>> {
+): Promise<
+  ActionResult<{
+    status: DocumentStatus;
+    version: number;
+    reviewId: string;
+    /** Karar sonrası başvuru statüsü (son onayda otomatik `DS160`). */
+    applicationStatus: ApplicationStatus;
+  }>
+> {
   const actor: WorkflowActor = { kind: "STAFF", userId: staff.userId };
   return guarded("evrak kararı", () =>
     db.transaction(async (tx) => {
@@ -252,7 +296,11 @@ export function reviewDocument(
       const app = await lockApplication(tx, actor, owner.applicationId);
       if (app === "NOT_FOUND" || app === "ACCESS_ENDED") return notFound();
       const [req] = await tx
-        .select({ status: requirements.status, version: requirements.version })
+        .select({
+          status: requirements.status,
+          version: requirements.version,
+          provider: requirements.providedBy,
+        })
         .from(requirements)
         .where(
           and(
@@ -262,6 +310,7 @@ export function reviewDocument(
         )
         .for("update");
       if (req === undefined) return notFound();
+      if (req.provider !== "CUSTOMER") return notAllowed();
       const [activeFile] = await tx
         .select({ id: files.id })
         .from(files)
@@ -296,7 +345,26 @@ export function reviewDocument(
         })
         .where(eq(requirements.id, input.requirementId))
         .returning({ version: requirements.version });
-      return ok({ status: target, version: updated!.version, reviewId: review!.id });
+
+      // OD-36: son evrak da onaylandıysa T3 aynı transaction'da otomatik uygulanır (UNDER_REVIEW → DS160).
+      let applicationStatus: ApplicationStatus = app.status;
+      if (target === "APPROVED") {
+        const { facts } = await lockDocuments(tx, owner.applicationId, false);
+        if (approveDocumentsBlockers(facts).length === 0) {
+          await changeApplicationStatus(tx, actor, {
+            applicationId: owner.applicationId,
+            to: "DS160",
+          });
+          await ensureDs160Confirmation(tx, owner.applicationId);
+          applicationStatus = "DS160";
+        }
+      }
+      return ok({
+        status: target,
+        version: updated!.version,
+        reviewId: review!.id,
+        applicationStatus,
+      });
     }),
   );
 }
@@ -330,8 +398,8 @@ export function transitionApplication(
       const rule = TRANSITIONS[input.code];
       if (!rule.from.includes(app.status)) return notAllowed();
       if (app.version !== input.expectedVersion) return stale();
-      const { facts } = await lockDocuments(tx, input.applicationId);
-      const blockers = transitionBlockers(input.code, app.status, facts);
+      const { facts, context } = await lockDocuments(tx, input.applicationId);
+      const blockers = transitionBlockers(input.code, app.status, facts, context);
       if (blockers.length > 0) return blockerFailure(blockers);
 
       let target = fixedTarget(input.code);
@@ -365,6 +433,7 @@ export function transitionApplication(
               ? null
               : undefined,
       });
+      if (target === "DS160") await ensureDs160Confirmation(tx, input.applicationId);
       return ok({ status: target, version });
     }),
   );
@@ -471,6 +540,7 @@ export function removeDocumentFile(
           status: requirements.status,
           version: requirements.version,
           isRequired: requirements.isRequired,
+          provider: requirements.providedBy,
         })
         .from(requirements)
         .where(
@@ -481,6 +551,8 @@ export function removeDocumentFile(
         )
         .for("update");
       if (req === undefined) return notFound();
+      // D-168: personel belgesi bu yoldan kaldırılamaz (müşteri yalnızca indirir).
+      if (req.provider !== "CUSTOMER") return notAllowed();
       const [locked] = await tx
         .select({ status: files.status, versionNumber: files.versionNumber })
         .from(files)

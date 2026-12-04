@@ -93,7 +93,7 @@
 - **BR-58** Kararlar, başvuru `UNDER_REVIEW` iken değiştirilebilir (yeni review kaydı; eskisi silinmez). Eşzamanlı kararlar optimistic locking ile çözülür (§9).
 - **BR-59** "Düzeltmeye geri gönder" (`UNDER_REVIEW → REVISION_REQUIRED`): `PENDING_REVIEW` evrak kalmamış **ve** ≥1 evrak `REVISION_REQUIRED`.
 - **BR-60** "Evrakları onayla" (`UNDER_REVIEW → DOCUMENTS_APPROVED`): `PENDING_REVIEW` / `REVISION_REQUIRED` kalmamış, tüm zorunlu evraklar `APPROVED`, aktif dosyası olan tüm isteğe bağlı evraklar `APPROVED`.
-- **BR-61** Başvuru statü geçişleri **manueldir** (D-027).
+- **BR-61** Başvuru statü geçişleri **manueldir** (D-027). **İstisna (OD-36, 2026-12-04):** incelemede son evrak onaylanınca başvuru otomatik "DS-160" aşamasına geçer; DS-160 onay belgesi (personel, PDF) yüklendikten sonra personel "Randevu" aşamasına geçirir (D-168).
 - **BR-62** Onaylanmış ve değişmemiş evraklar yeniden yükleme gerektirmez; geri alma geçişlerinde (T10–T12) yalnızca açıkça seçilen evrakların onayı geçersiz kılınır (OD-05).
 - *Uygulama notları (PHASE 09 — ürün kuralı eklemez; D-108…D-112):* Gönderim (müşteri ve personel müşteri adına) aynı BR-50 guard'larını kilit altında, gerçek aktif dosya ve süresi dolmamış bekleyen yükleme verisiyle uygular; personel eksik evrakı/bekleyen yüklemeyi/düzeltmeyi atlayamaz. BR-53: tekrar istek "Başvurunuz zaten incelemede" ile reddedilir. Zorunlu evrakı olmayan hizmette BR-50 koşulları boş kümede sağlanır (gönderim izinli — kural metni). Evrak kararları başvuru statüsünü değiştirmez; T2/T3 manuel aksiyonlardır. Önceden onaylanan evraklar düzeltme turunda korunur (BR-52: `APPROVED` kalır). Yeni dosya aktif olunca önceki onay devralınmaz (BR-48; PHASE 08 aktivasyonu). İptal ve tamamlama müşteri bağlantısını iptal etmez (BR-101).
 

@@ -7,6 +7,7 @@ import { ErrorState } from "@/components/dashboard/error-state";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { AccessLinkCard } from "@/features/applications/components/access-link-card";
 import { ApplicationStatusBadge } from "@/features/applications/components/application-status-badge";
+import { Ds160Workspace } from "@/features/applications/components/ds160-workspace";
 import { CustomerInfoCard } from "@/features/applications/components/customer-info-card";
 import { staffActions } from "@/features/applications/domain/application-status";
 import { APPLICATION_STATUS_PRESENTATION } from "@/features/applications/domain/status-labels";
@@ -121,7 +122,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
   if (application === null || workflow === null) notFound();
 
   // İzinli aksiyonlar ve engeller aynı domain kurallarından (sunucu kilit altında yeniden doğrular).
-  const actions = staffActions(application.status, workflow.facts);
+  const actions = staffActions(application.status, workflow.facts, workflow.context);
   const approvedDocuments = workflow.facts
     .filter((fact) => fact.status === "APPROVED" && fact.activeFileId !== null)
     .map((fact) => ({
@@ -260,42 +261,54 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             ) : null}
           </section>
 
-          <section
-            aria-labelledby="documents-title"
-            className="@container grid gap-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
-          >
-            <div className="flex items-center gap-3">
-              <span
-                aria-hidden="true"
-                className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-success-soft text-success-strong"
-              >
-                <FolderCheck className="size-[1.125rem]" />
-              </span>
-              <h2 id="documents-title" className="text-base leading-6 font-semibold tracking-tight">
-                Evrak gereksinimleri
-              </h2>
-            </div>
-            <StaffDocumentProgress requirements={application.requirements} />
-            <UploadQueueProvider>
-              <UploadQueueSummary />
-              {application.status === "AWAITING_DOCUMENTS" &&
-                application.requirements.some((r) => r.isRequired) && <RequiredLegend />}
-              {/* Alan genişliğine göre satır başına 3 / 2 / 1 evrak (masaüstünde 3 — alan kazanımı). */}
-              <ol
-                className="grid gap-4 @lg:grid-cols-2 @2xl:grid-cols-3"
-                data-testid="application-requirements"
-              >
-                {application.requirements.map((requirement) => (
-                  <StaffDocumentCard
-                    key={requirement.id}
-                    requirement={requirement}
-                    applicationStatus={application.status}
-                    activeFile={activeFiles.get(requirement.id) ?? null}
-                  />
-                ))}
-              </ol>
-            </UploadQueueProvider>
-          </section>
+          {application.status === "DS160" || application.status === "APPOINTMENT" ? (
+            <Ds160Workspace
+              status={application.status}
+              documents={application.requirements}
+              confirmation={application.staffDocuments[0] ?? null}
+              activeFiles={activeFiles}
+            />
+          ) : (
+            <section
+              aria-labelledby="documents-title"
+              className="@container grid gap-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
+            >
+              <div className="flex items-center gap-3">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-success-soft text-success-strong"
+                >
+                  <FolderCheck className="size-[1.125rem]" />
+                </span>
+                <h2
+                  id="documents-title"
+                  className="text-base leading-6 font-semibold tracking-tight"
+                >
+                  Evrak gereksinimleri
+                </h2>
+              </div>
+              <StaffDocumentProgress requirements={application.requirements} />
+              <UploadQueueProvider>
+                <UploadQueueSummary />
+                {application.status === "AWAITING_DOCUMENTS" &&
+                  application.requirements.some((r) => r.isRequired) && <RequiredLegend />}
+                {/* Alan genişliğine göre satır başına 3 / 2 / 1 evrak (masaüstünde 3 — alan kazanımı). */}
+                <ol
+                  className="grid gap-4 @lg:grid-cols-2 @2xl:grid-cols-3"
+                  data-testid="application-requirements"
+                >
+                  {application.requirements.map((requirement) => (
+                    <StaffDocumentCard
+                      key={requirement.id}
+                      requirement={requirement}
+                      applicationStatus={application.status}
+                      activeFile={activeFiles.get(requirement.id) ?? null}
+                    />
+                  ))}
+                </ol>
+              </UploadQueueProvider>
+            </section>
+          )}
         </div>
         <aside
           aria-label="Müşteri ve yönetim"

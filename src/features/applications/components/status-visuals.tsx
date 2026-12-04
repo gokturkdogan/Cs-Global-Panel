@@ -1,4 +1,6 @@
 import {
+  CalendarClock,
+  ClipboardPen,
   Ban,
   BadgeCheck,
   CircleCheck,
@@ -26,6 +28,8 @@ export const APPLICATION_STATUS_ICON = {
   UNDER_REVIEW: FileSearch,
   REVISION_REQUIRED: FilePen,
   DOCUMENTS_APPROVED: ShieldCheck,
+  DS160: ClipboardPen,
+  APPOINTMENT: CalendarClock,
   IN_PROCESS: Stamp,
   COMPLETED: BadgeCheck,
   CANCELLED: Ban,

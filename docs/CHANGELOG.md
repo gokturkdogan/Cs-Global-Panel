@@ -2,6 +2,12 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [DS-160 ve Randevu aşamaları — OD-36 / D-168] — 2026-12-04
+- Yeni statüler: **DS-160** ve **Randevu**. İncelemede son evrak onaylanınca başvuru otomatik DS-160'a geçer; müşteri panelinde "Evraklarınız onaylandı. DS-160 formunuz danışmanlarımız tarafından hazırlanıyor."
+- Personel DS-160 ekranı: CEAC bağlantısı (`ceac.state.gov/genniv`), müşterinin ön bilgi formu, DS-160 onay belgesi yükleme (yalnızca PDF), kapalı "Müşteriye ait belgeler" listesi.
+- Onay belgesi yüklenince "Randevu Aşamasına Geç"; müşteri belgeyi "CS Global'in ilettiği belgeler" bölümünden indirir. Randevu aşamasının devamı sonra tanımlanacak.
+- Süreç göstergesi 7 aşama. Migration 0016: "Evraklar Onaylandı"daki başvurular DS-160'a taşınır.
+
 ## [Toast bildirimleri — D-166 ek] — 2026-12-03
 - İşlem sonucu mesajları ("Başvuru durumu güncellendi", yorum eklendi, mesaj kopyalandı, silme adımı/silindi, incelemeye gönderildi, dosya hataları vb.) satır içi metin yerine sağ üstte kaybolan toast bildirimiyle gösterilir (`src/components/shared/toast.tsx`; panel ve müşteri portalı iskeletinde `ToastProvider`). Evrak kararı kartta kalıcı durum metni ("Onaylandı"/"Düzeltme istendi") olarak gösterilir.
 

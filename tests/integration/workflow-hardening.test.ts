@@ -371,8 +371,9 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
       expect(stale).toMatchObject({ ok: false, error: { code: "CONFLICT" } });
     });
 
-    it("son iki zorunlu evrağın eşzamanlı onayı: ikisi de kaydedilir, başvuru otomatik ilerlemez (BR-61); eşzamanlı iki T3 → tek geçiş", async () => {
+    it("son iki zorunlu evrağın eşzamanlı onayı: ikisi de kaydedilir; otomatik DS-160 geçişi (OD-36) tam bir kez olur, onay belgesi satırı tektir; ardından manuel T3 reddedilir", async () => {
       const app = await underReview();
+      const before = (await appRow(app.applicationId)).version;
       const inputs = await Promise.all(app.reqIds.map((id) => reviewInput(id, "APPROVED")));
       const results = await raceUnderLock(
         app.applicationId,
@@ -383,30 +384,24 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
         ),
       );
       expect(results.every((r) => r.ok)).toBe(true);
-      expect((await appRow(app.applicationId)).status).toBe("UNDER_REVIEW");
-      const version = (await appRow(app.applicationId)).version;
-      const t3 = await raceUnderLock(
-        app.applicationId,
-        2,
-        [admin, employee].map(
-          (userId) => () =>
-            workflow.transitionApplication(
-              db,
-              { userId },
-              {
-                applicationId: app.applicationId,
-                expectedVersion: version,
-                code: "APPROVE_DOCUMENTS",
-              },
-            ),
-        ),
-      );
-      expect(t3.filter((r) => r.ok)).toHaveLength(1);
       // OD-33: geçmiş yok — tek geçiş = sürüm tam bir artar.
-      expect(await appRow(app.applicationId)).toEqual({
-        status: "DOCUMENTS_APPROVED",
-        version: version + 1,
-      });
+      expect(await appRow(app.applicationId)).toEqual({ status: "DS160", version: before + 1 });
+      expect(
+        await count(
+          "SELECT count(*)::int AS n FROM application_document_requirements WHERE application_id = $1 AND provided_by = 'STAFF'",
+          [app.applicationId],
+        ),
+      ).toBe(1);
+      const t3 = await workflow.transitionApplication(
+        db,
+        { userId: admin },
+        {
+          applicationId: app.applicationId,
+          expectedVersion: before + 1,
+          code: "APPROVE_DOCUMENTS",
+        },
+      );
+      expect(t3.ok).toBe(false);
     });
 
     it("gönderim ↔ yükleme sonlandırma: rezervasyon bekliyorken gönderim reddedilir; aktivasyon sonrası kabul", async () => {
@@ -563,44 +558,41 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
       expect(decision.ok).toBe(false);
     });
 
-    it("değiştirme aktivasyonu ↔ terminal/ilerlemiş statü: yazım sürerken iptal veya T3 → aktivasyon reddedilir, eski aktif korunur", async () => {
-      for (const code of ["CANCEL", "APPROVE_DOCUMENTS"] as const) {
+    it("değiştirme aktivasyonu ↔ terminal/ilerlemiş statü: yazım sürerken iptal veya son onayla otomatik DS-160 → aktivasyon reddedilir, eski aktif korunur", async () => {
+      for (const move of ["CANCEL", "AUTO_DS160"] as const) {
         const app = await underReview([{ title: "Pasaport" }]);
         const [passport] = app.reqIds as [string];
-        if (code === "APPROVE_DOCUMENTS") {
-          expect(
-            (
-              await workflow.reviewDocument(
-                db,
-                { userId: admin },
-                await reviewInput(passport, "APPROVED"),
-              )
-            ).ok,
-          ).toBe(true);
-        }
         const oldFile = (await activeFile(passport))!;
-        const before = await docStatus(passport);
+        const approve = move === "AUTO_DS160" ? await reviewInput(passport, "APPROVED") : null;
         const g = gate();
         const replacing = upload(staff(employee), passport, gatedStorage(g));
         await g.arrived;
-        const moved = await workflow.transitionApplication(
-          db,
-          { userId: admin },
-          {
-            applicationId: app.applicationId,
-            expectedVersion: (await appRow(app.applicationId)).version,
-            code,
-          },
-        );
+        const before = await docStatus(passport);
+        const moved =
+          approve === null
+            ? await workflow.transitionApplication(
+                db,
+                { userId: admin },
+                {
+                  applicationId: app.applicationId,
+                  expectedVersion: (await appRow(app.applicationId)).version,
+                  code: "CANCEL",
+                },
+              )
+            : await workflow.reviewDocument(db, { userId: admin }, approve);
         expect(moved.ok).toBe(true);
         g.open();
         expect(await replacing).toMatchObject({ ok: false, code: "STATE_CHANGED" });
         expect(await activeFile(passport)).toBe(oldFile);
-        expect(await docStatus(passport)).toBe(before);
+        if (approve === null) expect(await docStatus(passport)).toBe(before);
+        else {
+          expect(await docStatus(passport)).toBe("APPROVED");
+          expect((await appRow(app.applicationId)).status).toBe("DS160");
+        }
       }
     });
 
-    it("manuel T3 ↔ eşzamanlı düzeltme kararı; T2 ↔ son düzeltmenin onayı: tutarsız son durum oluşmaz, mükerrer geçmiş yok", async () => {
+    it("son onay (otomatik DS-160) ↔ eşzamanlı düzeltme kararı; T2 ↔ son düzeltmenin onayı: tutarsız son durum oluşmaz", async () => {
       for (let round = 0; round < 3; round += 1) {
         const app = await underReview();
         const [passport, bank] = app.reqIds as [string, string];
@@ -613,37 +605,20 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
             )
           ).ok,
         ).toBe(true);
-        expect(
-          (
-            await workflow.reviewDocument(
-              db,
-              { userId: admin },
-              await reviewInput(bank, "APPROVED"),
-            )
-          ).ok,
-        ).toBe(true);
-        const version = (await appRow(app.applicationId)).version;
-        const revision = await reviewInput(bank, "REVISION_REQUIRED");
-        const [t3, decision] = await raceUnderLock<{ readonly ok: boolean }>(app.applicationId, 2, [
-          () =>
-            workflow.transitionApplication(
-              db,
-              { userId: admin },
-              {
-                applicationId: app.applicationId,
-                expectedVersion: version,
-                code: "APPROVE_DOCUMENTS",
-              },
-            ),
-          () => workflow.reviewDocument(db, { userId: employee }, revision),
+        const approveBank = await reviewInput(bank, "APPROVED");
+        const revisePassport = await reviewInput(passport, "REVISION_REQUIRED");
+        const results = await raceUnderLock<{ readonly ok: boolean }>(app.applicationId, 2, [
+          () => workflow.reviewDocument(db, { userId: admin }, approveBank),
+          () => workflow.reviewDocument(db, { userId: employee }, revisePassport),
         ]);
+        expect(results.some((r) => r.ok)).toBe(true);
         const status = (await appRow(app.applicationId)).status;
-        expect(t3!.ok !== decision!.ok).toBe(true); // tam olarak biri
-        if (t3!.ok) expect(await docStatus(bank)).toBe("APPROVED");
-        else expect(status).toBe("UNDER_REVIEW");
-        expect(
-          status === "DOCUMENTS_APPROVED" && (await docStatus(bank)) === "REVISION_REQUIRED",
-        ).toBe(false);
+        // DS-160'a geçilmişse hiçbir evrak düzeltmede kalamaz; düzeltme varsa başvuru incelemede kalır.
+        expect(status === "DS160" && (await docStatus(passport)) === "REVISION_REQUIRED").toBe(
+          false,
+        );
+        if ((await docStatus(passport)) === "REVISION_REQUIRED")
+          expect(status).toBe("UNDER_REVIEW");
       }
       for (let round = 0; round < 3; round += 1) {
         const app = await underReview();
@@ -686,8 +661,9 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
         expect(
           status === "REVISION_REQUIRED" && (await docStatus(bank)) !== "REVISION_REQUIRED",
         ).toBe(false);
-        // Kararın sürümü evrakta, geçişin sürümü başvuruda: başvuru sürümü en fazla bir artar.
-        expect((await appRow(app.applicationId)).version).toBe(t2!.ok ? version + 1 : version);
+        // Kazanan ya T2 ya da son onayla otomatik DS-160: her iki durumda başvuru sürümü tam bir artar.
+        expect(status).toBe(t2!.ok ? "REVISION_REQUIRED" : "DS160");
+        expect((await appRow(app.applicationId)).version).toBe(version + 1);
       }
     });
   });
@@ -773,7 +749,14 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı sertleştirme — ${ISOLA
           )
         ).ok,
       ).toBe(true);
-      for (const code of ["APPROVE_DOCUMENTS", "START_PROCESSING", "COMPLETE"] as const) {
+      // OD-36: tek evrak onaylanınca otomatik DS-160; onay belgesi yüklenip Randevu'ya geçilir, sonra iptal.
+      expect((await appRow(flow.applicationId)).status).toBe("DS160");
+      const confirmation = await owner.query<{ id: string }>(
+        "SELECT id FROM application_document_requirements WHERE application_id = $1 AND provided_by = 'STAFF'",
+        [flow.applicationId],
+      );
+      expect((await upload(staff(), confirmation.rows[0]!.id)).ok).toBe(true);
+      for (const code of ["COMPLETE_DS160", "CANCEL"] as const) {
         expect(
           (
             await workflow.transitionApplication(

@@ -2,7 +2,10 @@ import "server-only";
 
 import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 
-import type { DocumentFacts } from "@/features/applications/domain/application-status";
+import type {
+  DocumentFacts,
+  WorkflowContext,
+} from "@/features/applications/domain/application-status";
 import type { Database } from "@/server/db/client";
 import {
   applicationDocumentFiles as files,
@@ -33,6 +36,8 @@ export type WorkflowDetail = {
     readonly title: string;
     readonly activeFileId: string | null;
   })[];
+  /** Personel belgelerinden türeyen guard girdisi (D-168). */
+  readonly context: WorkflowContext;
 };
 
 export async function getWorkflowDetail(
@@ -45,6 +50,7 @@ export async function getWorkflowDetail(
       title: requirements.title,
       isRequired: requirements.isRequired,
       status: requirements.status,
+      providedBy: requirements.providedBy,
     })
     .from(requirements)
     .where(eq(requirements.applicationId, applicationId))
@@ -76,18 +82,26 @@ export async function getWorkflowDetail(
   const activeByReq = new Map(
     fileRows.filter((f) => f.status === "ACTIVE").map((f) => [f.requirementId, f]),
   );
-  const facts = reqRows.map((req) => {
-    const active = activeByReq.get(req.id);
-    return {
-      requirementId: req.id,
-      title: req.title,
-      isRequired: req.isRequired,
-      status: req.status,
-      hasActiveFile: active !== undefined,
-      hasPendingUpload: pending.has(req.id),
-      activeFileId: active?.id ?? null,
-    };
-  });
+  // Guard'lar yalnızca müşteri evraklarını değerlendirir; personel belgesi yalnızca `context`'e girer.
+  const context: WorkflowContext = {
+    ds160ConfirmationUploaded: reqRows.some(
+      (req) => req.providedBy === "STAFF" && activeByReq.has(req.id),
+    ),
+  };
+  const facts = reqRows
+    .filter((req) => req.providedBy === "CUSTOMER")
+    .map((req) => {
+      const active = activeByReq.get(req.id);
+      return {
+        requirementId: req.id,
+        title: req.title,
+        isRequired: req.isRequired,
+        status: req.status,
+        hasActiveFile: active !== undefined,
+        hasPendingUpload: pending.has(req.id),
+        activeFileId: active?.id ?? null,
+      };
+    });
   const titleById = new Map(reqRows.map((req) => [req.id, req.title]));
 
   const commentRows = await db
@@ -106,6 +120,7 @@ export async function getWorkflowDetail(
 
   return {
     facts,
+    context,
     comments: commentRows.map((row) => ({
       id: row.id,
       body: row.body,

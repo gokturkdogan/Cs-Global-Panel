@@ -46,6 +46,13 @@ export type CustomerDocument = {
   readonly revisionMessage: string | null;
 };
 
+/** D-168: CS Global'in yüklediği belge (ör. DS-160 onay belgesi) — yalnızca dosyası varsa, salt indirme. */
+export type CustomerStaffDocument = {
+  readonly requirementId: string;
+  readonly title: string;
+  readonly file: CustomerActiveFile;
+};
+
 export type CustomerPortalView = {
   readonly customer: { readonly firstName: string; readonly lastName: string };
   readonly application: {
@@ -56,7 +63,9 @@ export type CustomerPortalView = {
     /** Optimistic lock — gönderimde `expectedVersion` (PHASE 09). */
     readonly version: number;
   };
+  /** Yalnızca müşteri evrakları (personel belgeleri `staffDocuments`'ta). */
   readonly documents: readonly CustomerDocument[];
+  readonly staffDocuments: readonly CustomerStaffDocument[];
   /** Müşteriye görünür yorumlar (BR-120; yazar/personel bilgisi yok). */
   readonly comments: readonly {
     readonly body: string;
@@ -97,6 +106,7 @@ export async function getCustomerPortalView(
       isRequired: snapshots.isRequired,
       status: snapshots.status,
       version: snapshots.version,
+      providedBy: snapshots.providedBy,
     })
     .from(snapshots)
     .where(eq(snapshots.applicationId, access.applicationId))
@@ -180,17 +190,25 @@ export async function getCustomerPortalView(
       documentTitle: row.requirementId ? (titleById.get(row.requirementId) ?? null) : null,
     })),
     pendingUploadRequirementIds: [...new Set(pendingRows.map((row) => row.requirementId))],
-    documents: rows.map((row) => ({
-      requirementId: row.id,
-      version: row.version,
-      activeFile: activeByRequirement.get(row.id) ?? null,
-      title: row.title,
-      description: row.description,
-      instructions: row.instructions,
-      isRequired: row.isRequired,
-      status: row.status,
-      revisionMessage:
-        row.status === "REVISION_REQUIRED" ? (revisionByRequirement.get(row.id) ?? null) : null,
-    })),
+    staffDocuments: rows.flatMap((row) => {
+      const file = activeByRequirement.get(row.id);
+      return row.providedBy === "STAFF" && file !== undefined
+        ? [{ requirementId: row.id, title: row.title, file }]
+        : [];
+    }),
+    documents: rows
+      .filter((row) => row.providedBy === "CUSTOMER")
+      .map((row) => ({
+        requirementId: row.id,
+        version: row.version,
+        activeFile: activeByRequirement.get(row.id) ?? null,
+        title: row.title,
+        description: row.description,
+        instructions: row.instructions,
+        isRequired: row.isRequired,
+        status: row.status,
+        revisionMessage:
+          row.status === "REVISION_REQUIRED" ? (revisionByRequirement.get(row.id) ?? null) : null,
+      })),
   };
 }

@@ -36,24 +36,43 @@ describe("yükleme izin matrisi (BR-44, D1/D7/D9)", () => {
   it.each(
     APPLICATION_STATUSES.flatMap((app) => DOCUMENT_STATUSES.map((doc) => [app, doc] as const)),
   )("%s / %s", (app, doc) => {
-    expect(canUploadDocument("CUSTOMER", app, doc)).toBe(
+    expect(canUploadDocument("CUSTOMER", app, doc, "CUSTOMER")).toBe(
       customerAllowed[app]?.includes(doc) ?? false,
     );
-    expect(canUploadDocument("STAFF", app, doc)).toBe(staffAllowed[app]?.includes(doc) ?? false);
+    expect(canUploadDocument("STAFF", app, doc, "CUSTOMER")).toBe(
+      staffAllowed[app]?.includes(doc) ?? false,
+    );
   });
 
   it("aktivasyon sonrası statü: UNDER_REVIEW → PENDING_REVIEW (onay devredilmez), diğerleri UPLOADED", () => {
-    expect(documentStatusAfterUpload("STAFF", "UNDER_REVIEW", "APPROVED")).toBe("PENDING_REVIEW");
-    expect(documentStatusAfterUpload("STAFF", "UNDER_REVIEW", "NOT_UPLOADED")).toBe(
+    expect(documentStatusAfterUpload("STAFF", "UNDER_REVIEW", "APPROVED", "CUSTOMER")).toBe(
       "PENDING_REVIEW",
     );
-    expect(documentStatusAfterUpload("CUSTOMER", "REVISION_REQUIRED", "REVISION_REQUIRED")).toBe(
-      "UPLOADED",
+    expect(documentStatusAfterUpload("STAFF", "UNDER_REVIEW", "NOT_UPLOADED", "CUSTOMER")).toBe(
+      "PENDING_REVIEW",
     );
-    expect(documentStatusAfterUpload("CUSTOMER", "AWAITING_DOCUMENTS", "UPLOADED")).toBe(
-      "UPLOADED",
-    );
-    expect(documentStatusAfterUpload("CUSTOMER", "UNDER_REVIEW", "UPLOADED")).toBeNull();
+    expect(
+      documentStatusAfterUpload("CUSTOMER", "REVISION_REQUIRED", "REVISION_REQUIRED", "CUSTOMER"),
+    ).toBe("UPLOADED");
+    expect(
+      documentStatusAfterUpload("CUSTOMER", "AWAITING_DOCUMENTS", "UPLOADED", "CUSTOMER"),
+    ).toBe("UPLOADED");
+    expect(
+      documentStatusAfterUpload("CUSTOMER", "UNDER_REVIEW", "UPLOADED", "CUSTOMER"),
+    ).toBeNull();
+  });
+
+  it("personel belgesi (D-168): yalnızca personel, yalnızca DS160'ta; müşteri hiçbir zaman", () => {
+    for (const app of APPLICATION_STATUSES) {
+      for (const doc of DOCUMENT_STATUSES) {
+        expect(canUploadDocument("CUSTOMER", app, doc, "STAFF")).toBe(false);
+        expect(canUploadDocument("STAFF", app, doc, "STAFF")).toBe(
+          app === "DS160" && (doc === "NOT_UPLOADED" || doc === "UPLOADED"),
+        );
+      }
+    }
+    expect(documentStatusAfterUpload("STAFF", "DS160", "NOT_UPLOADED", "STAFF")).toBe("UPLOADED");
+    expect(documentStatusAfterUpload("STAFF", "UNDER_REVIEW", "NOT_UPLOADED", "STAFF")).toBeNull();
   });
 });
 

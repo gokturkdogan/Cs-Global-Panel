@@ -135,7 +135,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
         status: "NOT_UPLOADED",
       })),
     );
-    expect(snap.rows).toHaveLength(10);
+    expect(snap.rows).toHaveLength(11);
     expect(snap.rows.filter((row) => !row.is_required).map((row) => row.title)).toEqual([
       "Varsa eski vizeler ve giriş-çıkış damgaları",
       "Araç – tapu fotokopisi",

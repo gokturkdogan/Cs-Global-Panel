@@ -15,6 +15,7 @@ import { ProcessStepper } from "@/features/customer-portal/components/process-st
 import { RevalidateOnReturn } from "@/features/customer-portal/components/revalidate-on-return";
 import { CustomerComments } from "@/features/customer-portal/components/customer-comments";
 import { SubmitPanel } from "@/features/customer-portal/components/submit-panel";
+import { StaffDocuments } from "@/features/customer-portal/components/staff-documents";
 import { WelcomeCard } from "@/features/customer-portal/components/welcome-card";
 import { NextStepCard } from "@/features/customer-portal/components/next-step-card";
 import { documentCompletion } from "@/features/customer-portal/domain/progress";
@@ -85,6 +86,7 @@ export default async function PortalPage({ params }: PageProps) {
         canSubmit={submitKind !== null && blockers.length === 0}
       />
       <ProcessStepper status={view.application.status} />
+      <StaffDocuments context={context} documents={view.staffDocuments} />
       <DocumentProgress documents={view.documents} />
       <section aria-labelledby="documents-title" className="grid scroll-mt-4 gap-4">
         <div className="grid gap-2">
@@ -123,7 +125,7 @@ export default async function PortalPage({ params }: PageProps) {
                   document={document}
                   index={index}
                   context={context}
-                  canUpload={canUploadDocument("CUSTOMER", status, document.status)}
+                  canUpload={canUploadDocument("CUSTOMER", status, document.status, "CUSTOMER")}
                   canRemove={canRemoveFile("CUSTOMER", status, document.status)}
                 />
               ))}

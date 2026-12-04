@@ -161,7 +161,7 @@ test.describe("iş akışı (izole veritabanı)", () => {
     const [passport] = await reqIds(runtimeDb, app.applicationId);
     await seedActiveFile(runtimeDb, admin.userId, app.applicationId, passport!);
 
-    // Personel müşteri adına gönderir → onaylar → Evrakları Onayla → İşleme Al → Tamamla.
+    // Personel müşteri adına gönderir → onaylar (son onayla otomatik DS-160 — OD-36) → iptal → yeniden aç.
     await page.goto(`/dashboard/applications/${app.applicationId}`);
     await page.locator('[data-action="SUBMIT"]').click();
     await confirmDialog(page, "İncelemeye Gönder (müşteri adına)");
@@ -172,25 +172,14 @@ test.describe("iş akışı (izole veritabanı)", () => {
       .getByRole("button", { name: "Onayla" })
       .click();
     await confirmDialog(page, "Onayla");
-    for (const [code, label] of [
-      ["APPROVE_DOCUMENTS", "Evrakları Onayla"],
-      ["START_PROCESSING", "Başvuruyu İşleme Al"],
-      ["COMPLETE", "Başvuruyu Tamamla"],
-    ] as const) {
-      await page.locator(`[data-action="${code}"]`).click();
-      await confirmDialog(page, label);
-    }
-    expect(await appStatus(runtimeDb, app.applicationId)).toBe("COMPLETED");
+    await expect(page.getByTestId("application-summary")).toContainText("DS-160");
+    expect(await appStatus(runtimeDb, app.applicationId)).toBe("DS160");
+    await expect(page.getByTestId("ds160-workspace")).toBeVisible();
+    await expect(page.locator('[data-action="APPROVE_DOCUMENTS"]')).toHaveCount(0);
 
     // Yorum alanı panelden kaldırıldı (action/servis duruyor).
     await expect(page.getByTestId("comment-form")).toHaveCount(0);
 
-    // Yeniden aç → iptal (OD-33: gerekçe alanı yok; yalnızca onay penceresi).
-    await page.locator('[data-action="REOPEN_COMPLETED"]').click();
-    const reopen = page.getByRole("alertdialog");
-    await expect(reopen.getByRole("textbox")).toHaveCount(0);
-    await reopen.getByRole("button", { name: "Başvuruyu Yeniden Aç", exact: true }).click();
-    await expect(reopen).toBeHidden({ timeout: 15_000 });
     await page.locator('[data-action="CANCEL"]').click();
     const cancel = page.getByRole("alertdialog");
     await expect(cancel).toContainText("silinmeyecektir");
@@ -199,7 +188,12 @@ test.describe("iş akışı (izole veritabanı)", () => {
     await expect(cancel).toBeHidden({ timeout: 15_000 });
     expect(await appStatus(runtimeDb, app.applicationId)).toBe("CANCELLED");
 
-    // Müşteri: iptal bilgisi; personel adı, aktör yok; yorum görünür (HTML çalıştırılmadan).
+    // Müşteri: iptal bilgisi; personel adı, aktör yok; yorum görünür (HTML çalıştırılmadan). Yorum alanı
+    // panelden kaldırıldığından (servis duruyor) yorum doğrudan yazılır.
+    await runtimeDb.query(
+      "INSERT INTO document_comments (application_id, body, author_user_id) VALUES ($1, $2, $3)",
+      [app.applicationId, "Danışmanlık süreciniz tamamlandı.\n<b>Teşekkürler</b>", admin.userId],
+    );
     const customer = await customerPage(browser, testInfo, app.token);
     await expect(customer.getByTestId("process-cancelled")).toBeVisible();
     await expect(customer.getByTestId("portal-comments")).toContainText("<b>Teşekkürler</b>");
