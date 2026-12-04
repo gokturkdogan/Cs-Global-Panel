@@ -2,6 +2,10 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [Randevu Hesabı ve Vize Harcı — OD-37 / D-169] — 2026-12-04
+- "Randevu" aşaması **Randevu Hesabı** oldu: personel ekranında ABD vize randevu sistemi bağlantısı; müşteri adına hesap oluşturulunca "Vize Harcı Aşamasına Geç".
+- Yeni **Vize Harcı** aşaması (içeriği sonra). Süreç göstergesi 8 aşama. Migration 0017.
+
 ## [DS-160 ve Randevu aşamaları — OD-36 / D-168] — 2026-12-04
 - Yeni statüler: **DS-160** ve **Randevu**. İncelemede son evrak onaylanınca başvuru otomatik DS-160'a geçer; müşteri panelinde "Evraklarınız onaylandı. DS-160 formunuz danışmanlarımız tarafından hazırlanıyor."
 - Personel DS-160 ekranı: CEAC bağlantısı (`ceac.state.gov/genniv`), müşterinin ön bilgi formu, DS-160 onay belgesi yükleme (yalnızca PDF), kapalı "Müşteriye ait belgeler" listesi.

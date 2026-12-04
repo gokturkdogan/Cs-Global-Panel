@@ -174,7 +174,7 @@ test.describe("iş akışı (izole veritabanı)", () => {
     await confirmDialog(page, "Onayla");
     await expect(page.getByTestId("application-summary")).toContainText("DS-160");
     expect(await appStatus(runtimeDb, app.applicationId)).toBe("DS160");
-    await expect(page.getByTestId("ds160-workspace")).toBeVisible();
+    await expect(page.getByTestId("stage-workspace")).toBeVisible();
     await expect(page.locator('[data-action="APPROVE_DOCUMENTS"]')).toHaveCount(0);
 
     // Yorum alanı panelden kaldırıldı (action/servis duruyor).

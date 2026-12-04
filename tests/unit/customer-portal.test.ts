@@ -215,14 +215,15 @@ describe("müşteri oturumu anahtarı (D-088)", () => {
 
 describe("süreç göstergesi (BUSINESS_RULES §11.1)", () => {
   const expected: Record<ApplicationStatus, string | null> = {
-    AWAITING_DOCUMENTS: "done,current,upcoming,upcoming,upcoming,upcoming,upcoming",
-    UNDER_REVIEW: "done,done,current,upcoming,upcoming,upcoming,upcoming",
-    REVISION_REQUIRED: "done,current,upcoming,upcoming,upcoming,upcoming,upcoming",
-    DOCUMENTS_APPROVED: "done,done,done,upcoming,upcoming,upcoming,upcoming",
-    DS160: "done,done,done,current,upcoming,upcoming,upcoming",
-    APPOINTMENT: "done,done,done,done,current,upcoming,upcoming",
-    IN_PROCESS: "done,done,done,done,done,current,upcoming",
-    COMPLETED: "done,done,done,done,done,done,done",
+    AWAITING_DOCUMENTS: "done,current,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming",
+    UNDER_REVIEW: "done,done,current,upcoming,upcoming,upcoming,upcoming,upcoming",
+    REVISION_REQUIRED: "done,current,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming",
+    DOCUMENTS_APPROVED: "done,done,done,upcoming,upcoming,upcoming,upcoming,upcoming",
+    DS160: "done,done,done,current,upcoming,upcoming,upcoming,upcoming",
+    APPOINTMENT_ACCOUNT: "done,done,done,done,current,upcoming,upcoming,upcoming",
+    VISA_FEE: "done,done,done,done,done,current,upcoming,upcoming",
+    IN_PROCESS: "done,done,done,done,done,done,current,upcoming",
+    COMPLETED: "done,done,done,done,done,done,done,done",
     CANCELLED: null,
   };
   it.each(APPLICATION_STATUSES)("%s eşlemesi", (status) => {

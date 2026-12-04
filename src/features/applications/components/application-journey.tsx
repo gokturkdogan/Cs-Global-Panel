@@ -1,14 +1,15 @@
 import {
   Ban,
   BadgeCheck,
-  CalendarClock,
   Check,
   ClipboardPen,
   FilePen,
   FileSearch,
   FileUp,
   FolderPlus,
+  Receipt,
   Stamp,
+  UserRoundPlus,
   type LucideIcon,
 } from "lucide-react";
 
@@ -28,26 +29,29 @@ import { cn } from "@/lib/utils";
  */
 const STEP_ICONS = [
   FolderPlus,
+  Receipt,
   FileUp,
   FileSearch,
   ClipboardPen,
-  CalendarClock,
+  UserRoundPlus,
+  Receipt,
   Stamp,
+  UserRoundPlus,
   BadgeCheck,
 ] as const satisfies readonly LucideIcon[];
 
 type Layout = "portal" | "staff";
 
-/** Yatay düzene geçiş (7 aşama): portal ve personel `md`; daha darda dikey liste. */
+/** Yatay düzene geçiş (8 aşama): portal ve personel `md`; daha darda dikey liste. */
 const HORIZONTAL = {
   portal: {
-    list: "md:grid-cols-7 md:gap-1.5",
+    list: "md:grid-cols-8 md:gap-1",
     item: "md:flex-col md:items-center md:gap-2 md:pb-0 md:text-center",
     vertical: "md:hidden",
     horizontal: "hidden md:block",
   },
   staff: {
-    list: "md:grid-cols-7 md:gap-1.5",
+    list: "md:grid-cols-8 md:gap-1",
     item: "md:flex-col md:items-center md:gap-2.5 md:pb-0 md:text-center",
     vertical: "md:hidden",
     horizontal: "hidden md:block",
@@ -237,7 +241,7 @@ export function JourneyMeter({
   compact = false,
 }: {
   readonly status: ApplicationStatus;
-  /** Personel detayı: yalnızca "N/7 aşama tamamlandı" + ince çubuk (D-164 ek 9). */
+  /** Personel detayı: yalnızca "N/8 aşama tamamlandı" + ince çubuk (D-164 ek 9). */
   readonly compact?: boolean;
 }) {
   const summary = journeySummary(status);

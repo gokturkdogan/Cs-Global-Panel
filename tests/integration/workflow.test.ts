@@ -191,7 +191,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
 
   // ------------------------------------------------------------------ ana akış
 
-  it("ana akış: gönderim → karar → düzeltme → yeniden gönderim → son onayda otomatik DS-160 → onay belgesi → Randevu → iptal → iptal öncesine dön", async () => {
+  it("ana akış: gönderim → karar → düzeltme → yeniden gönderim → son onayda otomatik DS-160 → onay belgesi → Randevu Hesabı → iptal → iptal öncesine dön → Vize Harcı", async () => {
     const app = await seed({ optional: true });
     const [passport, bank] = app.reqIds as [string, string, string];
     expect(await submit(app.customer, app.applicationId)).toMatchObject({
@@ -294,22 +294,22 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
     expect(ds160View!.staffDocuments.map((item) => item.requirementId)).toEqual([confirmation]);
     expect(await transition(app.applicationId, "COMPLETE_DS160", employee)).toMatchObject({
       ok: true,
-      data: { status: "APPOINTMENT" },
+      data: { status: "APPOINTMENT_ACCOUNT" },
     });
-    // Randevu'da onay belgesi artık değiştirilemez; çıkış yalnızca iptal (henüz tanımlı değil).
+    // Randevu Hesabı'nda onay belgesi artık değiştirilemez; çıkış yalnızca iptal (henüz tanımlı değil).
     await expect(upload(staffActor(), confirmation!)).rejects.toThrow("NOT_ALLOWED");
     expect(await transition(app.applicationId, "START_PROCESSING")).toMatchObject({
       ok: false,
       error: { code: "NOT_ALLOWED" },
     });
-    // T7 iptal → T8 iptal öncesi statüye (APPOINTMENT).
+    // T7 iptal → T8 iptal öncesi statüye (APPOINTMENT_ACCOUNT).
     expect(await transition(app.applicationId, "CANCEL")).toMatchObject({
       ok: true,
       data: { status: "CANCELLED" },
     });
     expect(await transition(app.applicationId, "REOPEN_CANCELLED")).toMatchObject({
       ok: true,
-      data: { status: "APPOINTMENT" },
+      data: { status: "APPOINTMENT_ACCOUNT" },
     });
     // Matriste olmayan geçiş reddedilir.
     expect(await transition(app.applicationId, "REQUEST_REVISION")).toMatchObject({
@@ -317,6 +317,15 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       error: { code: "NOT_ALLOWED" },
     });
     expect(await staffDocIds(app.applicationId)).toEqual([confirmation]); // tekrar oluşturulmaz
+    // OD-37: hesap oluşturulunca personel Vize Harcı'na geçirir; oradan çıkış henüz yok (iptal hariç).
+    expect(await transition(app.applicationId, "COMPLETE_APPOINTMENT_ACCOUNT")).toMatchObject({
+      ok: true,
+      data: { status: "VISA_FEE" },
+    });
+    expect(await transition(app.applicationId, "COMPLETE_APPOINTMENT_ACCOUNT")).toMatchObject({
+      ok: false,
+      error: { code: "NOT_ALLOWED" },
+    });
 
     // Token iptal/tamamlama nedeniyle otomatik iptal edilmedi; dosyalar ve kararlar korunur.
     const token = await owner.query(
@@ -334,7 +343,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       "SELECT status, cancelled_from_status FROM applications WHERE id = $1",
       [app.applicationId],
     );
-    expect(row.rows[0]).toEqual({ status: "APPOINTMENT", cancelled_from_status: null });
+    expect(row.rows[0]).toEqual({ status: "VISA_FEE", cancelled_from_status: null });
   });
 
   it("personel müşteri adına gönderir; eksik evrakı atlayamaz", async () => {

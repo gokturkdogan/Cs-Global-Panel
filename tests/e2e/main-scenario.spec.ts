@@ -229,7 +229,7 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await confirm(page, "Onayla");
     await expect(page.getByTestId("application-summary")).toContainText("DS-160");
     // 17. DS-160 ekranı: CEAC bağlantısı, ön bilgi formu, kapalı "Müşteriye ait belgeler".
-    const workspace = page.getByTestId("ds160-workspace");
+    const workspace = page.getByTestId("stage-workspace");
     await expect(workspace.getByTestId("ceac-link")).toHaveAttribute(
       "href",
       "https://ceac.state.gov/genniv/",
@@ -240,7 +240,7 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await customerDocs.locator("summary").click();
     await expect(customerDocs.getByRole("listitem")).toHaveCount(required.length);
     await expect(page.locator('[data-action="COMPLETE_DS160"]')).toBeDisabled();
-    // 18. Onay belgesi (PDF) yüklenir → "Randevu Aşamasına Geç".
+    // 18. Onay belgesi (PDF) yüklenir → "Randevu Hesabı Aşamasına Geç".
     const confirmation = workspace.getByTestId("ds160-confirmation");
     await expect(async () => {
       await confirmation.getByTestId("pdf-upload-input").setInputFiles({
@@ -255,15 +255,26 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
       { timeout: 30_000 },
     );
     await page.locator('[data-action="COMPLETE_DS160"]').click();
-    await confirm(page, "Randevu Aşamasına Geç");
-    await expect(page.getByTestId("application-summary")).toContainText("Randevu");
-    await shot(page, testInfo, "staff-appointment");
+    await confirm(page, "Randevu Hesabı Aşamasına Geç");
+    await expect(page.getByTestId("application-summary")).toContainText("Randevu Hesabı");
+    // Randevu Hesabı ekranı (OD-37): randevu sistemi bağlantısı yeni sekmede; onay belgesi salt indirme.
+    const accountStage = page.getByTestId("stage-workspace");
+    await expect(accountStage).toHaveAttribute("data-stage", "APPOINTMENT_ACCOUNT");
+    const system = accountStage.getByTestId("appointment-system-link");
+    await expect(system).toHaveAttribute("href", /^https:\/\/atlasauth\.b2clogin\.com\//);
+    await expect(system).toHaveAttribute("target", "_blank");
+    await expect(system).toHaveAttribute("rel", /noreferrer/);
+    await expect(accountStage.getByTestId("ds160-confirmation-file")).toContainText(
+      "ds160-onay.pdf",
+    );
+    await expect(accountStage.getByTestId("pdf-upload")).toHaveCount(0);
+    await shot(page, testInfo, "staff-appointment-account");
 
     // 19. Müşteri güncel süreci salt okunur görür; onay belgesini indirebilir; bağlantı hâlâ geçerli.
     await openCustomerLink(customer, token);
     await expect(customer).toHaveURL(/\/portal\/[A-Za-z0-9_-]{22}$/);
     await expect(customer.getByTestId("portal-status-message")).toContainText(
-      "Başvurunuz randevu aşamasında.",
+      "Randevu hesabınız danışmanlarımız tarafından oluşturuluyor.",
     );
     await expect(customer.getByTestId("portal-staff-documents")).toContainText(
       "DS-160 Onay Belgesi",
@@ -276,7 +287,13 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
       4,
     );
     await expect(customer.getByTestId("portal-timeline")).toHaveCount(0); // OD-33
-    await shot(customer, testInfo, "customer-appointment");
+    await shot(customer, testInfo, "customer-appointment-account");
+
+    // 20. Personel hesabı oluşturduğunu onaylar → Vize Harcı (içeriği sonra tanımlanacak).
+    await page.locator('[data-action="COMPLETE_APPOINTMENT_ACCOUNT"]').click();
+    await confirm(page, "Vize Harcı Aşamasına Geç");
+    await expect(page.getByTestId("application-summary")).toContainText("Vize Harcı");
+    await expect(page.getByTestId("stage-workspace")).toHaveAttribute("data-stage", "VISA_FEE");
 
     // Bütünlük: dosya versiyonları, kararlar, başvuru durumu, bağlantı.
     const db = await connect(resolveDatabaseUrls().runtime, "cs-global-e2e-main");
@@ -322,7 +339,7 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
         [applicationId],
       );
       expect(state.rows[0]).toEqual({
-        status: "APPOINTMENT",
+        status: "VISA_FEE",
         submitted: true,
         cancelled_from: null,
       });

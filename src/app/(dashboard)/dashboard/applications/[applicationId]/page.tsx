@@ -7,7 +7,10 @@ import { ErrorState } from "@/components/dashboard/error-state";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { AccessLinkCard } from "@/features/applications/components/access-link-card";
 import { ApplicationStatusBadge } from "@/features/applications/components/application-status-badge";
-import { Ds160Workspace } from "@/features/applications/components/ds160-workspace";
+import {
+  isStageWorkspaceStatus,
+  StageWorkspace,
+} from "@/features/applications/components/stage-workspace";
 import { CustomerInfoCard } from "@/features/applications/components/customer-info-card";
 import { staffActions } from "@/features/applications/domain/application-status";
 import { APPLICATION_STATUS_PRESENTATION } from "@/features/applications/domain/status-labels";
@@ -261,8 +264,8 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             ) : null}
           </section>
 
-          {application.status === "DS160" || application.status === "APPOINTMENT" ? (
-            <Ds160Workspace
+          {isStageWorkspaceStatus(application.status) ? (
+            <StageWorkspace
               status={application.status}
               documents={application.requirements}
               confirmation={application.staffDocuments[0] ?? null}

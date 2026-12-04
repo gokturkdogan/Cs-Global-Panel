@@ -1,7 +1,8 @@
 "use client";
 
 import {
-  CalendarClock,
+  Receipt,
+  UserRoundPlus,
   Ban,
   BadgeCheck,
   FilePen,
@@ -51,7 +52,8 @@ const ACTION_VISUAL = {
   REVERT_TO_REVIEW: { icon: Undo2, variant: "outline" },
   REVERT_FOR_REVISION: { icon: FilePen, variant: "outline" },
   CANCEL: { icon: Ban, variant: "outline" },
-  COMPLETE_DS160: { icon: CalendarClock, variant: "default" },
+  COMPLETE_DS160: { icon: UserRoundPlus, variant: "default" },
+  COMPLETE_APPOINTMENT_ACCOUNT: { icon: Receipt, variant: "default" },
 } as const satisfies Record<
   AvailableAction["code"],
   { icon: LucideIcon; variant: "default" | "outline" }

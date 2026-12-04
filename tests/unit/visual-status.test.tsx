@@ -76,7 +76,7 @@ describe("başvuru yolculuğu (stepper)", () => {
     const html = renderToStaticMarkup(<JourneyTrack status="REVISION_REQUIRED" layout="portal" />);
     expect(count(html, 'data-state="done"')).toBe(1);
     expect(html).toContain("Düzeltme bekleniyor");
-    expect(count(html, 'data-state="upcoming"')).toBe(5);
+    expect(count(html, 'data-state="upcoming"')).toBe(6);
   });
 
   it("personel düzeni kompakt: adım altı durum metni yok; düzeltme amber düğüm + aria-current ile", () => {
@@ -99,14 +99,19 @@ describe("başvuru yolculuğu (stepper)", () => {
     });
   });
 
-  it("DS-160 ve Randevu (OD-36): 4. ve 5. aşamalar sırayla aktif", () => {
+  it("DS-160, Randevu Hesabı, Vize Harcı (OD-36/37): 4.–6. aşamalar sırayla aktif", () => {
     const ds160 = renderToStaticMarkup(<JourneyTrack status="DS160" layout="staff" />);
     expect(count(ds160, 'data-state="done"')).toBe(3);
     expect(count(ds160, 'aria-current="step"')).toBe(1);
     expect(journeySummary("DS160")).toMatchObject({ focus: "DS-160", focusIsCurrent: true });
-    expect(journeySummary("APPOINTMENT")).toMatchObject({
+    expect(journeySummary("APPOINTMENT_ACCOUNT")).toMatchObject({
       done: 4,
-      focus: "Randevu",
+      focus: "Randevu Hesabı",
+      focusIsCurrent: true,
+    });
+    expect(journeySummary("VISA_FEE")).toMatchObject({
+      done: 5,
+      focus: "Vize Harcı",
       focusIsCurrent: true,
     });
   });
@@ -125,21 +130,21 @@ describe("başvuru yolculuğu (stepper)", () => {
     expect(count(reverted, 'data-state="done"')).toBe(3);
     // T9 (COMPLETED → IN_PROCESS) sonrası 5. aşama tamamlanmış görünmez.
     const reopened = renderToStaticMarkup(<JourneyTrack status="IN_PROCESS" layout="staff" />);
-    expect(count(reopened, 'data-state="done"')).toBe(5);
+    expect(count(reopened, 'data-state="done"')).toBe(6);
     expect(count(reopened, 'aria-current="step"')).toBe(1);
   });
 
   it("sayaç metni ve çubuk yalnızca tamamlanan aşama sayısını taşır; progressbar rolü yok", () => {
     const html = renderToStaticMarkup(<JourneyMeter status="AWAITING_DOCUMENTS" />);
-    expect(html).toContain("7 aşamadan 1 tamamlandı");
-    expect(html).toMatch(/width="14\.28\d*%"/);
+    expect(html).toContain("8 aşamadan 1 tamamlandı");
+    expect(html).toMatch(/width="12\.5%"/);
     expect(html).not.toContain("progressbar");
     expect(renderToStaticMarkup(<JourneyMeter status="COMPLETED" />)).toContain(
       "Tüm aşamalar tamamlandı",
     );
     // Personel detayı: kompakt sayaç.
     const compact = renderToStaticMarkup(<JourneyMeter status="AWAITING_DOCUMENTS" compact />);
-    expect(compact).toContain("1/7 aşama tamamlandı");
+    expect(compact).toContain("1/8 aşama tamamlandı");
     expect(compact).not.toContain("Şu anki aşama");
   });
 });

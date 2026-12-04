@@ -42,8 +42,10 @@ export const TRANSITIONS: Record<WorkflowTransition, TransitionRule> = {
     to: "REVISION_REQUIRED",
     customer: false,
   },
-  // OD-36: DS-160 onay belgesi yüklendikten sonra Randevu. Randevu'dan çıkış henüz tanımlı değil (iptal hariç).
-  COMPLETE_DS160: { from: ["DS160"], to: "APPOINTMENT", customer: false },
+  // OD-36: DS-160 onay belgesi yüklendikten sonra Randevu Hesabı.
+  COMPLETE_DS160: { from: ["DS160"], to: "APPOINTMENT_ACCOUNT", customer: false },
+  // OD-37: müşteri adına randevu hesabı oluşturulunca Vize Harcı. Vize Harcı'ndan çıkış henüz tanımlı değil.
+  COMPLETE_APPOINTMENT_ACCOUNT: { from: ["APPOINTMENT_ACCOUNT"], to: "VISA_FEE", customer: false },
 };
 
 /** Müşteri evrakları dışındaki guard girdisi (personel belgeleri). */

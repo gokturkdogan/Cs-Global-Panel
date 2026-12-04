@@ -35,7 +35,8 @@ const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: stri
       "REVISION_REQUIRED",
       "DOCUMENTS_APPROVED",
       "DS160",
-      "APPOINTMENT",
+      "APPOINTMENT_ACCOUNT",
+      "VISA_FEE",
       "IN_PROCESS",
     ],
     to: "CANCELLED",
@@ -48,7 +49,8 @@ const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: stri
     from: ["DOCUMENTS_APPROVED", "DS160", "IN_PROCESS"],
     to: "REVISION_REQUIRED",
   },
-  COMPLETE_DS160: { from: ["DS160"], to: "APPOINTMENT" },
+  COMPLETE_DS160: { from: ["DS160"], to: "APPOINTMENT_ACCOUNT" },
+  COMPLETE_APPOINTMENT_ACCOUNT: { from: ["APPOINTMENT_ACCOUNT"], to: "VISA_FEE" },
 };
 
 const doc = (overrides: Partial<DocumentFacts> = {}): DocumentFacts => ({
@@ -280,7 +282,7 @@ describe("depolama regresyonu (statik)", () => {
   });
 });
 
-describe("DS-160 → Randevu (OD-36, D-168)", () => {
+describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
   const approved = [doc({ status: "APPROVED" })];
 
   it("onay belgesi yoksa geçilemez; yüklüyse geçilir", () => {
@@ -309,7 +311,13 @@ describe("DS-160 → Randevu (OD-36, D-168)", () => {
     });
   });
 
-  it("Randevu'dan çıkış henüz tanımlı değil (yalnızca iptal)", () => {
-    expect(staffActions("APPOINTMENT", approved).map((action) => action.code)).toEqual(["CANCEL"]);
+  it("Randevu Hesabı → Vize Harcı (OD-37) koşulsuz personel geçişi; Vize Harcı'ndan çıkış henüz yok", () => {
+    expect(
+      staffActions("APPOINTMENT_ACCOUNT", approved).map((action) => [action.code, action.enabled]),
+    ).toEqual([
+      ["CANCEL", true],
+      ["COMPLETE_APPOINTMENT_ACCOUNT", true],
+    ]);
+    expect(staffActions("VISA_FEE", approved).map((action) => action.code)).toEqual(["CANCEL"]);
   });
 });

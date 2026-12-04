@@ -14,7 +14,8 @@ export const TRANSITION_ACTION_LABELS: Record<Exclude<TransitionCode, "CREATE">,
   REVERT_TO_DOCUMENTS_APPROVED: "Evraklar Onaylandı Aşamasına Geri Al",
   REVERT_TO_REVIEW: "Yeniden İncelemeye Al",
   REVERT_FOR_REVISION: "Evrak Düzeltmesi İste",
-  COMPLETE_DS160: "Randevu Aşamasına Geç",
+  COMPLETE_DS160: "Randevu Hesabı Aşamasına Geç",
+  COMPLETE_APPOINTMENT_ACCOUNT: "Vize Harcı Aşamasına Geç",
 };
 
 /** Onay penceresi açıklamaları. */
@@ -38,5 +39,7 @@ export const TRANSITION_CONFIRM: Record<Exclude<TransitionCode, "CREATE">, strin
   REVERT_FOR_REVISION:
     "Seçilen onaylı evraklar için müşteriden düzeltme istenir; diğer onaylar korunur.",
   COMPLETE_DS160:
-    "DS-160 tamamlandı olarak işaretlenir ve başvuru 'Randevu' aşamasına geçer. Onay belgesi müşteri panelinde görünür.",
+    "DS-160 tamamlandı olarak işaretlenir ve başvuru 'Randevu Hesabı' aşamasına geçer. Onay belgesi müşteri panelinde görünür.",
+  COMPLETE_APPOINTMENT_ACCOUNT:
+    "Müşteri adına randevu hesabının oluşturulduğunu onaylıyorsunuz. Başvuru 'Vize Harcı' aşamasına geçer.",
 };
