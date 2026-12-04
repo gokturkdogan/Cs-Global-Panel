@@ -292,6 +292,26 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
     });
     expect(ds160View!.documents.map((item) => item.requirementId)).not.toContain(confirmation);
     expect(ds160View!.staffDocuments.map((item) => item.requirementId)).toEqual([confirmation]);
+    // D-174: müşteri personel belgesini hiçbir zaman kaldıramaz; personel yalnızca DS160'ta kaldırabilir.
+    const confirmationFile = (await activeFile(confirmation!))!;
+    expect(
+      await workflow.removeDocumentFile(db, app.customer, {
+        fileId: confirmationFile,
+        expectedVersion: await reqVersion(confirmation!),
+      }),
+    ).toMatchObject({ ok: false, error: { code: "NOT_ALLOWED" } });
+    expect(
+      await workflow.removeDocumentFile(db, staffActor(employee), {
+        fileId: confirmationFile,
+        expectedVersion: await reqVersion(confirmation!),
+      }),
+    ).toMatchObject({ ok: true, data: { status: "NOT_UPLOADED" } });
+    // Onay belgesi olmadan Randevu Hesabı'na geçilemez; personel yeniden yükleyince geçiş açılır.
+    expect(await transition(app.applicationId, "COMPLETE_DS160", employee)).toMatchObject({
+      ok: false,
+      error: { code: "NOT_ALLOWED" },
+    });
+    await upload(staffActor(employee), confirmation!);
     expect(await transition(app.applicationId, "COMPLETE_DS160", employee)).toMatchObject({
       ok: true,
       data: { status: "APPOINTMENT_ACCOUNT" },

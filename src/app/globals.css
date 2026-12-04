@@ -136,8 +136,7 @@
   --duration-slow: 240ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 
-  /* Katman sırası: içerik < yapışkan başlık < sidebar < açılır panel < pencere < bildirim. */
-  --z-header: 20;
+  /* Katman sırası: içerik < sidebar < açılır panel < pencere < bildirim (D-173: yapışkan başlık yok). */
   --z-sidebar: 30;
   --z-popover: 50;
   --z-dialog: 60;

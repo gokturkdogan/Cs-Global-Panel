@@ -298,15 +298,14 @@ Uzun içerik kuralları: `min-w-0`, kullanıcı/şablon metinlerinde `wrap-anywh
 
 | Bileşen | Dosya | Kurallar |
 |---|---|---|
-| DashboardShell | `src/components/dashboard/dashboard-shell.tsx` | "İçeriğe geç" atlama bağlantısı (ilk odak), sabit sidebar + sticky header + `main#main-content`; içerik `max-w-7xl`, kenar boşluğu 16/24/32px |
-| Sidebar / NavLinks | `sidebar.tsx`, `nav-links.tsx` | Logo "CS GLOBAL" + "Vize Danışmanlık"; öğe yüksekliği ≥44px; aktif: `primary-light` zemin + `primary-dark` metin + `aria-current="page"`; ikonlar dekoratif (`aria-hidden`); altta avatar (baş harf, `tr-TR` büyük harf) + kullanıcı adı + "Çıkış Yap" |
-| MobileNavigation | `mobile-navigation.tsx` | <1024px; "Menüyü aç" (44px) → sol drawer `min(18rem, 85vw)`; Radix Dialog (odak kapanı, Escape, overlay, kaydırma kilidi, odak iadesi); sayfa değişince kapanır; geçiş 150–200ms |
-| DashboardHeader / AccountMenu | `dashboard-header.tsx`, `account-menu.tsx` | Mobilde menü butonu + logo; sağda hesap menüsü (`aria-label="Hesap menüsü: <ad>"`), içerik: kullanıcı adı + "Çıkış Yap" (menü öğesi ≥44px). Hesap/ayar sayfası yok |
-| Breadcrumb / PageHeader | `breadcrumb.tsx`, `page-header.tsx` | `nav[aria-label="Konum"]` + `ol`; son öğe `aria-current="page"`; tek `h1`; açıklama `text-muted-foreground` |
+| DashboardShell | `src/components/dashboard/dashboard-shell.tsx` | "İçeriğe geç" atlama bağlantısı (ilk odak), sabit sidebar + `main#main-content`; üst bar/konum yolu yok (D-173: içerik doğrudan başlar); içerik `max-w-[90rem]`, kenar boşluğu 16/24/32px |
+| Sidebar / NavLinks | `sidebar.tsx`, `nav-links.tsx` | Logo "CS GLOBAL" + "Vize Danışmanlık"; öğe yüksekliği ≥44px; aktif: `primary-light` zemin + `primary-dark` metin + `aria-current="page"`; ikonlar dekoratif (`aria-hidden`); altta avatar (baş harf, `tr-TR` büyük harf) + kullanıcı adı + "Çıkış Yap" (D-173: hesap menüsü/çıkış tek yer — sidebar) |
+| MobileNavigation | `mobile-navigation.tsx` | <1024px; "Menüyü aç" (44px) sayfa içeriğinin en üstünde normal akışta (D-173: ayrı header bar'da değil) → sol drawer `min(18rem, 85vw)`; Radix Dialog (odak kapanı, Escape, overlay, kaydırma kilidi, odak iadesi); sayfa değişince kapanır; geçiş 150–200ms |
+| PageHeader | `page-header.tsx` | Tek `h1` + açıklama (`text-muted-foreground`) + (varsa) aksiyonlar; konum yolu (breadcrumb) yok (D-173) |
 | StatCard | `stat-card.tsx` | Etiket `h2` + sayı (`text-3xl`, `tabular-nums`, `tr-TR` biçimi) + açıklama; ikon dekoratif; 1 → 2 (≥640px) → 4 (≥1280px) sütun |
 | EmptyState / ErrorState / LoadingSkeleton | `empty-state.tsx`, `error-state.tsx`, `loading-skeleton.tsx` | Boş: nötr ikon + başlık + açıklama (`data-state="empty"`). Hata: `role="alert"`, `destructive-soft` zemin, Türkçe genel mesaj + "Tekrar dene" (`router.refresh`/`reset`) — boş durumdan görsel ve semantik olarak ayrı. Yükleniyor: `aria-busy="true"` + ekran okuyucu metni; pulse reduced-motion'da kapanır |
 | ApplicationStatusBadge | `src/features/applications/components/application-status-badge.tsx` | Etiket + ikon + renk (§1.2); tek kaynak `status-labels.ts`; Badge varyantları `neutral` (Evrak Bekleniyor), `info` (İncelemede), `warning` (Düzeltme), `success` (Onaylandı/Tamamlandı), `processing` (İşlemde), `destructive` (İptal) |
-| NotReadyPage | `not-ready.tsx` | Hazır olmayan modül: konum yolu + başlık + "Henüz kullanıma hazır değil" (sahte aksiyon yok) |
+| NotReadyPage | `not-ready.tsx` | Hazır olmayan modül: başlık + "Henüz kullanıma hazır değil" (sahte aksiyon yok) |
 
 Son başvurular: ≥768px tablo (`caption` sr-only, `th scope="col"`), altında kart listesi (yatay kaydırma yok); satırlar bağlantı değildir (detay PHASE 06). Pasif "Yeni Başvuru" butonu `disabled` + görünür açıklama metni (`aria-describedby`). Ekran görüntüleri (yerel, commit edilmez): `screenshots/phase-04/`.
 

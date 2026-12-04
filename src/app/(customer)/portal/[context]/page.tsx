@@ -126,7 +126,7 @@ export default async function PortalPage({ params }: PageProps) {
                   index={index}
                   context={context}
                   canUpload={canUploadDocument("CUSTOMER", status, document.status, "CUSTOMER")}
-                  canRemove={canRemoveFile("CUSTOMER", status, document.status)}
+                  canRemove={canRemoveFile("CUSTOMER", status, document.status, "CUSTOMER")}
                 />
               ))}
             </ol>

@@ -185,7 +185,7 @@ Server Actions public endpoint kabul edilir; her action kendi kontrolünü yapar
     ├── components/
     │   ├── ui/                    # shadcn/ui
     │   ├── shared/                # Logo, StatusBadge, EmptyState, ConfirmDialog...
-    │   ├── dashboard/             # PHASE 04: Shell, Sidebar, MobileNavigation, Header, Breadcrumb, PageHeader, StatCard, Empty/Error/Loading, AccountMenu (DataTable PHASE 06)
+    │   ├── dashboard/             # PHASE 04: Shell, Sidebar, MobileNavigation, PageHeader, StatCard, Empty/Error/Loading (DataTable PHASE 06). Header/Breadcrumb/AccountMenu kaldırıldı (D-173)
     │   └── portal/
     ├── features/
     │   ├── auth/          {components, schemas}

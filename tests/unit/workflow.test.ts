@@ -181,8 +181,13 @@ describe("evrak kararı (D4–D6) ve kaldırma (D2/D8) matrisleri", () => {
         (app === "AWAITING_DOCUMENTS" && document === "UPLOADED") ||
         (app === "REVISION_REQUIRED" &&
           (document === "UPLOADED" || document === "REVISION_REQUIRED"));
-      expect(canRemoveFile("CUSTOMER", app, document)).toBe(removable);
-      expect(canRemoveFile("STAFF", app, document)).toBe(removable);
+      expect(canRemoveFile("CUSTOMER", app, document, "CUSTOMER")).toBe(removable);
+      expect(canRemoveFile("STAFF", app, document, "CUSTOMER")).toBe(removable);
+      // D-174: personel belgesi — yalnızca personel + yalnızca DS160'ta, müşteri hiçbir zaman.
+      expect(canRemoveFile("STAFF", app, document, "STAFF")).toBe(
+        app === "DS160" && document === "UPLOADED",
+      );
+      expect(canRemoveFile("CUSTOMER", app, document, "STAFF")).toBe(false);
     },
   );
 

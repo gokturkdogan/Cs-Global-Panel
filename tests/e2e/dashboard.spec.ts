@@ -28,7 +28,7 @@ async function openMenu(page: Page) {
 }
 
 test.describe("panel iskeleti", () => {
-  test("Genel Bakış: başlık, açıklama, konum yolu, Yeni Başvuru bağlantısı, 4 sayaç; hata yok; no-store", async ({
+  test("Genel Bakış: başlık, açıklama, Yeni Başvuru bağlantısı, 4 sayaç; header/konum yolu yok; hata yok; no-store", async ({
     page,
     signInAs,
   }) => {
@@ -42,9 +42,9 @@ test.describe("panel iskeleti", () => {
     await expect(page).toHaveTitle("Genel Bakış | CS Global");
     await expect(page.getByRole("heading", { level: 1, name: "Genel Bakış" })).toBeVisible();
     await expect(page.getByText("Başvuru süreçlerinizi tek bir yerden takip edin.")).toBeVisible();
-    const breadcrumb = page.getByRole("navigation", { name: "Konum" });
-    await expect(breadcrumb).toHaveText(/Panel\s*Genel Bakış/);
-    await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText("Genel Bakış");
+    // D-173: üst bar ve konum yolu (breadcrumb) kaldırıldı — içerik doğrudan başlar.
+    await expect(page.locator("header")).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Konum" })).toHaveCount(0);
 
     // PHASE 06: Yeni Başvuru gerçek forma gider.
     await expect(page.getByRole("link", { name: "Yeni Başvuru" })).toHaveAttribute(
@@ -105,7 +105,7 @@ test.describe("panel iskeleti", () => {
     );
   });
 
-  test("menü gezinmesi: aktif öğe, konum yolu, hazır olmayan modüller 404 değil; Hizmetler (OD-31) ve İşlem Geçmişi (OD-32) menüsü yok", async ({
+  test("menü gezinmesi: aktif öğe, hazır olmayan modüller 404 değil; Hizmetler (OD-31) ve İşlem Geçmişi (OD-32) menüsü yok", async ({
     page,
     signInAs,
   }) => {
@@ -127,9 +127,6 @@ test.describe("panel iskeleti", () => {
       if (path !== "/dashboard") {
         // Tüm menü modülleri gerçek (Başvurular PHASE 06).
         await expect(page.getByText("Henüz kullanıma hazır değil")).toHaveCount(0);
-        await expect(page.getByRole("navigation", { name: "Konum" })).toHaveText(
-          new RegExp(`Panel\\s*${label}`),
-        );
       }
     }
     const menu = await openMenu(page);
@@ -197,7 +194,7 @@ test.describe("mobil drawer (<1024px)", () => {
 });
 
 test.describe("hesap menüsü ve oturum", () => {
-  test("hesap menüsünden çıkış: oturum sunucuda silinir, panel kapanır", async ({
+  test("sidebar: kullanıcı adı, baş harf avatarı, Çıkış Yap — oturum sunucuda silinir, panel kapanır", async ({
     page,
     signInAs,
     runtimeDb,
@@ -208,24 +205,15 @@ test.describe("hesap menüsü ve oturum", () => {
     test.skip(testInfo.project.name !== "Desktop Chrome", "tek projede yeterli");
     const session = await signInAs("employee");
     await page.goto("/dashboard");
-    await page.getByRole("button", { name: `Hesap menüsü: ${session.username}` }).click();
-    const menu = page.getByRole("menu");
-    await expect(menu.getByText(session.username)).toBeVisible();
-    await menu.getByRole("menuitem", { name: "Çıkış Yap" }).click();
+    const menu = await openMenu(page);
+    const sidebar = menu.locator("xpath=..");
+    await expect(sidebar.getByTestId("sidebar-username")).toHaveText(session.username);
+    await sidebar.getByRole("button", { name: "Çıkış Yap" }).click();
     await expect(page).toHaveURL(/\/login$/);
     const row = await runtimeDb.query("SELECT 1 FROM sessions WHERE id = $1", [session.sessionId]);
     expect(row.rowCount).toBe(0);
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/login$/);
-  });
-
-  test("sidebar: kullanıcı adı, baş harf avatarı ve Çıkış Yap", async ({ page, signInAs }) => {
-    const session = await signInAs("admin");
-    await page.goto("/dashboard");
-    const menu = await openMenu(page);
-    const sidebar = menu.locator("xpath=..");
-    await expect(sidebar.getByTestId("sidebar-username")).toHaveText(session.username);
-    await expect(sidebar.getByRole("button", { name: "Çıkış Yap" })).toBeVisible();
   });
 
   test("sunucuda iptal edilen oturum bir sonraki istekte reddedilir", async ({
@@ -302,7 +290,6 @@ test.describe("responsive", () => {
         await page.waitForLoadState("networkidle");
         // Kullanıcı adı ve başvuru satırları maskelenir (gerçek veri ekran görüntüsüne girmez).
         const mask = [
-          page.getByTestId("header-username"),
           page.getByTestId("sidebar-username"),
           page.getByTestId("recent-applications-table").locator("tbody"),
           page.getByTestId("recent-applications-list"),

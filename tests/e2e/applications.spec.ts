@@ -29,11 +29,7 @@ async function screenshot(page: Page, testInfo: TestInfo, name: string, projects
   await page.screenshot({
     path: `screenshots/phase-06/${name}.png`,
     fullPage: true,
-    mask: [
-      page.locator("[data-sensitive]"),
-      page.getByTestId("header-username"),
-      page.getByTestId("sidebar-username"),
-    ],
+    mask: [page.locator("[data-sensitive]"), page.getByTestId("sidebar-username")],
     maskColor: "#1E3A8A",
   });
 }

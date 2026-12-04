@@ -33,7 +33,6 @@ export default async function DashboardOverviewPage() {
       <PageHeader
         title="Genel Bakış"
         description="Başvuru süreçlerinizi tek bir yerden takip edin."
-        breadcrumb={[{ label: "Panel" }, { label: "Genel Bakış" }]}
         actions={
           <Button asChild>
             <Link prefetch={false} href="/dashboard/applications/new">

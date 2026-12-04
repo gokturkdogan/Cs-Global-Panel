@@ -117,7 +117,7 @@ export function StaffDocumentCard({
             canRequestRevision={
               reviewTarget(applicationStatus, requirement.status, "REVISION_REQUIRED") !== null
             }
-            canRemove={canRemoveFile("STAFF", applicationStatus, requirement.status)}
+            canRemove={canRemoveFile("STAFF", applicationStatus, requirement.status, "CUSTOMER")}
           />
           <div className="ml-auto">
             <ReviewStatusText status={requirement.status} />

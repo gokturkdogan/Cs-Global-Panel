@@ -1,10 +1,13 @@
 import type { ReactNode } from "react";
 
-import { DashboardHeader } from "./dashboard-header";
+import { MobileNavigation } from "./mobile-navigation";
 import { Sidebar } from "./sidebar";
 import { ToastProvider } from "@/components/shared/toast";
 
-/** Şirket paneli iskeleti — iki hesap için birebir aynı (OD-24). */
+/**
+ * Şirket paneli iskeleti — iki hesap için birebir aynı (OD-24). Üst bar/konum yolu yok (D-173): içerik
+ * doğrudan başlar; mobilde (<1024px) menü düğmesi sayfa içeriğinin en üstünde normal akışta durur.
+ */
 export function DashboardShell({
   username,
   children,
@@ -22,14 +25,12 @@ export function DashboardShell({
           İçeriğe geç
         </a>
         <Sidebar username={username} />
-        <div className="flex min-h-dvh flex-col lg:pl-62">
-          <DashboardHeader username={username} />
-          <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
-            <div className="mx-auto w-full max-w-[90rem] px-4 pt-5 pb-12 sm:px-6 lg:px-10 lg:pt-6">
-              {children}
-            </div>
-          </main>
-        </div>
+        <main id="main-content" tabIndex={-1} className="min-h-dvh focus:outline-none lg:pl-62">
+          <div className="mx-auto w-full max-w-[90rem] px-4 pt-5 pb-12 sm:px-6 lg:px-10 lg:pt-6">
+            <MobileNavigation username={username} />
+            {children}
+          </div>
+        </main>
       </div>
     </ToastProvider>
   );

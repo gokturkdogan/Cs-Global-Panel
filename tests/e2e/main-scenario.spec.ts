@@ -46,9 +46,12 @@ async function signIn(page: Page, account: { username: string; password: string 
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
-async function signOut(page: Page, username: string) {
-  await page.getByRole("button", { name: `Hesap menüsü: ${username}` }).click();
-  await page.getByRole("menuitem", { name: "Çıkış Yap" }).click();
+/** Masaüstü (bu senaryo yalnızca Desktop Chrome/WebKit'te) — sidebar her zaman görünür (D-173: header yok). */
+async function signOut(page: Page) {
+  await page
+    .getByRole("complementary", { name: "Panel menüsü" })
+    .getByRole("button", { name: "Çıkış Yap" })
+    .click();
   await expect(page).toHaveURL(/\/login$/);
 }
 
@@ -120,7 +123,7 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await expect(page.getByTestId("service-coming-soon")).toBeVisible();
     await expect(page.locator("#application-serviceKey-1")).toHaveCount(0);
     // 3–4. ADMIN çıkış.
-    await signOut(page, admin.username);
+    await signOut(page);
 
     // 5. EMPLOYEE aynı giriş ekranından (zorunlu şifre değişimi yok).
     await signIn(page, employee);
@@ -246,17 +249,23 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     ).toHaveCount(required.length);
     await docsDialog.getByRole("button", { name: "Kapat" }).click();
     await expect(docsDialog).toBeHidden();
+    // Eğitim videosu kapağı → modal; dosya henüz repoda değilse nazik "yakında" mesajı gösterilir.
+    await workspace.getByTestId("training-video-trigger").click();
+    const videoDialog = page.getByRole("dialog", { name: "DS-160 Eğitim Videosu" });
+    await expect(videoDialog).toBeVisible();
+    await expect(
+      videoDialog.getByTestId("training-video-player").or(videoDialog.getByText("Video yakında")),
+    ).toBeVisible();
+    await videoDialog.getByRole("button", { name: "Kapat" }).click();
+    await expect(videoDialog).toBeHidden();
     await expect(page.locator('[data-action="COMPLETE_DS160"]')).toBeDisabled();
     // 18. Onay belgesi (PDF) yüklenir → "Randevu Hesabı Aşamasına Geç".
     const confirmation = workspace.getByTestId("ds160-confirmation");
-    await expect(async () => {
-      await confirmation.getByTestId("pdf-upload-input").setInputFiles({
-        name: "ds160-onay.pdf",
-        mimeType: "application/pdf",
-        buffer: fixtures.valid(),
-      });
-      await expect(confirmation.getByTestId("pdf-upload-status")).not.toBeEmpty({ timeout: 2_000 });
-    }).toPass({ timeout: 30_000 });
+    await confirmation.getByTestId("pdf-upload-input").setInputFiles({
+      name: "ds160-onay.pdf",
+      mimeType: "application/pdf",
+      buffer: fixtures.valid(),
+    });
     await expect(confirmation.getByTestId("ds160-confirmation-file")).toContainText(
       "ds160-onay.pdf",
       { timeout: 30_000 },
@@ -271,10 +280,12 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await expect(system).toHaveAttribute("href", /^https:\/\/atlasauth\.b2clogin\.com\//);
     await expect(system).toHaveAttribute("target", "_blank");
     await expect(system).toHaveAttribute("rel", /noreferrer/);
-    await expect(accountStage.getByTestId("ds160-confirmation-file")).toContainText(
-      "ds160-onay.pdf",
-    );
-    await expect(accountStage.getByTestId("pdf-upload")).toHaveCount(0);
+    // D-175: DS-160'tan sonra onay belgesi burada değil, müşteriye ait evraklar modalında.
+    await expect(accountStage.getByTestId("ds160-confirmation")).toHaveCount(0);
+    await docsTrigger.click();
+    await expect(docsDialog.getByTestId("customer-documents-list")).toContainText("ds160-onay.pdf");
+    await docsDialog.getByRole("button", { name: "Kapat" }).click();
+    await expect(docsDialog).toBeHidden();
     await shot(page, testInfo, "staff-appointment-account");
 
     // 19. Müşteri güncel süreci salt okunur görür; onay belgesini indirebilir; bağlantı hâlâ geçerli.

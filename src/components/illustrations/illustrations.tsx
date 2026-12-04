@@ -12,15 +12,19 @@ function Frame({
   children,
   className,
   viewBox = "0 0 160 120",
+  preserveAspectRatio,
 }: {
   readonly children: ReactNode;
   readonly className?: string;
   readonly viewBox?: string;
+  /** Yalnızca kapsayıcı kutuyu boşluksuz doldurması gereken kullanımlarda (`"none"`) verilir. */
+  readonly preserveAspectRatio?: string;
 }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox={viewBox}
+      preserveAspectRatio={preserveAspectRatio}
       fill="none"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -341,6 +345,44 @@ export function LoginIllustration({ className }: Props) {
       <circle cx="58" cy="70" r="3" className="fill-ink-accent" />
       <circle cx="270" cy="182" r="4" className="fill-white/40" />
       <path d="M52 176v12M46 182h12" strokeWidth="2" className="stroke-teal" />
+    </Frame>
+  );
+}
+
+/** Eğitim videosu kapağı: ekran + oynatma düğmesi (içerik yer tutucu; gerçek video sonra eklenecek). */
+export function TrainingVideoIllustration({
+  className,
+  preserveAspectRatio,
+}: Props & { readonly preserveAspectRatio?: string }) {
+  return (
+    <Frame className={className} preserveAspectRatio={preserveAspectRatio}>
+      <ellipse cx="80" cy="62" rx="60" ry="48" className="fill-processing-soft" />
+      <rect x="26" y="28" width="108" height="66" rx="8" strokeWidth="2" className={body} />
+      <rect x="36" y="38" width="88" height="46" rx="4" className="fill-primary/10" />
+      <circle cx="80" cy="61" r="19" className="fill-processing" />
+      <path d="M74 50v22l19-11z" className="fill-card" />
+      <path d="M60 104h40M80 94v10" strokeWidth="2.5" className="stroke-primary-dark" />
+      <Spark x={34} y={34} className="stroke-processing" />
+      <Spark x={128} y={40} />
+    </Frame>
+  );
+}
+
+/**
+ * Eğitim videosu kapağı — geniş/kısa şerit (ör. liste öğesi önizlemesi). `TrainingVideoIllustration` ile
+ * aynı 4:3 ızgara kırpıldığında şekiller yarım kaldığı için ayrı, bu orana (≈4.5:1) özel çizildi; oynatma
+ * simgesi doğrudan çizimin içindedir (ayrıca bir ikon/rozet gerekmez).
+ */
+export function TrainingVideoBannerIllustration({ className }: Props) {
+  return (
+    <Frame className={className} viewBox="0 0 360 80">
+      <rect x="0" y="0" width="360" height="80" rx="10" className="fill-processing-soft" />
+      <rect x="10" y="10" width="340" height="60" rx="6" strokeWidth="2" className={body} />
+      <rect x="18" y="18" width="324" height="44" rx="3" className="fill-primary/10" />
+      <circle cx="180" cy="40" r="17" className="fill-processing" />
+      <path d="M174 30v20l17-10z" className="fill-card" />
+      <Spark x={34} y={28} className="stroke-processing" />
+      <Spark x={326} y={30} />
     </Frame>
   );
 }

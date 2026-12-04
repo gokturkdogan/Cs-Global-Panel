@@ -2,6 +2,14 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [Header ve konum yolu kaldırıldı — OD-39 / D-173] — 2026-12-04
+- Şirket panelinde hiçbir sayfada ayrı üst bar (header) veya "Panel > Başvurular" konum yolu yok; içerik doğrudan başlar.
+- Hesap menüsü ve "Çıkış Yap" yalnızca sidebar'da; mobilde menü düğmesi sayfa içeriğinin en üstünde (gezinme işlevi korunur).
+
+## [DS-160 eğitim videosu — D-172] — 2026-12-04
+- DS-160 ekranına personel eğitim videosu eklendi: kapak + başlık tek bir buton/item; tıklanınca modalda oynar.
+- Video dosyası henüz repoda değil (`public/videos/staff/ds160-egitim.mp4`); eklenene kadar "Video yakında eklenecek." gösterilir.
+
 ## [Statü paneli sadeleştirildi — OD-38 / D-171] — 2026-12-04
 - Statü düzenleme alanı: en fazla 2 birincil buton ("önceki statüye dön" + "sonraki statüye gönder") + ayrı, en sağa sabitlenmiş İptal butonu; düğmeler compact.
 - "Evraklar Onaylandı Aşamasına Geri Al" / "Yeniden İncelemeye Al" (`REVERT_TO_REVIEW`/`REVERT_TO_DOCUMENTS_APPROVED`) panelden kaldırıldı; geri alma artık yalnızca evrak bazlı "Evrak Düzeltmesi İste" ile yapılır (action/servis korunur).

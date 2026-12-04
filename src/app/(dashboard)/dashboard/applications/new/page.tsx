@@ -14,11 +14,6 @@ export default async function NewApplicationPage() {
       <PageHeader
         title="Yeni Başvuru"
         description="Müşteri bilgilerini girin ve hizmeti seçin. Başvuru numarası ve müşteri bağlantısı otomatik oluşturulur."
-        breadcrumb={[
-          { label: "Panel", href: "/dashboard" },
-          { label: "Başvurular", href: "/dashboard/applications" },
-          { label: "Yeni Başvuru" },
-        ]}
       />
       <ApplicationCreateForm />
     </div>

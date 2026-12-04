@@ -1,4 +1,4 @@
-import type { ApplicationStatus, DocumentStatus } from "@/config/statuses";
+import type { ApplicationStatus, DocumentProvider, DocumentStatus } from "@/config/statuses";
 
 import type { UploadActor } from "./upload-rules";
 
@@ -30,15 +30,21 @@ export function reviewTarget(
 }
 
 /**
- * BR-44 "kaldır": `AWAITING_DOCUMENTS`'ta `UPLOADED`; `REVISION_REQUIRED`'da `UPLOADED` ve
- * `REVISION_REQUIRED` evrakların aktif dosyası. Müşteri ve personel aynı (personel `UNDER_REVIEW`'da
+ * BR-44 "kaldır" (müşteri evrakı): `AWAITING_DOCUMENTS`'ta `UPLOADED`; `REVISION_REQUIRED`'da `UPLOADED`
+ * ve `REVISION_REQUIRED` evrakların aktif dosyası. Müşteri ve personel aynı (personel `UNDER_REVIEW`'da
  * kaldıramaz — yalnızca yükler/değiştirir). `APPROVED`/`PENDING_REVIEW` hiçbir zaman kaldırılamaz.
+ * D-174: personel belgesi (`provider === "STAFF"`, ör. DS-160 onay belgesi) yalnızca personel tarafından
+ * ve yalnızca `DS160` aşamasında kaldırılabilir — yükleme/değiştirme ile aynı pencere (D-168).
  */
 export function canRemoveFile(
-  _actor: UploadActor,
+  actor: UploadActor,
   applicationStatus: ApplicationStatus,
   documentStatus: DocumentStatus,
+  provider: DocumentProvider,
 ): boolean {
+  if (provider === "STAFF") {
+    return actor === "STAFF" && applicationStatus === "DS160" && documentStatus === "UPLOADED";
+  }
   if (applicationStatus === "AWAITING_DOCUMENTS") return documentStatus === "UPLOADED";
   if (applicationStatus === "REVISION_REQUIRED") {
     return documentStatus === "UPLOADED" || documentStatus === "REVISION_REQUIRED";

@@ -10,9 +10,11 @@ import { Button } from "@/components/ui/button";
 import { SidebarContent } from "./sidebar";
 
 /**
- * Mobil/tablet (<1024px) menü drawer'ı. Radix Dialog: odak kapanı, Escape ile kapanma, overlay
- * tıklaması, arka plan kaydırma kilidi ve kapanınca odağın menü butonuna dönmesi.
- * Drawer hangi sayfada açıldıysa yalnızca o sayfada açık kalır → sayfa değişince kendiliğinden kapanır.
+ * Mobil/tablet (<1024px) menü drawer'ı: tetikleyici düğme artık ayrı bir header bar'da değil, sayfa
+ * içeriğinin en üstünde normal akışta (D-173: header yok — içerik doğrudan başlar, yalnızca bu küçük
+ * düğme önünde). Radix Dialog: odak kapanı, Escape ile kapanma, overlay tıklaması, arka plan kaydırma
+ * kilidi ve kapanınca odağın menü butonuna dönmesi. Drawer hangi sayfada açıldıysa yalnızca o sayfada
+ * açık kalır → sayfa değişince kendiliğinden kapanır.
  */
 export function MobileNavigation({ username }: { readonly username: string }) {
   const pathname = usePathname();
@@ -23,7 +25,7 @@ export function MobileNavigation({ username }: { readonly username: string }) {
   return (
     <Dialog.Root open={open} onOpenChange={(next) => setOpenedOn(next ? pathname : null)}>
       <Dialog.Trigger asChild>
-        <Button variant="ghost" size="icon-lg" className="lg:hidden" aria-label="Menüyü aç">
+        <Button variant="ghost" size="icon-lg" className="mb-3 lg:hidden" aria-label="Menüyü aç">
           <Menu aria-hidden="true" className="size-6" />
         </Button>
       </Dialog.Trigger>

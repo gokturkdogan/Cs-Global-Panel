@@ -26,6 +26,16 @@ async function signIn(page: Page, username: string, password: string) {
   await page.getByRole("button", { name: "Giriş Yap" }).click();
 }
 
+/** Çıkış: masaüstünde doğrudan sidebar, mobil/tablette önce menü çekmecesi açılır (D-173: header yok). */
+async function signOut(page: Page) {
+  const desktop = (page.viewportSize()?.width ?? 0) >= 1024;
+  if (!desktop) await page.getByRole("button", { name: "Menüyü aç" }).click();
+  const scope = desktop
+    ? page.getByRole("complementary", { name: "Panel menüsü" })
+    : page.getByRole("dialog", { name: "Menü" });
+  await scope.getByRole("button", { name: "Çıkış Yap" }).click();
+}
+
 test.describe("giriş ekranı", () => {
   test("yalnızca kullanıcı adı ve şifre; e-posta, kayıt, şifremi unuttum yok", async ({ page }) => {
     await page.goto("/login");
@@ -162,9 +172,8 @@ test.describe("giriş ve çıkış (geçici test hesapları)", () => {
       await signIn(page, accounts[role].username, accounts[role].password);
       await expect(page).toHaveURL(/\/dashboard$/);
       await expect(page.getByRole("heading", { level: 1, name: "Genel Bakış" })).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: `Hesap menüsü: ${accounts[role].username}` }),
-      ).toBeVisible();
+      // Mobilde sidebar gizlidir (drawer); metin yine DOM'dadır (D-173: header/hesap menüsü yok).
+      await expect(page.getByTestId("sidebar-username")).toHaveText(accounts[role].username);
 
       const cookie = (await context.cookies()).find((item) => item.name === "cs.session_token");
       expect(cookie).toBeDefined();
@@ -176,8 +185,7 @@ test.describe("giriş ve çıkış (geçici test hesapları)", () => {
       expect(days).toBeGreaterThan(6.9);
       expect(days).toBeLessThanOrEqual(7.01);
 
-      await page.getByRole("button", { name: `Hesap menüsü: ${accounts[role].username}` }).click();
-      await page.getByRole("menuitem", { name: "Çıkış Yap" }).click();
+      await signOut(page);
       await expect(page).toHaveURL(/\/login$/);
       await page.goto("/dashboard");
       await expect(page).toHaveURL(/\/login$/);

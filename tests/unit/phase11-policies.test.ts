@@ -20,7 +20,6 @@ const read = (path: string) => readFileSync(path, "utf8");
 describe("ön-getirme (prefetch) politikası — D-137", () => {
   const PREFETCH_ALLOWED = new Set([
     join("src", "components", "dashboard", "nav-links.tsx"),
-    join("src", "components", "dashboard", "breadcrumb.tsx"),
     join("src", "app", "(dashboard)", "dashboard", "not-found.tsx"),
   ]);
 

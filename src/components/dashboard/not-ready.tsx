@@ -9,10 +9,7 @@ import { PageHeader } from "./page-header";
 export function NotReadyPage({ title }: { readonly title: string }) {
   return (
     <div className="grid gap-6">
-      <PageHeader
-        title={title}
-        breadcrumb={[{ label: "Panel", href: "/dashboard" }, { label: title }]}
-      />
+      <PageHeader title={title} />
       <div className="rounded-2xl border bg-card shadow-sm">
         <EmptyState
           icon={Construction}

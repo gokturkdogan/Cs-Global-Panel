@@ -1,11 +1,11 @@
 import { ClipboardPen, ExternalLink, Receipt, UserRoundPlus, type LucideIcon } from "lucide-react";
 
 import type { ApplicationStatus } from "@/config/statuses";
-import { PdfUpload } from "@/features/documents/components/pdf-upload";
+import { Ds160ConfirmationUpload } from "@/features/applications/components/ds160-confirmation-upload";
+import { TrainingVideoDialog } from "@/features/applications/components/training-video-dialog";
 import { UploadQueueProvider } from "@/features/documents/components/upload-queue";
 import { UploadedFile } from "@/features/documents/components/uploaded-file";
 import type { StaffActiveFile } from "@/features/documents/queries";
-import { messages } from "@/lib/messages";
 
 /** Resmî DS-160 başvurusu (ABD Dışişleri — CEAC). Personel formu burada doldurur. */
 const CEAC_DS160_URL = "https://ceac.state.gov/genniv/";
@@ -45,8 +45,10 @@ const STAGE: Record<WorkspaceStatus, { readonly title: string; readonly icon: Lu
  *   doğrulamalı yükleme hattı).
  * - `APPOINTMENT_ACCOUNT`: müşteri adına hesap açılacak randevu sistemi bağlantısı.
  * - `VISA_FEE`: içerik sonra tanımlanacak.
- * Her aşamada DS-160 onay belgesi (DS160 dışında salt indirme). Müşteriye ait evraklar artık bu alanda
- * değil — yan panelde kompakt düğme + modal olarak (`CustomerDocumentsDialog`, D-170).
+ * DS-160 onay belgesi yalnızca `DS160` aşamasında burada (yükleme/kaldırma/değiştirme); sonraki
+ * aşamalarda (D-175) bu alanda gösterilmez — müşteriye ait evraklarla birlikte yan paneldeki kompakt
+ * düğme + modala taşınır (`CustomerDocumentsDialog`, D-170). Müşteriye ait evraklar da artık bu alanda
+ * değil — aynı modalda.
  * `documents`/`activeFiles` yalnızca DS-160 ön bilgi formunu bulmak için kullanılır.
  */
 export function StageWorkspace({
@@ -89,10 +91,10 @@ export function StageWorkspace({
       </div>
 
       {status === "APPOINTMENT_ACCOUNT" ? (
-        <div className="grid gap-3 rounded-xl bg-muted/50 p-4" data-testid="appointment-account">
-          <p className="text-sm text-muted-foreground">
-            Müşteri adına ABD vize randevu sisteminde (usvisascheduling.com) bir hesap oluşturun.
-            Hesap oluşturulduktan sonra &quot;Vize Harcı Aşamasına Geç&quot; ile ilerleyin.
+        <div className="grid gap-2 rounded-xl bg-muted/50 p-3" data-testid="appointment-account">
+          <p className="text-xs text-muted-foreground">
+            Müşteri adına randevu sisteminde (usvisascheduling.com) hesap oluşturun; ardından
+            &quot;Vize Harcı Aşamasına Geç&quot; ile ilerleyin.
           </p>
           <ExternalButton href={APPOINTMENT_SYSTEM_URL} testId="appointment-system-link">
             Randevu Sistemini Aç
@@ -101,18 +103,19 @@ export function StageWorkspace({
       ) : null}
 
       {status === "DS160" ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="grid gap-2 rounded-xl border p-4">
+        <div className="grid gap-2.5 sm:grid-cols-3">
+          <div className="grid gap-1.5 rounded-xl border p-3">
             <h3 className="text-sm font-semibold">Resmî DS-160 başvurusu</h3>
             <p className="text-xs text-muted-foreground">
-              Ön bilgi formundaki bilgilerle CEAC üzerinde doldurun.
+              Ön bilgi formundaki bilgilerle CEAC&apos;ta doldurun.
             </p>
             <ExternalButton href={CEAC_DS160_URL} testId="ceac-link">
               CEAC&apos;ta DS-160&apos;ı Aç
             </ExternalButton>
           </div>
-          <div className="grid gap-2 rounded-xl border p-4">
+          <div className="grid gap-1.5 rounded-xl border p-3">
             <h3 className="text-sm font-semibold">Müşterinin ön bilgi formu</h3>
+            <p className="text-xs text-muted-foreground">Müşterinin doldurup gönderdiği form.</p>
             {preForm ? (
               <UploadedFile
                 filename={preForm.file.filename}
@@ -121,47 +124,31 @@ export function StageWorkspace({
                 testId="ds160-pre-form"
               />
             ) : (
-              <p className="text-xs text-subtle-foreground">Ön bilgi formu bulunmuyor.</p>
+              <p className="flex min-h-10 items-center text-xs text-subtle-foreground">
+                Ön bilgi formu bulunmuyor.
+              </p>
             )}
           </div>
+          <TrainingVideoDialog />
         </div>
       ) : null}
 
-      <div className="grid gap-2" data-testid="ds160-confirmation">
-        <h3 className="text-sm font-semibold">DS-160 onay belgesi</h3>
-        {confirmationFile ? (
-          <UploadedFile
-            filename={confirmationFile.filename}
-            downloadHref={`/api/files/${confirmationFile.id}?disposition=attachment`}
-            size="compact"
-            testId="ds160-confirmation-file"
-          />
-        ) : editable ? (
-          <p className="text-sm text-subtle-foreground">
-            CEAC&apos;taki onay sayfasını PDF olarak yükleyin; müşteri panelinde indirilebilir olur.
-          </p>
-        ) : (
-          <p className="text-sm text-subtle-foreground">Onay belgesi yüklenmedi.</p>
-        )}
-        {editable ? (
-          <UploadQueueProvider>
-            <PdfUpload
-              documentEndpoint={`/api/documents/${confirmation.id}`}
-              expectedVersion={confirmation.version}
-              size="sm"
-              label={confirmationFile ? messages.files.replaceButton : "Onay Belgesini Yükle"}
-              {...(confirmationFile
-                ? {
-                    confirm: {
-                      title: messages.files.replaceConfirmTitle,
-                      description: messages.files.replaceConfirmDescription,
-                    },
-                  }
-                : {})}
-            />
-          </UploadQueueProvider>
-        ) : null}
-      </div>
+      {status === "DS160" ? (
+        <div className="grid gap-1.5" data-testid="ds160-confirmation">
+          <h3 className="text-sm font-semibold">DS-160 onay belgesi</h3>
+          {editable ? (
+            <UploadQueueProvider>
+              <Ds160ConfirmationUpload
+                documentEndpoint={`/api/documents/${confirmation.id}`}
+                expectedVersion={confirmation.version}
+                file={confirmationFile}
+              />
+            </UploadQueueProvider>
+          ) : (
+            <p className="text-sm text-subtle-foreground">Onay belgesi yüklenmedi.</p>
+          )}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -181,7 +168,7 @@ function ExternalButton({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex min-h-10 w-fit items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition-colors duration-(--duration-fast) hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+      className="inline-flex h-9 w-fit items-center gap-1.5 rounded-lg bg-primary px-3 text-[0.8125rem] font-medium text-primary-foreground shadow-xs transition-colors duration-(--duration-fast) hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
       data-testid={testId}
     >
       {children}

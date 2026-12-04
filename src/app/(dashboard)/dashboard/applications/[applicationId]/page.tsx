@@ -35,7 +35,6 @@ import {
   APPLICATION_STATUS_ICON,
   StatusTile,
 } from "@/features/applications/components/status-visuals";
-import { Breadcrumb } from "@/components/dashboard/breadcrumb";
 import { TONE } from "@/components/ui/tone";
 import { getActiveFiles } from "@/features/documents/queries";
 // InternalNotesSection şimdilik bu sayfada yok — bileşen, action ve sorgular korunur (ileride uygun alana eklenecek).
@@ -115,14 +114,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
     console.error("[applications] Detay okunamadı", { code: pgErrorCode(error) ?? "unknown" });
     return (
       <div className="grid gap-6">
-        <PageHeader
-          title="Başvuru"
-          breadcrumb={[
-            { label: "Panel", href: "/dashboard" },
-            { label: "Başvurular", href: "/dashboard/applications" },
-            { label: "Başvuru" },
-          ]}
-        />
+        <PageHeader title="Başvuru" />
         <ErrorState />
       </div>
     );
@@ -133,11 +125,6 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
         <PageHeader
           title={deletion.applicationNumber}
           description={messages.deletion.progressTitle}
-          breadcrumb={[
-            { label: "Panel", href: "/dashboard" },
-            { label: "Başvurular", href: "/dashboard/applications" },
-            { label: deletion.applicationNumber },
-          ]}
         />
         <DeletionProgressCard progress={deletion} />
       </div>
@@ -158,32 +145,44 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
   const statusPresentation = APPLICATION_STATUS_PRESENTATION[application.status];
   const customerName = `${application.firstName} ${application.lastName}`;
   const postReview = isPostReviewStatus(application.status);
+  // D-175: DS-160 onay belgesi, DS160 aşamasından sonra (StageWorkspace'te artık gösterilmez) müşteriye
+  // ait evraklar modalına taşınır — ayrı bir alan kaplamaz.
+  const confirmationDocument = application.staffDocuments[0] ?? null;
   const customerDocuments = postReview
-    ? application.requirements.flatMap((requirement) => {
-        const file = activeFiles.get(requirement.id);
-        return file === undefined
-          ? []
-          : [
-              {
-                id: requirement.id,
-                title: requirement.title,
-                fileId: file.id,
-                filename: file.filename,
-              },
-            ];
-      })
+    ? [
+        ...application.requirements.flatMap((requirement) => {
+          const file = activeFiles.get(requirement.id);
+          return file === undefined
+            ? []
+            : [
+                {
+                  id: requirement.id,
+                  title: requirement.title,
+                  fileId: file.id,
+                  filename: file.filename,
+                },
+              ];
+        }),
+        ...(application.status !== "DS160" && confirmationDocument !== null
+          ? (() => {
+              const file = activeFiles.get(confirmationDocument.id);
+              return file === undefined
+                ? []
+                : [
+                    {
+                      id: confirmationDocument.id,
+                      title: confirmationDocument.title,
+                      fileId: file.id,
+                      filename: file.filename,
+                    },
+                  ];
+            })()
+          : []),
+      ]
     : [];
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <Breadcrumb
-        items={[
-          { label: "Panel", href: "/dashboard" },
-          { label: "Başvurular", href: "/dashboard/applications" },
-          { label: application.applicationNumber },
-        ]}
-      />
-
       {/* Masaüstü: solda içerik, sağda başlığın altında sabit kalan yan panel (kendi içinde kayar). */}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
         <div className="grid min-w-0 gap-6">

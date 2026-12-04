@@ -551,8 +551,6 @@ export function removeDocumentFile(
         )
         .for("update");
       if (req === undefined) return notFound();
-      // D-168: personel belgesi bu yoldan kaldırılamaz (müşteri yalnızca indirir).
-      if (req.provider !== "CUSTOMER") return notAllowed();
       const [locked] = await tx
         .select({ status: files.status, versionNumber: files.versionNumber })
         .from(files)
@@ -560,7 +558,16 @@ export function removeDocumentFile(
         .for("update");
       if (locked?.status !== "ACTIVE") return stale();
       if (req.version !== input.expectedVersion) return stale();
-      if (!canRemoveFile(actor.kind === "STAFF" ? "STAFF" : "CUSTOMER", app.status, req.status)) {
+      // D-174: personel belgesi (DS-160 onay belgesi) yalnızca personel + yalnızca DS160'ta kaldırılabilir
+      // (`canRemoveFile`'ın `provider === "STAFF"` dalı); müşteri evrakı kuralları değişmedi.
+      if (
+        !canRemoveFile(
+          actor.kind === "STAFF" ? "STAFF" : "CUSTOMER",
+          app.status,
+          req.status,
+          req.provider,
+        )
+      ) {
         return notAllowed();
       }
       const after = documentStatusAfterRemoval(req.status, req.isRequired);

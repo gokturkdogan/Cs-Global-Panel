@@ -56,7 +56,6 @@ export default async function ApplicationsPage({ searchParams }: PageProps) {
       <PageHeader
         title="Başvurular"
         description="Tüm müşteri başvurularınızı yönetin."
-        breadcrumb={[{ label: "Panel", href: "/dashboard" }, { label: "Başvurular" }]}
         actions={
           <Button asChild>
             <Link prefetch={false} href="/dashboard/applications/new">
