@@ -343,6 +343,11 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Karar:** Personel başvuru detayındaki "Müşteri erişim bağlantısı" kartı aktif bağlantıyı **her zaman açık** gösterir ("Göster/Gizle" yok); bağlantı sayfa sunucuda oluşturulurken çözülür. "Müşteri paneli geliştirme aşamasındadır…" uyarısı bağlantı kartından, başvuru oluşturma başarı ekranından ve WhatsApp paylaşım penceresinden kaldırılır. Listedeki "Bağlantıyı Kopyala" önceki gibi tıklayınca çözer.
 - **Sonuç (bilinçli kabul):** Bağlantı bir bearer anahtarıdır; artık personel detay sayfasının HTML/RSC yanıtında (yalnızca yetkili personel oturumu, `no-store`) yer alır ve ekranda açık durur (omuz üstü görme, ekran paylaşımı, ekran görüntüsü riski). Liste, URL, tarayıcı depolaması, log ve müşteri tarafı kuralları değişmez. Uyarının kaldırılması PB-01…PB-13 durumlarını değiştirmez; production kararı NO-GO kalır.
 
+### OD-38 — Statü düzenleme paneli: en fazla "önceki/sonraki statü" iki birincil buton, iptal en sağda
+- **Date:** 2026-12-04 · **Status:** **Accepted** (Product Owner talimatı: "sadece iki buton olmalı: biri önceki statüye döndüren, diğeri sonraki statüye gönderen; iptal en sağda; compact")
+- **Decision:** Bazı statülerde (DOCUMENTS_APPROVED, DS160, IN_PROCESS) geri alma için iki ayrı aksiyon birlikte sunuluyordu: başvurunun tamamını bir önceki statüye döndüren (`REVERT_TO_REVIEW`/`REVERT_TO_DOCUMENTS_APPROVED`) ve yalnızca seçilen evrak(lar)ı düzeltmeye gönderen (`REVERT_FOR_REVISION`). Product Owner kararı: evrak bazlı düzeltme zaten evrak incelemesinin doğal uzantısı olduğundan, panelde **yalnızca `REVERT_FOR_REVISION`** ("Evrak Düzeltmesi İste") gösterilir; `REVERT_TO_REVIEW`/`REVERT_TO_DOCUMENTS_APPROVED` panelden kaldırılır (D-171: yalnızca UI — action/servis/testler korunur, personel panelden artık tetikleyemez).
+- **Sonuç:** Panelde her statüde en fazla 2 birincil buton (önceki/sonraki) + ayrı, en sağa sabitlenmiş İptal butonu bulunur.
+
 ### OD-37 — Randevu Hesabı ve Vize Harcı aşamaları
 - **Date:** 2026-12-04 · **Status:** **Accepted** (Product Owner)
 - **Decision:** DS-160'tan sonraki aşamanın adı **"Randevu Hesabı"**dır. Personel ekranında ABD vize randevu sistemi bağlantısı (usvisascheduling.com — atlasauth B2C giriş adresi) bulunur; personel müşteri adına hesap oluşturur ve statüyü kendisi ilerletir. Sıradaki aşama **"Vize Harcı"**; içeriği sonra tanımlanacak.
@@ -1190,6 +1195,11 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Date:** 2026-12-04 · **Status:** **Accepted** (Product Owner talimatı) · D-166/D-168'i genişletir
 - **Decision:** Evrak incelemesi tamamlandıktan sonraki statülerde (`DOCUMENTS_APPROVED`, `DS160`, `APPOINTMENT_ACCOUNT`, `VISA_FEE`, `IN_PROCESS`, `COMPLETED` — yalnızca bu aşamalarda müşteri evrakı artık düzenlenemez) ana alandaki büyük evrak ızgarası/`StageWorkspace` içi açılır liste kaldırıldı; yerine yan panelde kompakt bir "Müşteriye ait evraklar" düğmesi (`CustomerDocumentsDialog`) eklendi. Düğme sayıyı gösterir; tıklanınca modal içinde evrak başlığı + dosya adıyla salt indirme listesi açılır (yükleme/karar aksiyonu yok — zaten bu aşamalarda izinli değil). Amaç ekran sadeliğidir; yetki/guard davranışı değişmedi.
 - **Doğrulama:** typecheck, lint; unit 557 ✓; E2E (izole, Desktop Chrome) `main-scenario`, `workflow` ✓.
+
+### D-171 — OD-38 teknik uygulaması: statü paneli iki birincil buton + sağda sabit İptal
+- **Date:** 2026-12-04 · **Status:** **Accepted** (OD-38)
+- **Decision:** `WorkflowPanel` (`src/features/workflow/components/workflow-panel.tsx`): `REVERT_TO_REVIEW` ve `REVERT_TO_DOCUMENTS_APPROVED` artık `HIDDEN_ACTIONS` ile panelden filtrelenir (sunucudaki `staffActions`/`transitionApplicationAction` ve testleri değişmedi — yalnızca render). Kalan aksiyonlar `BACKWARD_ACTIONS` (`REQUEST_REVISION`, `REVERT_FOR_REVISION`) ve geri kalan "ileri" aksiyon olarak ikiye ayrılır; sırasıyla (önce geri, sonra ileri) solda gösterilir. `CANCEL` ayrı tutulup `ml-auto` ile en sağa sabitlenir. Düğme yüksekliği/dolgusu küçültüldü (`ACTION_BUTTON`: `min-h-9 py-1.5 text-sm`) — compact görünüm. Bu filtre/sıralama her zaman şu üçünü üretir: en fazla 1 geri + en fazla 1 ileri + (varsa) 1 iptal — matristeki `from` kümeleri incelendiğinde `REVERT_TO_REVIEW`/`REVERT_TO_DOCUMENTS_APPROVED` her zaman `REVERT_FOR_REVISION` ile birlikte göründüğünden hiçbir statüde ekstra buton kalmaz.
+- **Doğrulama:** typecheck, lint, unit 557/557 ✓; E2E (izole, Desktop Chrome) `main-scenario`, `workflow` ✓ (REVERT_TO_REVIEW/REVERT_TO_DOCUMENTS_APPROVED/REVERT_FOR_REVISION akışları bu iki dosyada zaten test edilmiyordu — ek test yazılmadı).
 
 ## C. Faz Onayları
 

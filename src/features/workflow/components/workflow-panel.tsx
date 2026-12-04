@@ -59,8 +59,24 @@ const ACTION_VISUAL = {
   { icon: LucideIcon; variant: "default" | "outline" }
 >;
 
-/** Dar ekranda uzun etiketler (ör. "… (müşteri adına)") sarılır; düğme yatay taşma yaratmaz. */
-const ACTION_BUTTON = "h-auto min-h-10 max-w-full py-2 text-left whitespace-normal";
+/**
+ * OD-38 (Product Owner, 2026-12-04): panel en fazla "önceki statü" + "sonraki statü" birincil butonunu
+ * gösterir; İptal her zaman ayrı, en sağda. `REVERT_TO_REVIEW`/`REVERT_TO_DOCUMENTS_APPROVED` matriste
+ * her zaman `REVERT_FOR_REVISION` ile birlikte sunulduğundan (DOCUMENTS_APPROVED, DS160, IN_PROCESS)
+ * artık panelde gösterilmez — geri alma tek buton: "Evrak Düzeltmesi İste" (evrak bazlı, kendi dialogunda
+ * seçilir). Yalnızca UI; action'lar ve sunucu guard'ları değişmedi.
+ */
+const HIDDEN_ACTIONS = new Set<AvailableAction["code"]>([
+  "REVERT_TO_REVIEW",
+  "REVERT_TO_DOCUMENTS_APPROVED",
+]);
+const BACKWARD_ACTIONS = new Set<AvailableAction["code"]>([
+  "REQUEST_REVISION",
+  "REVERT_FOR_REVISION",
+]);
+
+/** Dar ekranda uzun etiketler (ör. "… (müşteri adına)") sarılır; düğme yatay taşma yaratmaz. Compact. */
+const ACTION_BUTTON = "h-auto min-h-9 max-w-full py-1.5 text-left text-sm whitespace-normal";
 
 type ApprovedDocument = {
   readonly requirementId: string;
@@ -88,38 +104,44 @@ export function WorkflowPanel({
   const toast = useToast();
   const setNotice = (result: { ok: boolean; text: string }) =>
     toast(result.ok ? "success" : "danger", result.text);
+  const onDone = (result: { ok: boolean; text: string }) => {
+    setNotice(result);
+    router.refresh();
+  };
+  const renderAction = (action: AvailableAction) =>
+    action.code === "REVERT_FOR_REVISION" ? (
+      <RevertForRevisionButton
+        key={action.code}
+        applicationId={applicationId}
+        version={version}
+        enabled={action.enabled}
+        documents={approvedDocuments}
+        onDone={onDone}
+      />
+    ) : (
+      <TransitionButton
+        key={action.code}
+        applicationId={applicationId}
+        version={version}
+        action={action}
+        onDone={onDone}
+      />
+    );
 
-  if (actions.length === 0) return null;
+  const visible = actions.filter((action) => !HIDDEN_ACTIONS.has(action.code));
+  const cancel = visible.find((action) => action.code === "CANCEL");
+  // Önce "önceki statüye dön", sonra "sonraki statüye gönder" (en fazla biri her biri — OD-38).
+  const primary = visible.filter((action) => action.code !== "CANCEL");
+  const ordered = [
+    ...primary.filter((action) => BACKWARD_ACTIONS.has(action.code)),
+    ...primary.filter((action) => !BACKWARD_ACTIONS.has(action.code)),
+  ];
+
+  if (visible.length === 0) return null;
   return (
-    <div className="grid gap-3" data-testid="workflow-panel">
-      <div className="flex flex-wrap gap-2">
-        {actions.map((action) =>
-          action.code === "REVERT_FOR_REVISION" ? (
-            <RevertForRevisionButton
-              key={action.code}
-              applicationId={applicationId}
-              version={version}
-              enabled={action.enabled}
-              documents={approvedDocuments}
-              onDone={(result) => {
-                setNotice(result);
-                router.refresh();
-              }}
-            />
-          ) : (
-            <TransitionButton
-              key={action.code}
-              applicationId={applicationId}
-              version={version}
-              action={action}
-              onDone={(result) => {
-                setNotice(result);
-                router.refresh();
-              }}
-            />
-          ),
-        )}
-      </div>
+    <div className="flex flex-wrap items-center gap-2" data-testid="workflow-panel">
+      <div className="flex flex-wrap items-center gap-2">{ordered.map(renderAction)}</div>
+      {cancel ? <div className="ml-auto">{renderAction(cancel)}</div> : null}
     </div>
   );
 }

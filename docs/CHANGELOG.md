@@ -2,6 +2,10 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [Statü paneli sadeleştirildi — OD-38 / D-171] — 2026-12-04
+- Statü düzenleme alanı: en fazla 2 birincil buton ("önceki statüye dön" + "sonraki statüye gönder") + ayrı, en sağa sabitlenmiş İptal butonu; düğmeler compact.
+- "Evraklar Onaylandı Aşamasına Geri Al" / "Yeniden İncelemeye Al" (`REVERT_TO_REVIEW`/`REVERT_TO_DOCUMENTS_APPROVED`) panelden kaldırıldı; geri alma artık yalnızca evrak bazlı "Evrak Düzeltmesi İste" ile yapılır (action/servis korunur).
+
 ## [Müşteri evrakları yan panelde — D-170] — 2026-12-04
 - DS-160 ekranında CEAC bağlantısı ve müşterinin ön bilgi formu artık yan yana, iki ayrı kart.
 - Evrak incelemesi sonrası tüm statülerde (DS-160, Randevu Hesabı, Vize Harcı, İşlemde, Tamamlandı, Evraklar Onaylandı) "Müşteriye ait evraklar" listesi ana alandan kaldırıldı; yan panelde sayaçlı bir düğme + modal olarak açılıyor (salt indirme).
