@@ -168,6 +168,7 @@ export const messages = {
   mockInterview: {
     saved: "Mülakat provası tarihi kaydedildi.",
     notActive: "Bu aşama randevu tarihine 10 gün kala aktif hale gelir.",
+    notDue: "Prova yapıldı, yalnızca prova günü geldiğinde işaretlenebilir.",
     outOfRange: "Mülakat provası bugünden sonra ve randevu tarihinden en az 5 gün önce olmalıdır.",
   },
   appointmentDates: {
@@ -206,6 +207,7 @@ export const messages = {
       APPOINTMENT_NOT_BOOKED: "Hazırlık Planlaması'na geçmek için alınan randevu bilgilerini kaydedin.",
       CUSTOMER_NOT_NOTIFIED:
         "Hazırlık Planlaması'na geçmek için müşteriyi bilgilendirip \"Müşteri bilgilendirildi\" olarak işaretleyin.",
+      MOCK_INTERVIEW_NOT_SET: "Prova aşamasına geçmek için mülakat provası tarihini kaydedin.",
       VISA_FEE_NOT_PAID:
         'Randevu Tarihi aşamasına geçmek için vize harcı ödemesini "Ödeme tamamlandı" olarak işaretleyin.',
     },

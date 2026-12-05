@@ -74,6 +74,8 @@ export const STAFF_TRANSITION_CODES = [
   "REVERT_TO_APPOINTMENT_DATE",
   "COMPLETE_APPOINTMENT_BOOKING",
   "REVERT_TO_APPOINTMENT_BOOKING",
+  "COMPLETE_PREPARATION_PLANNING",
+  "REVERT_TO_PREPARATION_PLANNING",
 ] as const;
 
 export const transitionSchema = z
@@ -132,6 +134,10 @@ export const mockInterviewSchema = z
     date: z.string().refine((value) => parseYmd(value) !== null, messages.appointmentDates.invalid),
     time: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, messages.appointmentBooking.time),
   })
+  .strict();
+
+export const mockInterviewDoneSchema = z
+  .object({ applicationId: id, expectedVersion: version, done: z.boolean() })
   .strict();
 
 export const appointmentNotifiedSchema = z

@@ -20,6 +20,7 @@ import {
   appointmentBookingSchema,
   appointmentNotifiedSchema,
   mockInterviewSchema,
+  mockInterviewDoneSchema,
 } from "./schemas";
 import * as workflow from "./service";
 
@@ -118,6 +119,15 @@ export async function setMockInterviewAction(input: unknown) {
   const parsed = mockInterviewSchema.safeParse(input);
   if (!parsed.success) return validationFailure(fieldErrorsOf(parsed.error));
   const result = await workflow.setMockInterview(getDb(), staff, parsed.data);
+  if (result.ok) revalidate(parsed.data.applicationId);
+  return result;
+}
+
+export async function setMockInterviewDoneAction(input: unknown) {
+  const staff = await requireStaff();
+  const parsed = mockInterviewDoneSchema.safeParse(input);
+  if (!parsed.success) return validationFailure(fieldErrorsOf(parsed.error));
+  const result = await workflow.setMockInterviewDone(getDb(), staff, parsed.data);
   if (result.ok) revalidate(parsed.data.applicationId);
   return result;
 }

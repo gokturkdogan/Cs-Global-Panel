@@ -27,6 +27,7 @@ import {
 } from "@/features/documents/domain/document-status";
 import { parseYmd } from "@/components/ui/calendar-utils";
 import {
+  daysBetween,
   isMockInterviewDayAllowed,
   istanbulDay,
   preparationWindow,
@@ -102,6 +103,7 @@ type LockedApplication = {
   appointmentBooked: boolean;
   appointmentAt: Date | null;
   customerNotified: boolean;
+  mockInterviewAt: Date | null;
 };
 
 /** Başvuruyu kilitler; müşteri için kapsam oturumdaki başvuruyla sınırlıdır ve token yeniden doğrulanır. */
@@ -121,6 +123,7 @@ async function lockApplication(
       appointmentBooked: sql<boolean>`${applications.appointmentAt} IS NOT NULL`,
       appointmentAt: applications.appointmentAt,
       customerNotified: sql<boolean>`${applications.appointmentNotifiedAt} IS NOT NULL`,
+      mockInterviewAt: applications.mockInterviewAt,
     })
     .from(applications)
     .where(and(eq(applications.id, applicationId), isNull(applications.deletionRequestedAt)))
@@ -448,6 +451,7 @@ export function transitionApplication(
         preferredDatesSaved: app.preferredAppointmentDates?.length === 3,
         appointmentBooked: app.appointmentBooked,
         customerNotified: app.customerNotified,
+        mockInterviewSet: app.mockInterviewAt !== null,
       };
       const blockers = transitionBlockers(input.code, app.status, facts, context);
       if (blockers.length > 0) return blockerFailure(blockers);
@@ -691,6 +695,45 @@ export function setMockInterview(
         .where(eq(applications.id, input.applicationId))
         .returning({ version: applications.version });
       return ok({ version: updated!.version });
+    }),
+  );
+}
+
+// ---------------------------------------------------------------- D-192 — prova yapıldı
+
+/**
+ * "Prova yapıldı" işareti (yalnızca personel, yalnızca `MOCK_INTERVIEW`, prova günü — Europe/Istanbul —
+ * geldikten sonra). Statü değişmez, başvuru sürümü artar; işaret kaldırılabilir.
+ */
+export function setMockInterviewDone(
+  db: Database,
+  staff: { readonly userId: string },
+  input: {
+    readonly applicationId: string;
+    readonly expectedVersion: number;
+    readonly done: boolean;
+  },
+): Promise<ActionResult<{ readonly version: number; readonly done: boolean }>> {
+  const actor: WorkflowActor = { kind: "STAFF", userId: staff.userId };
+  return guarded("prova yapıldı", () =>
+    db.transaction(async (tx) => {
+      const app = await lockApplication(tx, actor, input.applicationId);
+      if (app === "NOT_FOUND" || app === "ACCESS_ENDED") return notFound();
+      if (app.status !== "MOCK_INTERVIEW" || app.mockInterviewAt === null) return notAllowed();
+      if (app.version !== input.expectedVersion) return stale();
+      if (daysBetween(istanbulDay(new Date()), istanbulDay(app.mockInterviewAt)) > 0) {
+        return notAllowed(messages.mockInterview.notDue);
+      }
+      const [updated] = await tx
+        .update(applications)
+        .set({
+          mockInterviewDoneAt: input.done ? sql`now()` : null,
+          version: sql`${applications.version} + 1`,
+          updatedByUserId: staff.userId,
+        })
+        .where(eq(applications.id, input.applicationId))
+        .returning({ version: applications.version });
+      return ok({ version: updated!.version, done: input.done });
     }),
   );
 }

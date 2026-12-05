@@ -73,6 +73,8 @@ export const applications = pgTable(
     appointmentNotifiedAt: timestamptz("appointment_notified_at"),
     /** D-189: danışanla telefonda belirlenen mülakat provası zamanı (UTC; gösterim Europe/Istanbul). */
     mockInterviewAt: timestamptz("mock_interview_at"),
+    /** D-192: prova yapıldı (personel, prova günü geldikten sonra işaretler). */
+    mockInterviewDoneAt: timestamptz("mock_interview_done_at"),
     submittedAt: timestamptz("submitted_at"),
     createdByUserId: text("created_by_user_id")
       .notNull()

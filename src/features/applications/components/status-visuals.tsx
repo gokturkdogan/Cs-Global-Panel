@@ -1,4 +1,5 @@
 import {
+  Presentation,
   CalendarCog,
   CalendarCheck,
   CalendarClock,
@@ -38,6 +39,7 @@ export const APPLICATION_STATUS_ICON = {
   APPOINTMENT_DATE: CalendarClock,
   APPOINTMENT_BOOKING: CalendarCheck,
   PREPARATION_PLANNING: CalendarCog,
+  MOCK_INTERVIEW: Presentation,
   IN_PROCESS: Stamp,
   COMPLETED: BadgeCheck,
   CANCELLED: Ban,

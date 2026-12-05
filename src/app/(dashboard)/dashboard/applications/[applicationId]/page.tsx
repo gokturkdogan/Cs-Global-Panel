@@ -46,6 +46,7 @@ import { WorkflowPanel } from "@/features/workflow/components/workflow-panel";
 import { getWorkflowDetail, type WorkflowDetail } from "@/features/workflow/queries";
 import { addDays, formatYmd } from "@/components/ui/calendar-utils";
 import {
+  daysBetween,
   istanbulDay,
   PREPARATION_ACTIVE_DAYS,
   preparationWindow,
@@ -80,6 +81,7 @@ const POST_REVIEW_STATUSES = [
   "APPOINTMENT_DATE",
   "APPOINTMENT_BOOKING",
   "PREPARATION_PLANNING",
+  "MOCK_INTERVIEW",
   "IN_PROCESS",
   "COMPLETED",
 ] as const satisfies readonly ApplicationStatus[];
@@ -103,6 +105,7 @@ const APPOINTMENT_ACCOUNT_STATUSES: readonly ApplicationStatus[] = [
   "APPOINTMENT_DATE",
   "APPOINTMENT_BOOKING",
   "PREPARATION_PLANNING",
+  "MOCK_INTERVIEW",
 ];
 
 async function readAccessLink(applicationId: string): Promise<string | null> {
@@ -173,6 +176,11 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             activationDay: formatYmd(addDays(appointmentDay, -PREPARATION_ACTIVE_DAYS)),
           };
         })()
+      : null;
+  // D-192: Prova gününe kalan gün (Europe/Istanbul; sunucu "Prova yapıldı" yazımında yeniden hesaplar).
+  const mockInterviewDaysUntil =
+    application.status === "MOCK_INTERVIEW" && application.mockInterviewAt !== null
+      ? daysBetween(istanbulDay(new Date()), istanbulDay(new Date(application.mockInterviewAt)))
       : null;
   // İzinli aksiyonlar ve engeller aynı domain kurallarından (sunucu kilit altında yeniden doğrular).
   // D-189: aşama henüz aktif değilken panelde yalnızca geri alma ve İptal gösterilir (İptal her aşamada).
@@ -355,6 +363,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
               application={application}
               appointmentAccount={appointmentAccount}
               preparation={preparation}
+              mockInterviewDaysUntil={mockInterviewDaysUntil}
             />
           ) : postReview ? null : (
             <section
@@ -409,7 +418,8 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
               account={appointmentAccount}
               details={
                 application.status === "APPOINTMENT_BOOKING" ||
-                application.status === "PREPARATION_PLANNING"
+                application.status === "PREPARATION_PLANNING" ||
+                application.status === "MOCK_INTERVIEW"
                   ? {
                       preferredDates: application.preferredAppointmentDates,
                       appointmentAt: application.appointmentAt,

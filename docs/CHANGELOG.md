@@ -2,6 +2,10 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [Prova aşaması — D-192; Hazırlık Planlaması düzeni — D-191; prova ≥ 5 gün önce — D-190] — 2026-12-05
+- Hazırlık Planlaması'nda "Prova Aşamasına Geç" (mülakat provası zamanı girilmiş olmalı); randevu bilgisi solda, prova bilgisi düzenleme düğmesinin sağında.
+- Yeni **Prova** aşaması: randevu, prova zamanı ve provaya kalan gün; şematik prova akışı ve danışana aktarılacak ipuçları; prova günü "Prova yapıldı" işareti. Süreç göstergesi 12 aşama. Migration 0024.
+
 ## [Hazırlık Planlaması — D-189; Randevu Alma sadeleştirme — D-188] — 2026-12-05
 - Randevu Alma'da "Hazırlık Planlaması Aşamasına Geç" (randevu kayıtlı + müşteri bilgilendirildi olmalı).
 - Yeni **Hazırlık Planlaması** aşaması: randevuya 10 günden fazla varsa bilgilendirme ve yalnızca geri alma; 10 gün kala danışanı arama + mülakat provası günü/saati (bugünden sonra, randevudan en az 5 gün önce). Süreç göstergesi 11 aşama. Migration 0023.

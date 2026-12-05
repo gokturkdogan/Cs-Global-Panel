@@ -21,6 +21,7 @@ export const APPLICATION_STATUS_PRESENTATION = {
   APPOINTMENT_DATE: { label: "Randevu Tarihi", tone: "info" },
   APPOINTMENT_BOOKING: { label: "Randevu Alma", tone: "processing" },
   PREPARATION_PLANNING: { label: "Hazırlık Planlaması", tone: "info" },
+  MOCK_INTERVIEW: { label: "Prova", tone: "processing" },
   IN_PROCESS: { label: "Başvuru İşlemde", tone: "processing" },
   COMPLETED: { label: "Süreç Tamamlandı", tone: "success" },
   CANCELLED: { label: "İptal Edildi", tone: "destructive" },
@@ -50,6 +51,8 @@ export const APPLICATION_STATUS_STAFF_HINT = {
     "Danışanın tarihlerine uygun randevuyu usvisascheduling.com'dan alın; randevu bilgilerini ve onay belgesini kaydedin.",
   PREPARATION_PLANNING:
     "Randevuya 10 gün kala danışanı arayıp mülakat provası için tarih ve saat belirleyin ve kaydedin.",
+  MOCK_INTERVIEW:
+    'Prova günü danışanı arayıp mülakat provasını yapın; ardından "Prova yapıldı" olarak işaretleyin.',
   IN_PROCESS: "Başvuru işlemleri CS Global tarafından yürütülüyor.",
   COMPLETED: "Danışmanlık süreci tamamlandı; panel salt okunur.",
   CANCELLED: "Başvuru iptal edildi; panel salt okunur. Gerekirse gerekçeyle yeniden açılabilir.",

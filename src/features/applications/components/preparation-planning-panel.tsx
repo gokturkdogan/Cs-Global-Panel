@@ -1,6 +1,13 @@
 "use client";
 
-import { CalendarRange, ChevronRight, Hourglass, Presentation, X } from "lucide-react";
+import {
+  CalendarCheck,
+  CalendarRange,
+  ChevronRight,
+  Hourglass,
+  Presentation,
+  X,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Dialog } from "radix-ui";
 import { useState, useTransition, type FormEvent } from "react";
@@ -16,6 +23,7 @@ import { CallPrompt } from "@/features/applications/components/call-prompt";
 import type { PreparationWindow } from "@/features/applications/domain/preparation";
 import { setMockInterviewAction } from "@/features/workflow/actions";
 import { messages } from "@/lib/messages";
+import { cn } from "@/lib/utils";
 
 const ISTANBUL_PARTS = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Istanbul",
@@ -101,9 +109,6 @@ export function PreparationPlanningPanel({
             <dd className="font-medium text-foreground tabular-nums">{shortDay(activationDay)}</dd>
           </div>
         </dl>
-        <span className="rounded-full bg-card px-3 py-1 text-xs font-medium text-info-strong ring-1 ring-info-strong/20 ring-inset tabular-nums">
-          Randevuya {planning.daysLeft} gün kaldı
-        </span>
       </div>
     );
   }
@@ -130,156 +135,169 @@ export function PreparationPlanningPanel({
 
   return (
     <div className="grid gap-4" data-testid="preparation-planning">
-      <CallPrompt phoneE164={phoneE164} phoneDisplay={phoneDisplay} testId="preparation-phone">
+      <CallPrompt
+        phoneE164={phoneE164}
+        phoneDisplay={phoneDisplay}
+        testId="preparation-phone"
+        aside={
+          <>
+            <p className="text-xs font-medium text-subtle-foreground">Müşterinin randevusu</p>
+            <p
+              className="flex items-start gap-1.5 text-sm font-medium"
+              data-testid="preparation-appointment"
+            >
+              <CalendarCheck
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-info-strong"
+              />
+              {formatAppointmentAt(appointmentAt)}
+            </p>
+          </>
+        }
+      >
         Danışanı arayın ve mülakat provası için randevu tarihinden en az 5 gün önce ve bugünden
         sonra bir tarih ve saat belirleyin; belirlenen tarihi sisteme girin.
       </CallPrompt>
 
-      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-sm text-muted-foreground">
-        <span>
-          Randevu:{" "}
-          <span className="font-medium text-foreground">{formatAppointmentAt(appointmentAt)}</span>
-        </span>
-        <span className="tabular-nums">
-          Randevuya <span className="font-medium text-foreground">{planning.daysLeft}</span> gün
-          kaldı
-        </span>
-      </p>
-
-      {mockInterviewAt ? (
-        <div className="grid gap-1.5 px-1">
-          <p className="text-xs font-medium text-subtle-foreground">Mülakat provası</p>
-          <p
-            className="flex items-center gap-1.5 text-sm font-medium"
-            data-testid="mock-interview-at"
+      {/* D-191: düzenleme düğmesi solda, girilmiş mülakat provası sağında. */}
+      <div className={cn("grid gap-3", mockInterviewAt && "sm:grid-cols-2 sm:items-center")}>
+        {planning.hasRange ? (
+          <Dialog.Root
+            open={open}
+            onOpenChange={(next) => {
+              setOpen(next);
+              if (next) {
+                setValues(initial());
+                setErrors({});
+              }
+            }}
           >
-            <Presentation aria-hidden="true" className="size-4 shrink-0 text-info-strong" />
-            {formatAppointmentAt(mockInterviewAt)}
-          </p>
-        </div>
-      ) : null}
-
-      {planning.hasRange ? (
-        <Dialog.Root
-          open={open}
-          onOpenChange={(next) => {
-            setOpen(next);
-            if (next) {
-              setValues(initial());
-              setErrors({});
-            }
-          }}
-        >
-          <Dialog.Trigger asChild>
-            <button
-              type="button"
-              className="group flex w-full items-center gap-4 rounded-xl border bg-info-soft/40 p-3 text-left transition-colors duration-(--duration-fast) hover:border-border-strong hover:bg-info-soft/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              data-testid="mock-interview-trigger"
-            >
-              <span className="grid h-16 w-20 shrink-0 place-items-center rounded-lg bg-card text-info-strong shadow-xs">
-                <Presentation
+            <Dialog.Trigger asChild>
+              <button
+                type="button"
+                className="group flex h-full w-full items-center gap-4 rounded-xl border bg-info-soft/40 p-3 text-left transition-colors duration-(--duration-fast) hover:border-border-strong hover:bg-info-soft/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                data-testid="mock-interview-trigger"
+              >
+                <span className="grid h-16 w-20 shrink-0 place-items-center rounded-lg bg-card text-info-strong shadow-xs">
+                  <Presentation
+                    aria-hidden="true"
+                    className="size-9 transition-transform duration-(--duration-fast) group-hover:scale-105"
+                  />
+                </span>
+                <span className="grid min-w-0 flex-1 gap-0.5">
+                  <span className="text-sm font-semibold group-hover:underline">
+                    {mockInterviewAt
+                      ? "Mülakat Provası Tarihini Düzenle"
+                      : "Mülakat Provası Tarihini Sisteme Girin"}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    Danışanla telefonda belirlenen gün ve saat.
+                  </span>
+                </span>
+                <ChevronRight
                   aria-hidden="true"
-                  className="size-9 transition-transform duration-(--duration-fast) group-hover:scale-105"
+                  className="size-5 shrink-0 text-muted-foreground"
                 />
-              </span>
-              <span className="grid min-w-0 flex-1 gap-0.5">
-                <span className="text-sm font-semibold group-hover:underline">
-                  {mockInterviewAt
-                    ? "Mülakat Provası Tarihini Düzenle"
-                    : "Mülakat Provası Tarihini Sisteme Girin"}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  Danışanla telefonda belirlenen gün ve saat.
-                </span>
-              </span>
-              <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-            </button>
-          </Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Overlay className="dialog-overlay fixed inset-0 z-50 bg-ink/60" />
-            <Dialog.Content
-              className="dialog-panel fixed top-1/2 left-1/2 z-50 grid w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border bg-card p-5 shadow-lg focus:outline-none sm:p-6"
-              data-testid="mock-interview-dialog"
-            >
-              <Dialog.Title className="flex items-center gap-3 pr-8 text-lg leading-7 font-semibold">
-                <Presentation aria-hidden="true" className="size-6 text-info-strong" />
-                Mülakat provası
-              </Dialog.Title>
-              <Dialog.Description className="text-sm text-muted-foreground">
-                Danışanla belirlenen günü ve saati (Türkiye saati) seçin.
-              </Dialog.Description>
-              <p className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-                <CalendarRange aria-hidden="true" className="size-4 shrink-0 text-info-strong" />
-                Seçilebilir aralık:{" "}
-                <span className="font-medium text-foreground tabular-nums">
-                  {shortDay(planning.minDate)} – {shortDay(planning.maxDate)}
-                </span>
-              </p>
-              <form onSubmit={onSubmit} noValidate aria-busy={pending} className="grid gap-4">
-                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
-                  <FormField id="mock-date" label="Gün" required error={errors.date}>
-                    <DatePicker
-                      id="mock-date"
-                      value={values.date}
-                      min={planning.minDate}
-                      max={planning.maxDate}
+              </button>
+            </Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Overlay className="dialog-overlay fixed inset-0 z-50 bg-ink/60" />
+              <Dialog.Content
+                className="dialog-panel fixed top-1/2 left-1/2 z-50 grid w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border bg-card p-5 shadow-lg focus:outline-none sm:p-6"
+                data-testid="mock-interview-dialog"
+              >
+                <Dialog.Title className="flex items-center gap-3 pr-8 text-lg leading-7 font-semibold">
+                  <Presentation aria-hidden="true" className="size-6 text-info-strong" />
+                  Mülakat provası
+                </Dialog.Title>
+                <Dialog.Description className="text-sm text-muted-foreground">
+                  Danışanla belirlenen günü ve saati (Türkiye saati) seçin.
+                </Dialog.Description>
+                <p className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+                  <CalendarRange aria-hidden="true" className="size-4 shrink-0 text-info-strong" />
+                  Seçilebilir aralık:{" "}
+                  <span className="font-medium text-foreground tabular-nums">
+                    {shortDay(planning.minDate)} – {shortDay(planning.maxDate)}
+                  </span>
+                </p>
+                <form onSubmit={onSubmit} noValidate aria-busy={pending} className="grid gap-4">
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
+                    <FormField id="mock-date" label="Gün" required error={errors.date}>
+                      <DatePicker
+                        id="mock-date"
+                        value={values.date}
+                        min={planning.minDate}
+                        max={planning.maxDate}
+                        disabled={pending}
+                        onValueChange={(date) => setValues((current) => ({ ...current, date }))}
+                        aria-invalid={errors.date ? true : undefined}
+                        aria-describedby={describedBy("mock-date", { error: errors.date })}
+                      />
+                    </FormField>
+                    <FormField id="mock-time" label="Saat" required error={errors.time}>
+                      <Input
+                        id="mock-time"
+                        type="time"
+                        step={300}
+                        value={values.time}
+                        disabled={pending}
+                        onChange={(event) =>
+                          setValues((current) => ({ ...current, time: event.target.value }))
+                        }
+                        aria-invalid={errors.time ? true : undefined}
+                        aria-describedby={describedBy("mock-time", { error: errors.time })}
+                      />
+                    </FormField>
+                  </div>
+                  <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
                       disabled={pending}
-                      onValueChange={(date) => setValues((current) => ({ ...current, date }))}
-                      aria-invalid={errors.date ? true : undefined}
-                      aria-describedby={describedBy("mock-date", { error: errors.date })}
-                    />
-                  </FormField>
-                  <FormField id="mock-time" label="Saat" required error={errors.time}>
-                    <Input
-                      id="mock-time"
-                      type="time"
-                      step={300}
-                      value={values.time}
-                      disabled={pending}
-                      onChange={(event) =>
-                        setValues((current) => ({ ...current, time: event.target.value }))
-                      }
-                      aria-invalid={errors.time ? true : undefined}
-                      aria-describedby={describedBy("mock-time", { error: errors.time })}
-                    />
-                  </FormField>
-                </div>
-                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                      onClick={() => setOpen(false)}
+                    >
+                      Vazgeç
+                    </Button>
+                    <Button type="submit" disabled={pending}>
+                      {pending ? "Kaydediliyor…" : "Kaydet"}
+                    </Button>
+                  </div>
+                </form>
+                <Dialog.Close asChild>
                   <Button
-                    type="button"
-                    variant="outline"
-                    disabled={pending}
-                    onClick={() => setOpen(false)}
+                    variant="ghost"
+                    size="icon-lg"
+                    className="absolute top-2.5 right-2"
+                    aria-label="Kapat"
                   >
-                    Vazgeç
+                    <X aria-hidden="true" className="size-5" />
                   </Button>
-                  <Button type="submit" disabled={pending}>
-                    {pending ? "Kaydediliyor…" : "Kaydet"}
-                  </Button>
-                </div>
-              </form>
-              <Dialog.Close asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-lg"
-                  className="absolute top-2.5 right-2"
-                  aria-label="Kapat"
-                >
-                  <X aria-hidden="true" className="size-5" />
-                </Button>
-              </Dialog.Close>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
-      ) : (
-        <p
-          role="status"
-          className="rounded-xl bg-warning-soft px-4 py-3 text-sm text-warning-strong"
-        >
-          Randevu çok yakın: bugünden sonra ve randevudan en az 5 gün önce seçilebilecek bir gün
-          kalmadı.
-        </p>
-      )}
+                </Dialog.Close>
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
+        ) : (
+          <p
+            role="status"
+            className="rounded-xl bg-warning-soft px-4 py-3 text-sm text-warning-strong"
+          >
+            Randevu çok yakın: bugünden sonra ve randevudan en az 5 gün önce seçilebilecek bir gün
+            kalmadı.
+          </p>
+        )}
+        {mockInterviewAt ? (
+          <div className="grid gap-1 px-1">
+            <p className="text-xs font-medium text-subtle-foreground">Mülakat provası</p>
+            <p
+              className="flex items-center gap-1.5 text-sm font-medium"
+              data-testid="mock-interview-at"
+            >
+              <Presentation aria-hidden="true" className="size-4 shrink-0 text-info-strong" />
+              {formatAppointmentAt(mockInterviewAt)}
+            </p>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

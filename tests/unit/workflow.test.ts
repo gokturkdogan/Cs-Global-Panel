@@ -46,6 +46,7 @@ const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: stri
       "APPOINTMENT_DATE",
       "APPOINTMENT_BOOKING",
       "PREPARATION_PLANNING",
+      "MOCK_INTERVIEW",
       "IN_PROCESS",
     ],
     to: "CANCELLED",
@@ -68,6 +69,8 @@ const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: stri
   REVERT_TO_APPOINTMENT_DATE: { from: ["APPOINTMENT_BOOKING"], to: "APPOINTMENT_DATE" },
   COMPLETE_APPOINTMENT_BOOKING: { from: ["APPOINTMENT_BOOKING"], to: "PREPARATION_PLANNING" },
   REVERT_TO_APPOINTMENT_BOOKING: { from: ["PREPARATION_PLANNING"], to: "APPOINTMENT_BOOKING" },
+  COMPLETE_PREPARATION_PLANNING: { from: ["PREPARATION_PLANNING"], to: "MOCK_INTERVIEW" },
+  REVERT_TO_PREPARATION_PLANNING: { from: ["MOCK_INTERVIEW"], to: "PREPARATION_PLANNING" },
 };
 
 const doc = (overrides: Partial<DocumentFacts> = {}): DocumentFacts => ({
@@ -360,6 +363,7 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         preferredDatesSaved: false,
         appointmentBooked: false,
         customerNotified: false,
+        mockInterviewSet: false,
       }),
     ).toEqual([]);
     expect(
@@ -370,6 +374,7 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         preferredDatesSaved: false,
         appointmentBooked: false,
         customerNotified: false,
+        mockInterviewSet: false,
       }),
     ).toEqual(["WRONG_STATUS"]);
   });
@@ -382,6 +387,7 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
       preferredDatesSaved: false,
       appointmentBooked: false,
       customerNotified: false,
+      mockInterviewSet: false,
     }).map((action) => [action.code, action.enabled]);
     expect(Object.fromEntries(codes)).toEqual({
       COMPLETE_DS160: true,
@@ -400,6 +406,7 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         preferredDatesSaved: false,
         appointmentBooked: false,
         customerNotified: false,
+        mockInterviewSet: false,
       }),
     ).toEqual([]);
     expect(
@@ -432,6 +439,7 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
       preferredDatesSaved: false,
       appointmentBooked: false,
       customerNotified: false,
+      mockInterviewSet: false,
     };
     const unpaid = {
       ds160ConfirmationUploaded: true,
@@ -440,6 +448,7 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
       preferredDatesSaved: false,
       appointmentBooked: false,
       customerNotified: false,
+      mockInterviewSet: false,
     };
     expect(transitionBlockers("COMPLETE_VISA_FEE", "VISA_FEE", approved, unpaid)).toEqual([
       "VISA_FEE_NOT_PAID",
@@ -463,6 +472,7 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         preferredDatesSaved: true,
         appointmentBooked: false,
         customerNotified: false,
+        mockInterviewSet: false,
       }),
     ).toEqual([]);
     expect(
@@ -484,6 +494,7 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         ...ctx,
         appointmentBooked: true,
         customerNotified: false,
+        mockInterviewSet: false,
       }),
     ).toEqual(["CUSTOMER_NOT_NOTIFIED"]);
     expect(
@@ -491,11 +502,36 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         ...ctx,
         appointmentBooked: true,
         customerNotified: true,
+        mockInterviewSet: false,
       }),
     ).toEqual([]);
-    expect(staffActions("PREPARATION_PLANNING", approved).map((action) => action.code)).toEqual([
+    expect(
+      staffActions("PREPARATION_PLANNING", approved).map((action) => [action.code, action.enabled]),
+    ).toEqual([
+      ["CANCEL", true],
+      ["REVERT_TO_APPOINTMENT_BOOKING", true],
+      ["COMPLETE_PREPARATION_PLANNING", false],
+    ]);
+    // D-192: mülakat provası zamanı girilmeden Prova'ya geçilmez.
+    expect(
+      transitionBlockers("COMPLETE_PREPARATION_PLANNING", "PREPARATION_PLANNING", approved, {
+        ...ctx,
+        appointmentBooked: true,
+        customerNotified: true,
+        mockInterviewSet: true,
+      }),
+    ).toEqual([]);
+    expect(
+      transitionBlockers("COMPLETE_PREPARATION_PLANNING", "PREPARATION_PLANNING", approved, {
+        ...ctx,
+        appointmentBooked: true,
+        customerNotified: true,
+        mockInterviewSet: false,
+      }),
+    ).toEqual(["MOCK_INTERVIEW_NOT_SET"]);
+    expect(staffActions("MOCK_INTERVIEW", approved).map((action) => action.code)).toEqual([
       "CANCEL",
-      "REVERT_TO_APPOINTMENT_BOOKING",
+      "REVERT_TO_PREPARATION_PLANNING",
     ]);
   });
 });

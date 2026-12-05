@@ -9,15 +9,18 @@ export function CallPrompt({
   phoneE164,
   phoneDisplay,
   testId,
+  aside,
   children,
 }: {
   readonly phoneE164: string;
   readonly phoneDisplay: string;
   readonly testId: string;
+  /** D-191: bloğun solunda gösterilecek ilgili bilgi (ör. randevu); dar ekranda üstte. */
+  readonly aside?: ReactNode;
   readonly children: ReactNode;
 }) {
-  return (
-    <div className="grid justify-items-center gap-2 rounded-xl bg-muted/50 px-4 py-6 text-center">
+  const prompt = (
+    <div className="grid justify-items-center gap-2 px-4 py-6 text-center">
       <span
         aria-hidden="true"
         className="inline-flex size-16 items-center justify-center rounded-full bg-primary-light text-primary"
@@ -32,6 +35,13 @@ export function CallPrompt({
         {phoneDisplay}
       </a>
       <p className="max-w-md text-sm text-muted-foreground">{children}</p>
+    </div>
+  );
+  if (aside === undefined) return <div className="rounded-xl bg-muted/50">{prompt}</div>;
+  return (
+    <div className="grid gap-2 rounded-xl bg-muted/50 p-4 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:items-center sm:p-5">
+      <div className="grid content-start gap-2 sm:border-r sm:pr-5">{aside}</div>
+      {prompt}
     </div>
   );
 }

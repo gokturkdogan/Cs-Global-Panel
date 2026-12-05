@@ -1,4 +1,5 @@
 import {
+  Presentation,
   CalendarCog,
   CalendarCheck,
   CalendarClock,
@@ -12,6 +13,7 @@ import {
 import type { ApplicationStatus, VisaFeeStatus } from "@/config/statuses";
 import { Ds160ConfirmationUpload } from "@/features/applications/components/ds160-confirmation-upload";
 import { TrainingVideoDialog } from "@/features/applications/components/training-video-dialog";
+import { MockInterviewPanel } from "@/features/applications/components/mock-interview-panel";
 import { PreparationPlanningPanel } from "@/features/applications/components/preparation-planning-panel";
 import type { PreparationWindow } from "@/features/applications/domain/preparation";
 import { AppointmentBookingPanel } from "@/features/applications/components/appointment-booking-panel";
@@ -45,6 +47,7 @@ export const STAGE_WORKSPACE_STATUSES = [
   "APPOINTMENT_DATE",
   "APPOINTMENT_BOOKING",
   "PREPARATION_PLANNING",
+  "MOCK_INTERVIEW",
 ] as const satisfies readonly ApplicationStatus[];
 type WorkspaceStatus = (typeof STAGE_WORKSPACE_STATUSES)[number];
 
@@ -59,6 +62,7 @@ const STAGE: Record<WorkspaceStatus, { readonly title: string; readonly icon: Lu
   APPOINTMENT_DATE: { title: "Randevu Tarihi", icon: CalendarClock },
   APPOINTMENT_BOOKING: { title: "Randevu Alma", icon: CalendarCheck },
   PREPARATION_PLANNING: { title: "Hazırlık Planlaması", icon: CalendarCog },
+  MOCK_INTERVIEW: { title: "Prova", icon: Presentation },
 };
 
 /**
@@ -69,6 +73,7 @@ const STAGE: Record<WorkspaceStatus, { readonly title: string; readonly icon: Lu
  * - `VISA_FEE` (D-177): danışanın telefonu, arama talimatı ve ödeme alt statüsü (`VisaFeePanel`).
  * - `APPOINTMENT_DATE` (D-184): danışanı arama bloğu + 3 uygun tarihin girildiği modal.
  * - `APPOINTMENT_BOOKING` (D-185): randevu sistemi yönergesi + randevu bilgileri/onay belgesi modalı.
+ * - `MOCK_INTERVIEW` (D-192): bilgi şeridi, şematik prova akışı, ipuçları; prova günü "Prova yapıldı".
  * - `PREPARATION_PLANNING` (D-189): randevuya > 10 gün varsa bilgilendirme; ≤ 10 gün ise arama bloğu +
  *   mülakat provası günü/saati modalı.
  * DS-160 onay belgesi yalnızca `DS160` aşamasında burada (yükleme/kaldırma/değiştirme); sonraki
@@ -86,6 +91,7 @@ export function StageWorkspace({
   application,
   appointmentAccount,
   preparation,
+  mockInterviewDaysUntil,
 }: {
   readonly status: WorkspaceStatus;
   readonly documents: readonly CustomerDocument[];
@@ -102,6 +108,7 @@ export function StageWorkspace({
     readonly appointmentConsulate: string | null;
     readonly appointmentNotified: boolean;
     readonly mockInterviewAt: string | null;
+    readonly mockInterviewDone: boolean;
     readonly firstName: string;
     readonly lastName: string;
     readonly phoneE164: string;
@@ -114,6 +121,8 @@ export function StageWorkspace({
     readonly planning: PreparationWindow;
     readonly activationDay: string;
   } | null;
+  /** D-192: Prova gününe kalan gün (Europe/Istanbul; sunucuda); diğer aşamalarda `null`. */
+  readonly mockInterviewDaysUntil: number | null;
 }) {
   const uploaded = documents.flatMap((document) => {
     const file = activeFiles.get(document.id);
@@ -171,6 +180,22 @@ export function StageWorkspace({
           version={application.version}
           editable={status === "APPOINTMENT_ACCOUNT"}
           account={appointmentAccount}
+        />
+      ) : null}
+
+      {status === "MOCK_INTERVIEW" &&
+      mockInterviewDaysUntil !== null &&
+      application.appointmentAt !== null &&
+      application.mockInterviewAt !== null ? (
+        <MockInterviewPanel
+          applicationId={application.id}
+          version={application.version}
+          appointmentAt={application.appointmentAt}
+          mockInterviewAt={application.mockInterviewAt}
+          daysUntil={mockInterviewDaysUntil}
+          done={application.mockInterviewDone}
+          phoneE164={application.phoneE164}
+          phoneDisplay={application.phoneDisplay}
         />
       ) : null}
 

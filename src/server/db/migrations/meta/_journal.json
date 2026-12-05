@@ -169,6 +169,13 @@
       "when": 1796457159978,
       "tag": "0023_preparation_planning",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796458555183,
+      "tag": "0024_mock_interview",
+      "breakpoints": true
     }
   ]
 }

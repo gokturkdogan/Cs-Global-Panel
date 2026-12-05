@@ -1299,6 +1299,15 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Decision:** `MOCK_INTERVIEW_MIN_DAYS_BEFORE` 2 → 5: mülakat provası günü bugünden sonra ve randevu gününden en az 5 gün önce olmalı (arayüz tarih seçici sınırı, sunucu doğrulaması ve metinler aynı sabitten). Aşama hâlâ randevuya 10 gün kala aktif olur; dolayısıyla randevuya 6 günden az kaldığında seçilebilir gün kalmaz ve uyarı gösterilir.
 - **Doğrulama:** typecheck, lint, unit ✓.
 
+### D-191 — Hazırlık Planlaması düzeni
+- **Date:** 2026-12-05 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** Aktif ekranda randevu ("Müşterinin randevusu") arama bloğunun solunda (`CallPrompt`'a isteğe bağlı `aside`; diğer aşamalar etkilenmez); "Randevuya X gün kaldı" kaldırıldı (aktif olmayan bilgilendirmeden de); girilmiş mülakat provası düzenleme düğmesinin sağında.
+
+### D-192 — Prova aşaması
+- **Date:** 2026-12-05 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** (1) Yeni statü `MOCK_INTERVIEW` ("Prova"; iptal edilebilir). T23 `COMPLETE_PREPARATION_PLANNING` (guard `MOCK_INTERVIEW_NOT_SET` — mülakat provası zamanı kayıtlı olmalı; aşama aktif değilken zaten gizli), T24 `REVERT_TO_PREPARATION_PLANNING`. Süreç göstergesi 12 aşama. (2) Ekran: bilgi şeridi (müşterinin randevusu, mülakat provası, provaya kalan gün — Europe/Istanbul, sunucuda hesaplanır), şematik prova akışı (ara → soruları sor → geri bildirim ver → işaretle) ve danışana aktarılacak 6 kısa ipucu (ikonlu, tek satır). (3) "Prova yapıldı" onay kutusu yalnızca prova günü geldiğinde görünür (öncesinde kilitli bilgi); `applications.mock_interview_done_at` (migration 0024); `setMockInterviewDoneAction` yalnızca `MOCK_INTERVIEW`'da ve prova günü gelmişse (sunucuda yeniden), işaret kaldırılabilir. Sonraki "Rezervasyonlar" aşaması tanımlanınca ileri geçişin guard'ı bu işarete bağlanacak.
+- **Doğrulama:** typecheck, lint, `db:check`, unit 630/630 ✓. Migration 0024 development veritabanına uygulandı. Tarayıcıda denenmedi.
+
 ### Not — Karar kaydı onarımı (2026-12-05)
 D-182 eklenirken kullanılan düzenleme "## C. Faz Onayları" başlığını yanlışlıkla sildi; sonraki D-183…D-189 kayıtları bu başlığa göre eklendiği için yazılamadı (commit `edcbfef`'te de eksik). Başlık geri kondu ve kayıtlar yeniden yazıldı; içerik değişmedi.
 

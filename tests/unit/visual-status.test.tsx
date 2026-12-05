@@ -76,7 +76,7 @@ describe("başvuru yolculuğu (stepper)", () => {
     const html = renderToStaticMarkup(<JourneyTrack status="REVISION_REQUIRED" layout="portal" />);
     expect(count(html, 'data-state="done"')).toBe(1);
     expect(html).toContain("Düzeltme bekleniyor");
-    expect(count(html, 'data-state="upcoming"')).toBe(9);
+    expect(count(html, 'data-state="upcoming"')).toBe(10);
   });
 
   it("personel düzeni kompakt: adım altı durum metni yok; düzeltme amber düğüm + aria-current ile", () => {
@@ -130,21 +130,21 @@ describe("başvuru yolculuğu (stepper)", () => {
     expect(count(reverted, 'data-state="done"')).toBe(3);
     // T9 (COMPLETED → IN_PROCESS) sonrası 5. aşama tamamlanmış görünmez.
     const reopened = renderToStaticMarkup(<JourneyTrack status="IN_PROCESS" layout="staff" />);
-    expect(count(reopened, 'data-state="done"')).toBe(9);
+    expect(count(reopened, 'data-state="done"')).toBe(10);
     expect(count(reopened, 'aria-current="step"')).toBe(1);
   });
 
   it("sayaç metni ve çubuk yalnızca tamamlanan aşama sayısını taşır; progressbar rolü yok", () => {
     const html = renderToStaticMarkup(<JourneyMeter status="AWAITING_DOCUMENTS" />);
-    expect(html).toContain("11 aşamadan 1 tamamlandı");
-    expect(html).toMatch(/width="9\.0909\d*%"/);
+    expect(html).toContain("12 aşamadan 1 tamamlandı");
+    expect(html).toMatch(/width="8\.333\d*%"/);
     expect(html).not.toContain("progressbar");
     expect(renderToStaticMarkup(<JourneyMeter status="COMPLETED" />)).toContain(
       "Tüm aşamalar tamamlandı",
     );
     // Personel detayı: kompakt sayaç.
     const compact = renderToStaticMarkup(<JourneyMeter status="AWAITING_DOCUMENTS" compact />);
-    expect(compact).toContain("1/11 aşama tamamlandı");
+    expect(compact).toContain("1/12 aşama tamamlandı");
     expect(compact).not.toContain("Şu anki aşama");
   });
 });
