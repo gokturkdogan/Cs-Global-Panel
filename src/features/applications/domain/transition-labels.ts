@@ -6,12 +6,8 @@ export const TRANSITION_ACTION_LABELS: Record<Exclude<TransitionCode, "CREATE">,
   RESUBMIT: "Yeniden İncelemeye Gönder (müşteri adına)",
   REQUEST_REVISION: "Düzeltmeye Gönder",
   APPROVE_DOCUMENTS: "Evrakları Onayla",
-  START_PROCESSING: "Başvuruyu İşleme Al",
-  COMPLETE: "Başvuruyu Tamamla",
   CANCEL: "Başvuruyu İptal Et",
   REOPEN_CANCELLED: "Başvuruyu Yeniden Aç",
-  REOPEN_COMPLETED: "Başvuruyu Yeniden Aç",
-  REVERT_TO_DOCUMENTS_APPROVED: "Evraklar Onaylandı Aşamasına Geri Al",
   REVERT_TO_REVIEW: "Yeniden İncelemeye Al",
   REVERT_FOR_REVISION: "Evrak Düzeltmesi İste",
   COMPLETE_DS160: "Randevu Hesabı Aşamasına Geç",
@@ -40,14 +36,10 @@ export const TRANSITION_CONFIRM: Record<Exclude<TransitionCode, "CREATE">, strin
   REQUEST_REVISION:
     "Başvuru 'Düzeltme Bekleniyor' durumuna geçer; müşteri düzeltme istenen evrakları ve açıklamaları görür.",
   APPROVE_DOCUMENTS: "Tüm evraklar onaylı. Başvuru 'DS-160' aşamasına geçer; yükleme kapanır.",
-  START_PROCESSING: "Başvuru 'Başvuru İşlemde' durumuna geçer.",
-  COMPLETE: "Danışmanlık süreci tamamlandı olarak işaretlenir. Bu resmî vize sonucu değildir.",
   CANCEL:
     "Başvuru ve yüklenmiş evraklar silinmeyecektir. Müşteri bağlantısı açık kalır; panel salt okunur olur.",
   REOPEN_CANCELLED:
     "Başvuru iptal öncesindeki durumuna döner. Evraklar, versiyonlar ve kararlar korunur.",
-  REOPEN_COMPLETED: "Başvuru 'Başvuru İşlemde' durumuna döner. Evraklar ve onaylar korunur.",
-  REVERT_TO_DOCUMENTS_APPROVED: "Başvuru 'Evraklar Onaylandı' durumuna geri alınır.",
   REVERT_TO_REVIEW:
     "Başvuru 'İncelemede' durumuna döner; evrak kararları korunur ve değiştirilebilir.",
   REVERT_FOR_REVISION:

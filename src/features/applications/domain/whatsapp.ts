@@ -59,6 +59,59 @@ export function buildAppointmentMessage(input: {
   ].join("\n");
 }
 
+/** D-195: rezervasyon belgeleri hazır bilgilendirmesi — öneri metin; personel modalda düzenleyebilir. */
+export function buildReservationsMessage(input: {
+  readonly firstName: string;
+  readonly lastName: string;
+}): string {
+  return [
+    `Sayın ${input.firstName} ${input.lastName},`,
+    "",
+    "ABD vize başvurunuz için rezervasyon belgeleriniz hazırlanmıştır:",
+    "- Otel rezervasyonu",
+    "- Uçak bileti rezervasyonu (gidiş-dönüş)",
+    "- Seyahat sağlık sigortası",
+    "- Dilekçe",
+    "",
+    "Belgelerinizi başvuru panelinizden indirebilirsiniz. Randevu günü bu belgelerin çıktısını yanınızda bulundurmanızı rica ederiz.",
+    "",
+    "Herhangi bir sorunuz olursa bize bu numaradan ulaşabilirsiniz.",
+    "",
+    "Saygılarımızla,",
+    "CS Global",
+  ].join("\n");
+}
+
+/** D-199: randevu günü belge listesi bilgilendirmesi — öneri metin; personel modalda düzenleyebilir. */
+export function buildAppointmentDayMessage(input: {
+  readonly firstName: string;
+  readonly lastName: string;
+  /** Europe/Istanbul gösterimi; randevu kayıtlı değilse `null`. */
+  readonly appointmentLabel: string | null;
+  readonly consulate: string | null;
+  /** Kontrol listesi maddeleri (`- Pasaport (aslı)` biçiminde). */
+  readonly items: readonly string[];
+}): string {
+  return [
+    `Sayın ${input.firstName} ${input.lastName},`,
+    "",
+    "ABD vize randevu gününüz yaklaşıyor.",
+    ...(input.appointmentLabel && input.consulate
+      ? ["", `Tarih ve saat: ${input.appointmentLabel}`, `Yer: ${input.consulate}`]
+      : []),
+    "",
+    "Randevu günü yanınızda bulundurmanız gereken belgeler:",
+    ...input.items.map((item) => `- ${item}`),
+    "",
+    "Rezervasyon belgelerinizi başvuru panelinizden indirebilirsiniz.",
+    "",
+    "Herhangi bir sorunuz olursa bize bu numaradan ulaşabilirsiniz.",
+    "",
+    "Saygılarımızla,",
+    "CS Global",
+  ].join("\n");
+}
+
 export function buildWhatsAppUrl(phoneE164: string, message: string): string {
   if (!/^\+[1-9][0-9]{7,14}$/.test(phoneE164)) throw new Error("Geçersiz telefon numarası");
   return `${WHATSAPP_BASE_URL}${phoneE164.slice(1)}?text=${encodeURIComponent(message)}`;

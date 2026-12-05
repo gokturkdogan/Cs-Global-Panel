@@ -761,6 +761,39 @@ export function setMockInterviewDone(
   );
 }
 
+// ---------------------------------------------------------------- D-199 — randevu günü bilgilendirmesi
+
+/** "Müşteri bilgilendirildi" (randevu günü belge listesi): yalnızca personel, yalnızca `APPOINTMENT_DAY`. */
+export function setAppointmentDayNotified(
+  db: Database,
+  staff: { readonly userId: string },
+  input: {
+    readonly applicationId: string;
+    readonly expectedVersion: number;
+    readonly notified: boolean;
+  },
+): Promise<ActionResult<{ readonly version: number; readonly notified: boolean }>> {
+  const actor: WorkflowActor = { kind: "STAFF", userId: staff.userId };
+  return guarded("randevu günü bilgilendirme", () =>
+    db.transaction(async (tx) => {
+      const app = await lockApplication(tx, actor, input.applicationId);
+      if (app === "NOT_FOUND" || app === "ACCESS_ENDED") return notFound();
+      if (app.status !== "APPOINTMENT_DAY") return notAllowed();
+      if (app.version !== input.expectedVersion) return stale();
+      const [updated] = await tx
+        .update(applications)
+        .set({
+          appointmentDayNotifiedAt: input.notified ? sql`now()` : null,
+          version: sql`${applications.version} + 1`,
+          updatedByUserId: staff.userId,
+        })
+        .where(eq(applications.id, input.applicationId))
+        .returning({ version: applications.version });
+      return ok({ version: updated!.version, notified: input.notified });
+    }),
+  );
+}
+
 // ---------------------------------------------------------------- D-195 — rezervasyon bilgilendirmesi
 
 /**
@@ -806,7 +839,7 @@ export function setReservationsNotified(
 // ---------------------------------------------------------------- T12 — evrak düzeltmesi iste
 
 /**
- * T12 (`DOCUMENTS_APPROVED`/`IN_PROCESS` → `REVISION_REQUIRED`): seçilen her evrak `APPROVED` ve
+ * T12 (`DOCUMENTS_APPROVED`/`DS160` → `REVISION_REQUIRED`): seçilen her evrak `APPROVED` ve
  * istemcinin gördüğü aktif dosyaya sahip olmalı; her biri için müşteriye görünür açıklamalı yeni
  * review kaydı (D10). Seçilmeyen onaylar korunur (BR-62). Gerekçe zorunlu ve personel içi.
  */

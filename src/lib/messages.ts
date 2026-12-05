@@ -178,8 +178,12 @@ export const messages = {
     outOfRange:
       "Mülakat provası bugün veya sonrası ve randevu tarihinden en az 5 gün önce olmalıdır.",
   },
+  appointmentDay: {
+    listCopied: "Belge listesi panoya kopyalandı.",
+  },
   reservations: {
     incomplete: "Müşteriyi bilgilendirmeden önce dört rezervasyon belgesinin hepsini ekleyin.",
+    promptCopied: "Komut panoya kopyalandı.",
   },
   appointmentDates: {
     saved: "Uygun randevu tarihleri kaydedildi.",

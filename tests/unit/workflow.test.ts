@@ -32,8 +32,6 @@ const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: stri
   RESUBMIT: { from: ["REVISION_REQUIRED"], to: "UNDER_REVIEW" },
   REQUEST_REVISION: { from: ["UNDER_REVIEW"], to: "REVISION_REQUIRED" },
   APPROVE_DOCUMENTS: { from: ["UNDER_REVIEW"], to: "DS160" },
-  START_PROCESSING: { from: ["DOCUMENTS_APPROVED"], to: "IN_PROCESS" },
-  COMPLETE: { from: ["IN_PROCESS"], to: "COMPLETED" },
   CANCEL: {
     from: [
       "AWAITING_DOCUMENTS",
@@ -48,16 +46,14 @@ const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: stri
       "PREPARATION_PLANNING",
       "MOCK_INTERVIEW",
       "RESERVATIONS",
-      "IN_PROCESS",
+      "APPOINTMENT_DAY",
     ],
     to: "CANCELLED",
   },
   REOPEN_CANCELLED: { from: ["CANCELLED"], to: "PREVIOUS" },
-  REOPEN_COMPLETED: { from: ["COMPLETED"], to: "IN_PROCESS" },
-  REVERT_TO_DOCUMENTS_APPROVED: { from: ["IN_PROCESS"], to: "DOCUMENTS_APPROVED" },
   REVERT_TO_REVIEW: { from: ["DOCUMENTS_APPROVED", "DS160"], to: "UNDER_REVIEW" },
   REVERT_FOR_REVISION: {
-    from: ["DOCUMENTS_APPROVED", "DS160", "IN_PROCESS"],
+    from: ["DOCUMENTS_APPROVED", "DS160"],
     to: "REVISION_REQUIRED",
   },
   COMPLETE_DS160: { from: ["DS160"], to: "APPOINTMENT_ACCOUNT" },
@@ -74,6 +70,8 @@ const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: stri
   REVERT_TO_PREPARATION_PLANNING: { from: ["MOCK_INTERVIEW"], to: "PREPARATION_PLANNING" },
   COMPLETE_MOCK_INTERVIEW: { from: ["MOCK_INTERVIEW"], to: "RESERVATIONS" },
   REVERT_TO_MOCK_INTERVIEW: { from: ["RESERVATIONS"], to: "MOCK_INTERVIEW" },
+  COMPLETE_RESERVATIONS: { from: ["RESERVATIONS"], to: "APPOINTMENT_DAY" },
+  REVERT_TO_RESERVATIONS: { from: ["APPOINTMENT_DAY"], to: "RESERVATIONS" },
 };
 
 const doc = (overrides: Partial<DocumentFacts> = {}): DocumentFacts => ({
@@ -103,7 +101,7 @@ describe("başvuru geçiş matrisi (T1–T12) — her statü × her aksiyon", ()
 
   it("T8 hedefi sabit değildir (geçmişten); diğerleri sabittir", () => {
     expect(fixedTarget("REOPEN_CANCELLED")).toBeNull();
-    expect(fixedTarget("COMPLETE")).toBe("COMPLETED");
+    expect(fixedTarget("COMPLETE_DS160")).toBe("APPOINTMENT_ACCOUNT");
   });
 
   it("gönderim aksiyonu statüye göre", () => {
@@ -112,7 +110,6 @@ describe("başvuru geçiş matrisi (T1–T12) — her statü × her aksiyon", ()
     for (const status of [
       "UNDER_REVIEW",
       "DOCUMENTS_APPROVED",
-      "IN_PROCESS",
       "COMPLETED",
       "CANCELLED",
     ] as const) {
@@ -269,7 +266,7 @@ describe("iş akışı girdileri (Zod .strict — mass assignment yok)", () => {
       transitionSchema.safeParse({
         applicationId: id,
         expectedVersion: 1,
-        code: "COMPLETE",
+        code: "COMPLETE_DS160",
         toStatus: "COMPLETED",
       }).success,
     ).toBe(false);
@@ -368,6 +365,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         customerNotified: false,
         mockInterviewSet: false,
         mockInterviewDone: false,
+        reservationDocumentsComplete: false,
+        reservationsNotified: false,
       }),
     ).toEqual([]);
     expect(
@@ -380,6 +379,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         customerNotified: false,
         mockInterviewSet: false,
         mockInterviewDone: false,
+        reservationDocumentsComplete: false,
+        reservationsNotified: false,
       }),
     ).toEqual(["WRONG_STATUS"]);
   });
@@ -394,6 +395,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
       customerNotified: false,
       mockInterviewSet: false,
       mockInterviewDone: false,
+      reservationDocumentsComplete: false,
+      reservationsNotified: false,
     }).map((action) => [action.code, action.enabled]);
     expect(Object.fromEntries(codes)).toEqual({
       COMPLETE_DS160: true,
@@ -414,6 +417,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         customerNotified: false,
         mockInterviewSet: false,
         mockInterviewDone: false,
+        reservationDocumentsComplete: false,
+        reservationsNotified: false,
       }),
     ).toEqual([]);
     expect(
@@ -448,6 +453,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
       customerNotified: false,
       mockInterviewSet: false,
       mockInterviewDone: false,
+      reservationDocumentsComplete: false,
+      reservationsNotified: false,
     };
     const unpaid = {
       ds160ConfirmationUploaded: true,
@@ -458,6 +465,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
       customerNotified: false,
       mockInterviewSet: false,
       mockInterviewDone: false,
+      reservationDocumentsComplete: false,
+      reservationsNotified: false,
     };
     expect(transitionBlockers("COMPLETE_VISA_FEE", "VISA_FEE", approved, unpaid)).toEqual([
       "VISA_FEE_NOT_PAID",
@@ -483,6 +492,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         customerNotified: false,
         mockInterviewSet: false,
         mockInterviewDone: false,
+        reservationDocumentsComplete: false,
+        reservationsNotified: false,
       }),
     ).toEqual([]);
     expect(
@@ -506,6 +517,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         customerNotified: false,
         mockInterviewSet: false,
         mockInterviewDone: false,
+        reservationDocumentsComplete: false,
+        reservationsNotified: false,
       }),
     ).toEqual(["CUSTOMER_NOT_NOTIFIED"]);
     expect(
@@ -515,6 +528,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         customerNotified: true,
         mockInterviewSet: false,
         mockInterviewDone: false,
+        reservationDocumentsComplete: false,
+        reservationsNotified: false,
       }),
     ).toEqual([]);
     expect(
@@ -532,6 +547,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         customerNotified: true,
         mockInterviewSet: true,
         mockInterviewDone: false,
+        reservationDocumentsComplete: false,
+        reservationsNotified: false,
       }),
     ).toEqual([]);
     expect(
@@ -541,6 +558,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         customerNotified: true,
         mockInterviewSet: false,
         mockInterviewDone: false,
+        reservationDocumentsComplete: false,
+        reservationsNotified: false,
       }),
     ).toEqual(["MOCK_INTERVIEW_NOT_SET"]);
     expect(
@@ -561,17 +580,44 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
       transitionBlockers("COMPLETE_MOCK_INTERVIEW", "MOCK_INTERVIEW", approved, {
         ...full,
         mockInterviewDone: false,
+        reservationDocumentsComplete: false,
+        reservationsNotified: false,
       }),
     ).toEqual(["MOCK_INTERVIEW_NOT_DONE"]);
     expect(
       transitionBlockers("COMPLETE_MOCK_INTERVIEW", "MOCK_INTERVIEW", approved, {
         ...full,
         mockInterviewDone: true,
+        reservationDocumentsComplete: false,
+        reservationsNotified: false,
       }),
     ).toEqual([]);
-    expect(staffActions("RESERVATIONS", approved).map((action) => action.code)).toEqual([
+    expect(
+      staffActions("RESERVATIONS", approved).map((action) => [action.code, action.enabled]),
+    ).toEqual([
+      ["CANCEL", true],
+      ["REVERT_TO_MOCK_INTERVIEW", true],
+      ["COMPLETE_RESERVATIONS", false],
+    ]);
+    // D-195: dört belge + müşteri bilgilendirildi olmadan Randevu Günü'ne geçilmez.
+    const all = { ...full, mockInterviewDone: true };
+    expect(
+      transitionBlockers("COMPLETE_RESERVATIONS", "RESERVATIONS", approved, {
+        ...all,
+        reservationDocumentsComplete: false,
+        reservationsNotified: false,
+      }),
+    ).toEqual(["RESERVATION_DOCUMENTS_MISSING", "RESERVATIONS_NOT_NOTIFIED"]);
+    expect(
+      transitionBlockers("COMPLETE_RESERVATIONS", "RESERVATIONS", approved, {
+        ...all,
+        reservationDocumentsComplete: true,
+        reservationsNotified: true,
+      }),
+    ).toEqual([]);
+    expect(staffActions("APPOINTMENT_DAY", approved).map((action) => action.code)).toEqual([
       "CANCEL",
-      "REVERT_TO_MOCK_INTERVIEW",
+      "REVERT_TO_RESERVATIONS",
     ]);
   });
 });

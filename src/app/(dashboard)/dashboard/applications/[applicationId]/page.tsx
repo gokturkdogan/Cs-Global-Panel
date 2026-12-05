@@ -24,6 +24,7 @@ import type { ApplicationStatus } from "@/config/statuses";
 import { DeletionProgressCard } from "@/features/deletion/components/deletion-progress-card";
 import { getDeletionProgress, type DeletionProgress } from "@/features/deletion/queries";
 import { StaffDocumentCard } from "@/features/documents/components/staff-document-card";
+import { RESERVATION_DOCUMENT_KINDS } from "@/features/documents/domain/reservations";
 import { STAFF_DOCUMENT_STAGE } from "@/features/documents/domain/upload-rules";
 import {
   UploadQueueProvider,
@@ -70,7 +71,7 @@ type PageProps = { params: Promise<{ applicationId: string }> };
 /**
  * Evrak incelemesi tamamlandıktan sonraki statüler (D-170): müşteri evrakları artık düzenlenemez, bu
  * yüzden büyük evrak ızgarası yerine yan panelde kompakt düğme + modal gösterilir (ekran sadeliği).
- * `DOCUMENTS_APPROVED`/`IN_PROCESS`/`COMPLETED` yalnızca eski kayıtlarda görülür (OD-36); `DS160`,
+ * `DOCUMENTS_APPROVED`/`COMPLETED` yalnızca eski kayıtlarda görülür (OD-36); `DS160`,
  * `APPOINTMENT_ACCOUNT`, `VISA_FEE` için ana alanda ayrıca `StageWorkspace` gösterilir.
  */
 const POST_REVIEW_STATUSES = [
@@ -83,7 +84,7 @@ const POST_REVIEW_STATUSES = [
   "PREPARATION_PLANNING",
   "MOCK_INTERVIEW",
   "RESERVATIONS",
-  "IN_PROCESS",
+  "APPOINTMENT_DAY",
   "COMPLETED",
 ] as const satisfies readonly ApplicationStatus[];
 
@@ -108,6 +109,7 @@ const APPOINTMENT_ACCOUNT_STATUSES: readonly ApplicationStatus[] = [
   "PREPARATION_PLANNING",
   "MOCK_INTERVIEW",
   "RESERVATIONS",
+  "APPOINTMENT_DAY",
 ];
 
 async function readAccessLink(applicationId: string): Promise<string | null> {
@@ -224,6 +226,20 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
     application.staffDocuments.find((item) => item.kind === "DS160_CONFIRMATION") ?? null;
   const appointmentConfirmation =
     application.staffDocuments.find((item) => item.kind === "APPOINTMENT_CONFIRMATION") ?? null;
+  // D-195: Rezervasyonlar belgeleri adım sırasıyla (aktif dosyalarıyla).
+  const reservationDocuments = RESERVATION_DOCUMENT_KINDS.flatMap((kind) => {
+    const document = application.staffDocuments.find((item) => item.kind === kind);
+    if (document === undefined) return [];
+    const file = activeFiles.get(document.id);
+    return [
+      {
+        kind,
+        id: document.id,
+        version: document.version,
+        file: file === undefined ? null : { id: file.id, filename: file.filename },
+      },
+    ];
+  });
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
@@ -361,6 +377,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
               documents={application.requirements}
               confirmation={ds160Confirmation}
               appointmentConfirmation={appointmentConfirmation}
+              reservationDocuments={reservationDocuments}
               activeFiles={activeFiles}
               application={application}
               appointmentAccount={appointmentAccount}
@@ -422,7 +439,8 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
                 application.status === "APPOINTMENT_BOOKING" ||
                 application.status === "PREPARATION_PLANNING" ||
                 application.status === "MOCK_INTERVIEW" ||
-                application.status === "RESERVATIONS"
+                application.status === "RESERVATIONS" ||
+                application.status === "APPOINTMENT_DAY"
                   ? {
                       preferredDates: application.preferredAppointmentDates,
                       appointmentAt: application.appointmentAt,

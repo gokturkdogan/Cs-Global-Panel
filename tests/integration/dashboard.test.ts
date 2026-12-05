@@ -73,7 +73,7 @@ describe("dashboard genel bakış sorguları", () => {
       statusChangedAtSql: "now() - interval '5000 days'",
     });
     await insert("approved", "DOCUMENTS_APPROVED", `${FUTURE} + interval '4 minutes'`);
-    await insert("process", "IN_PROCESS", `${FUTURE} + interval '5 minutes'`);
+    await insert("process", "APPOINTMENT_DAY", `${FUTURE} + interval '5 minutes'`);
     await insert("completed", "COMPLETED", `${FUTURE} + interval '6 minutes'`);
     await insert("cancelled", "CANCELLED", `${FUTURE} + interval '6 minutes'`); // eşit zaman
     // Silme talep edilmiş kayıt hiçbir sayaçta/listede görünmez (BR-153).

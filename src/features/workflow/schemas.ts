@@ -57,12 +57,8 @@ export const reviewSchema = z.discriminatedUnion("decision", [
 export const STAFF_TRANSITION_CODES = [
   "REQUEST_REVISION",
   "APPROVE_DOCUMENTS",
-  "START_PROCESSING",
-  "COMPLETE",
   "CANCEL",
   "REOPEN_CANCELLED",
-  "REOPEN_COMPLETED",
-  "REVERT_TO_DOCUMENTS_APPROVED",
   "REVERT_TO_REVIEW",
   "COMPLETE_DS160",
   "COMPLETE_APPOINTMENT_ACCOUNT",
@@ -142,6 +138,10 @@ export const mockInterviewSchema = z
 
 export const mockInterviewDoneSchema = z
   .object({ applicationId: id, expectedVersion: version, done: z.boolean() })
+  .strict();
+
+export const appointmentDayNotifiedSchema = z
+  .object({ applicationId: id, expectedVersion: version, notified: z.boolean() })
   .strict();
 
 export const reservationsNotifiedSchema = z

@@ -20,10 +20,14 @@ import { formatYmd, istanbulToday } from "@/components/ui/calendar-utils";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { preferredDateLabel } from "@/features/applications/components/appointment-date-panel";
-import { AppointmentNotifyDialog } from "@/features/applications/components/appointment-notify-dialog";
+import { CustomerNotifyDialog } from "@/features/applications/components/customer-notify-dialog";
+import { buildAppointmentMessage } from "@/features/applications/domain/whatsapp";
 import { Ds160ConfirmationUpload } from "@/features/applications/components/ds160-confirmation-upload";
 import { UploadQueueProvider } from "@/features/documents/components/upload-queue";
-import { setAppointmentBookingAction } from "@/features/workflow/actions";
+import {
+  setAppointmentBookingAction,
+  setAppointmentNotifiedAction,
+} from "@/features/workflow/actions";
 import { messages } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
@@ -261,14 +265,21 @@ export function AppointmentBookingPanel({
       {/* D-188: bilgilendirme ve randevu düzenleme yan yana, eşit genişlik/yükseklik. */}
       <div className={cn("grid gap-3", saved && "sm:grid-cols-2")}>
         {saved && appointmentLabel !== null && consulate !== null ? (
-          <AppointmentNotifyDialog
+          <CustomerNotifyDialog
             applicationId={applicationId}
             version={version}
             notified={notified}
             customer={customer}
-            appointmentLabel={appointmentLabel}
-            consulate={consulate}
-            hasConfirmation={confirmationFile !== null}
+            suggestedMessage={buildAppointmentMessage({
+              firstName: customer.firstName,
+              lastName: customer.lastName,
+              appointmentLabel,
+              consulate,
+              hasConfirmation: confirmationFile !== null,
+            })}
+            subtitle="Randevu günü, saati ve yeri için hazır WhatsApp mesajı."
+            markAction={setAppointmentNotifiedAction}
+            testIdPrefix="appointment-notify"
           />
         ) : null}
 

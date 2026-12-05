@@ -63,7 +63,14 @@ describe("yükleme izin matrisi (BR-44, D1/D7/D9)", () => {
   });
 
   it("personel belgesi (D-168/D-185): yalnızca personel, yalnızca türünün aşamasında; müşteri hiçbir zaman", () => {
-    const stages = { DS160_CONFIRMATION: "DS160", APPOINTMENT_CONFIRMATION: "APPOINTMENT_BOOKING" };
+    const stages = {
+      DS160_CONFIRMATION: "DS160",
+      APPOINTMENT_CONFIRMATION: "APPOINTMENT_BOOKING",
+      HOTEL_RESERVATION: "RESERVATIONS",
+      FLIGHT_RESERVATION: "RESERVATIONS",
+      TRAVEL_INSURANCE: "RESERVATIONS",
+      PETITION: "RESERVATIONS",
+    };
     for (const [kind, stage] of Object.entries(stages) as [keyof typeof stages, string][]) {
       for (const app of APPLICATION_STATUSES) {
         for (const doc of DOCUMENT_STATUSES) {

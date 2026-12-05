@@ -123,14 +123,14 @@ describe("başvuru yolculuğu (stepper)", () => {
   });
 
   it("geri alınan/yeniden açılan başvuru mevcut statüsüne göre çizilir", () => {
-    // T10 (IN_PROCESS → DOCUMENTS_APPROVED) sonrası 4. aşama artık aktif değildir.
+    // Eski kayıt: DOCUMENTS_APPROVED'da 4. aşama aktif değildir.
     const reverted = renderToStaticMarkup(
       <JourneyTrack status="DOCUMENTS_APPROVED" layout="staff" />,
     );
     expect(count(reverted, 'data-state="done"')).toBe(3);
-    // T9 (COMPLETED → IN_PROCESS) sonrası 5. aşama tamamlanmış görünmez.
-    const reopened = renderToStaticMarkup(<JourneyTrack status="IN_PROCESS" layout="staff" />);
-    expect(count(reopened, 'data-state="done"')).toBe(11);
+    // T28 (APPOINTMENT_DAY → RESERVATIONS) sonrası Randevu Günü tamamlanmış görünmez.
+    const reopened = renderToStaticMarkup(<JourneyTrack status="RESERVATIONS" layout="staff" />);
+    expect(count(reopened, 'data-state="done"')).toBe(10);
     expect(count(reopened, 'aria-current="step"')).toBe(1);
   });
 

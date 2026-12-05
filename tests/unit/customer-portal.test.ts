@@ -238,7 +238,7 @@ describe("süreç göstergesi (BUSINESS_RULES §11.1)", () => {
     MOCK_INTERVIEW:
       "done,done,done,done,done,done,done,done,done,current,upcoming,upcoming,upcoming",
     RESERVATIONS: "done,done,done,done,done,done,done,done,done,done,current,upcoming,upcoming",
-    IN_PROCESS: "done,done,done,done,done,done,done,done,done,done,done,current,upcoming",
+    APPOINTMENT_DAY: "done,done,done,done,done,done,done,done,done,done,done,current,upcoming",
     COMPLETED: "done,done,done,done,done,done,done,done,done,done,done,done,done",
     CANCELLED: null,
   };

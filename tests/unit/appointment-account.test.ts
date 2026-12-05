@@ -3,7 +3,11 @@ import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { appointmentAccountSchema } from "@/features/appointment-account/schemas";
-import { buildAppointmentMessage, buildWhatsAppUrl } from "@/features/applications/domain/whatsapp";
+import {
+  buildAppointmentMessage,
+  buildReservationsMessage,
+  buildWhatsAppUrl,
+} from "@/features/applications/domain/whatsapp";
 import {
   AppointmentAccountCryptoError,
   decryptAppointmentSecrets,
@@ -122,5 +126,15 @@ describe("randevu bilgilendirme mesajı (D-187)", () => {
   it("WhatsApp bağlantısı müşterinin numarasına, kodlanmış mesajla", () => {
     const url = buildWhatsAppUrl("+905321234567", "Merhaba & hoş geldiniz");
     expect(url).toBe("https://wa.me/905321234567?text=Merhaba%20%26%20ho%C5%9F%20geldiniz");
+  });
+});
+
+describe("rezervasyon bilgilendirme mesajı (D-195)", () => {
+  it("ad soyad ve dört belge listelenir", () => {
+    const message = buildReservationsMessage({ firstName: "Ahmet", lastName: "Yılmaz" });
+    expect(message).toContain("Sayın Ahmet Yılmaz,");
+    for (const item of ["Otel", "Uçak bileti", "sağlık sigortası", "Dilekçe"]) {
+      expect(message).toContain(item);
+    }
   });
 });

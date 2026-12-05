@@ -15,7 +15,7 @@ export type CustomerDocumentRow = {
 
 /**
  * Evrak incelemesi tamamlandıktan sonraki aşamalarda (DOCUMENTS_APPROVED, DS160, APPOINTMENT_ACCOUNT,
- * VISA_FEE, IN_PROCESS, COMPLETED) müşteri evrakları artık düzenlenemez — bu aşamalarda büyük evrak
+ * VISA_FEE … APPOINTMENT_DAY, COMPLETED) müşteri evrakları artık düzenlenemez — bu aşamalarda büyük evrak
  * ızgarası yerine yan panelde kompakt bir düğme + modal (D-170; ekran sadeliği). Yalnızca görüntüleme/
  * indirme; yükleme veya karar aksiyonu yoktur (zaten bu aşamalarda izinli değil).
  */

@@ -66,7 +66,7 @@ test.describe("görsel inceleme (izole)", () => {
       "UNDER_REVIEW",
       "REVISION_REQUIRED",
       "DOCUMENTS_APPROVED",
-      "IN_PROCESS",
+      "APPOINTMENT_DAY",
       "COMPLETED",
       "CANCELLED",
     ] as const;
@@ -247,7 +247,7 @@ test.describe("görsel inceleme (izole)", () => {
       firstName: "Leyla",
       lastName: "Koç",
       serviceName: "Amerika Vizesi — Emekli",
-      status: "IN_PROCESS",
+      status: "APPOINTMENT_DAY",
       documents: [
         { title: "Pasaport fotoğrafı", status: "APPROVED" },
         { title: "Kimlik fotoğrafı", status: "APPROVED" },

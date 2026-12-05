@@ -19,14 +19,16 @@
 | `APPOINTMENT_BOOKING` | Randevu Alma | Uygun tarihleriniz alındı. Randevunuz danışmanlarımız tarafından alınıyor. | Hayır |
 | `PREPARATION_PLANNING` | Hazırlık Planlaması | Randevunuz alındı. Mülakat hazırlığınız danışmanlarımız tarafından planlanıyor. | Hayır |
 | `MOCK_INTERVIEW` | Prova | Mülakat provanız planlandı. Prova günü danışmanlarımız sizi arayacak. | Hayır |
-| `RESERVATIONS` | Rezervasyonlar | Mülakat provanız tamamlandı. Rezervasyon işlemleriniz danışmanlarımız tarafından yürütülüyor. | Hayır (içeriği/ileri çıkışı henüz tanımlı değil; T26 geri alma, T7 iptal) |
-| `IN_PROCESS` | Başvuru İşlemde | Başvuru işlemleriniz CS Global tarafından yürütülüyor. | Hayır |
+| `RESERVATIONS` | Rezervasyonlar | Mülakat provanız tamamlandı. Rezervasyon işlemleriniz danışmanlarımız tarafından yürütülüyor. | Hayır |
+| `APPOINTMENT_DAY` | Randevu Günü | Rezervasyon belgeleriniz hazır. Randevu gününüz yaklaşıyor. | Hayır (içeriği/ileri çıkışı henüz tanımlı değil; T28 geri alma, T7 iptal) |
 | `COMPLETED` | Süreç Tamamlandı | CS Global danışmanlık süreciniz tamamlandı. *(Resmî vize sonucu değildir.)* | Evet* |
 | `CANCELLED` | İptal Edildi | Bu başvuru iptal edilmiştir. | Evet* |
 
 \* "Terminal": normal akışta çıkışı olmayan, müşteri paneli salt okunur statü. Personel yalnızca yeniden açma geçişleriyle (T8, T9) çıkarabilir.
 
 Başlangıç statüsü: `AWAITING_DOCUMENTS` (OD-33: geçmiş satırı yazılmaz). **PHASE 06'da uygulandı:** başvuru oluşturma transaction'ında `NULL → AWAITING_DOCUMENTS` (`CREATE`, aktör personel) yazılır; snapshot evrakları `NOT_UPLOADED` başlar. T1–T12 geçişleri **PHASE 09'da uygulandı** (D-108…D-110). Arşiv statüsü **yoktur** (OD-23). **PHASE 07:** müşteri paneli yukarıdaki müşteri açıklamalarını birebir gösterir (`CUSTOMER_STATUS_MESSAGE`, unit testli); hiçbir statü geçişi yapmaz; yükleme yer tutucusu yalnızca `AWAITING_DOCUMENTS`/`REVISION_REQUIRED`'da görünür, diğer statüler salt okunurdur (D-092).
+
+> **D-197 (Product Owner, 2026-12-05):** "Başvuru İşlemleri / Başvuru İşlemde" (`IN_PROCESS`) statüsü ve ona bağlı T5 (`START_PROCESSING`), T6 (`COMPLETE`), T9 (`REOPEN_COMPLETED`), T10 (`REVERT_TO_DOCUMENTS_APPROVED`) kaldırıldı (migration 0027). `COMPLETED` ("Süreç Tamamlandı") süreç göstergesinin son adımı olarak durur; ona giden geçiş Randevu Günü'nün devamı tanımlanınca eklenecek.
 
 ### 1.1 Diyagram
 
@@ -54,6 +56,9 @@ stateDiagram-v2
     MOCK_INTERVIEW --> RESERVATIONS: T25 Rezervasyonlar'a geç (prova yapıldı)
     RESERVATIONS --> MOCK_INTERVIEW: T26 Geri al
     RESERVATIONS --> CANCELLED: T7 İptal
+    RESERVATIONS --> APPOINTMENT_DAY: T27 Randevu Günü'ne geç (4 belge + müşteri bilgilendirildi)
+    APPOINTMENT_DAY --> RESERVATIONS: T28 Geri al
+    APPOINTMENT_DAY --> CANCELLED: T7 İptal
     DS160 --> UNDER_REVIEW: T11
     DS160 --> REVISION_REQUIRED: T12
     DS160 --> CANCELLED: T7 İptal
@@ -61,23 +66,16 @@ stateDiagram-v2
     VISA_FEE --> CANCELLED: T7 İptal
     APPOINTMENT_DATE --> CANCELLED: T7 İptal
     REVISION_REQUIRED --> UNDER_REVIEW: T4 Yeniden gönder
-    DOCUMENTS_APPROVED --> IN_PROCESS: T5 İşleme al
-    IN_PROCESS --> COMPLETED: T6 Tamamla
     AWAITING_DOCUMENTS --> CANCELLED: T7 İptal
     UNDER_REVIEW --> CANCELLED: T7 İptal
     REVISION_REQUIRED --> CANCELLED: T7 İptal
     DOCUMENTS_APPROVED --> CANCELLED: T7 İptal
-    IN_PROCESS --> CANCELLED: T7 İptal
     CANCELLED --> AWAITING_DOCUMENTS: T8 Yeniden aç (gerekçeli, iptal öncesi statüye)
     CANCELLED --> UNDER_REVIEW: T8
     CANCELLED --> REVISION_REQUIRED: T8
     CANCELLED --> DOCUMENTS_APPROVED: T8
-    CANCELLED --> IN_PROCESS: T8
-    COMPLETED --> IN_PROCESS: T9 Yeniden aç (gerekçeli)
-    IN_PROCESS --> DOCUMENTS_APPROVED: T10 Geri al (gerekçeli)
     DOCUMENTS_APPROVED --> UNDER_REVIEW: T11 Yeniden incele (gerekçeli)
     DOCUMENTS_APPROVED --> REVISION_REQUIRED: T12 Evrak düzeltmesi iste (gerekçeli)
-    IN_PROCESS --> REVISION_REQUIRED: T12
 ```
 
 ### 1.2 Geçiş Matrisi
@@ -90,14 +88,14 @@ stateDiagram-v2
 | T2 | `UNDER_REVIEW → REVISION_REQUIRED` | `REQUEST_REVISION` | Personel | — | BR-59 | Müşteri panelinde düzeltme rozetleri | `APPLICATION_STATUS_CHANGED` |
 | T3 | `UNDER_REVIEW → DS160` (OD-36; eskiden `DOCUMENTS_APPROVED`) | `APPROVE_DOCUMENTS` | **Otomatik** (son evrak kararı D4/D6 aynı transaction'da) · Personel (yedek buton) | — | BR-60 | Yükleme kapanır; "DS-160 Onay Belgesi" personel belgesi satırı oluşturulur (D-168) | — |
 | T4 | `REVISION_REQUIRED → UNDER_REVIEW` | `RESUBMIT` | CUSTOMER; Personel (müşteri adına) | — | BR-50 | `UPLOADED` → `PENDING_REVIEW` | `APPLICATION_RESUBMITTED` |
-| T5 | `DOCUMENTS_APPROVED → IN_PROCESS` | `START_PROCESSING` | Personel | — | — | — | `APPLICATION_STATUS_CHANGED` |
-| T6 | `IN_PROCESS → COMPLETED` | `COMPLETE` | Personel | — | — | Panel salt okunur (bağlantı açık kalır) | `APPLICATION_STATUS_CHANGED` |
-| T7 | `{AWAITING_DOCUMENTS, UNDER_REVIEW, REVISION_REQUIRED, DOCUMENTS_APPROVED, DS160, APPOINTMENT_ACCOUNT, VISA_FEE, APPOINTMENT_DATE, APPOINTMENT_BOOKING, PREPARATION_PLANNING, MOCK_INTERVIEW, RESERVATIONS, IN_PROCESS} → CANCELLED` | `CANCEL` | Personel | **Zorunlu** | — | Panel salt okunur; devam eden yüklemeler iptal (`EXPIRED`); evrak statüleri **değişmez**; bağlantı açık kalır | `APPLICATION_STATUS_CHANGED` |
+| T5 | ~~`DOCUMENTS_APPROVED → IN_PROCESS`~~ | ~~`START_PROCESSING`~~ | — | — | — | **KALDIRILDI (D-197):** `IN_PROCESS` statüsü kaldırıldı | — |
+| T6 | ~~`IN_PROCESS → COMPLETED`~~ | ~~`COMPLETE`~~ | — | — | — | **KALDIRILDI (D-197):** `IN_PROCESS` statüsü kaldırıldı | — |
+| T7 | `{AWAITING_DOCUMENTS, UNDER_REVIEW, REVISION_REQUIRED, DOCUMENTS_APPROVED, DS160, APPOINTMENT_ACCOUNT, VISA_FEE, APPOINTMENT_DATE, APPOINTMENT_BOOKING, PREPARATION_PLANNING, MOCK_INTERVIEW, RESERVATIONS, APPOINTMENT_DAY} → CANCELLED` | `CANCEL` | Personel | **Zorunlu** | — | Panel salt okunur; devam eden yüklemeler iptal (`EXPIRED`); evrak statüleri **değişmez**; bağlantı açık kalır | `APPLICATION_STATUS_CHANGED` |
 | T8 | `CANCELLED → <iptal öncesi statü>` | `REOPEN_CANCELLED` | Personel | **Zorunlu** | Hedef = `applications.cancelled_from_status` (T7'de yazılır; OD-33 — eskiden son `→ CANCELLED` geçmiş kaydı; sunucu belirler; istemci hedef seçemez) | Evrak statüleri iptal öncesindeki gibi olduğundan tutarlılık korunur | `APPLICATION_STATUS_CHANGED` (`metadata.action = REOPEN_CANCELLED`) |
-| T9 | `COMPLETED → IN_PROCESS` | `REOPEN_COMPLETED` | Personel | **Zorunlu** | — | Evraklar/onaylar korunur | `APPLICATION_STATUS_CHANGED` |
-| T10 | `IN_PROCESS → DOCUMENTS_APPROVED` | `REVERT_TO_DOCUMENTS_APPROVED` | Personel | **Zorunlu** | — | — | `APPLICATION_STATUS_CHANGED` |
+| T9 | ~~`COMPLETED → IN_PROCESS`~~ | ~~`REOPEN_COMPLETED`~~ | — | — | — | **KALDIRILDI (D-197):** `IN_PROCESS` statüsü kaldırıldı | — |
+| T10 | ~~`IN_PROCESS → DOCUMENTS_APPROVED`~~ | ~~`REVERT_TO_DOCUMENTS_APPROVED`~~ | — | — | — | **KALDIRILDI (D-197):** `IN_PROCESS` statüsü kaldırıldı | — |
 | T11 | `{DOCUMENTS_APPROVED, DS160} → UNDER_REVIEW` | `REVERT_TO_REVIEW` | Personel | **Zorunlu** | — | Evrak kararları korunur; personel D6 ile kararları değiştirebilir, D9 ile dosya değiştirebilir | `APPLICATION_STATUS_CHANGED` |
-| T12 | `{DOCUMENTS_APPROVED, DS160, IN_PROCESS} → REVISION_REQUIRED` | `REVERT_FOR_REVISION` | Personel | **Zorunlu** (iç) + seçilen her evrak için **müşteri açıklaması** (BR-56) | ≥1 evrak seçilmiş; seçilenler `APPROVED` | Seçilen evraklar `APPROVED → REVISION_REQUIRED` (D10; aktif dosyaya bağlı yeni review kaydı); diğer onaylar korunur; müşteri yeniden yükleyebilir | `APPLICATION_STATUS_CHANGED` + `DOCUMENT_REVISION_REQUESTED` (her evrak) |
+| T12 | `{DOCUMENTS_APPROVED, DS160} → REVISION_REQUIRED` | `REVERT_FOR_REVISION` | Personel | **Zorunlu** (iç) + seçilen her evrak için **müşteri açıklaması** (BR-56) | ≥1 evrak seçilmiş; seçilenler `APPROVED` | Seçilen evraklar `APPROVED → REVISION_REQUIRED` (D10; aktif dosyaya bağlı yeni review kaydı); diğer onaylar korunur; müşteri yeniden yükleyebilir | `APPLICATION_STATUS_CHANGED` + `DOCUMENT_REVISION_REQUESTED` (her evrak) |
 
 | T13 | `DS160 → APPOINTMENT_ACCOUNT` | `COMPLETE_DS160` | Personel | — | DS-160 onay belgesinin (personel belgesi) aktif dosyası var (`DS160_CONFIRMATION_MISSING`) | Onay belgesi müşteri panelinde indirilebilir | — |
 | T14 | `APPOINTMENT_ACCOUNT → VISA_FEE` | `COMPLETE_APPOINTMENT_ACCOUNT` | Personel | — | Randevu hesabı bilgileri kayıtlı (`APPOINTMENT_ACCOUNT_MISSING` — D-180) | — | — |
@@ -113,6 +111,8 @@ stateDiagram-v2
 | T24 | `MOCK_INTERVIEW → PREPARATION_PLANNING` | `REVERT_TO_PREPARATION_PLANNING` | Personel | — | — | Mülakat provası bilgileri ve "prova yapıldı" işareti korunur | — |
 | T25 | `MOCK_INTERVIEW → RESERVATIONS` | `COMPLETE_MOCK_INTERVIEW` | Personel | — | "Prova yapıldı" işaretli (`MOCK_INTERVIEW_NOT_DONE`) | — | — |
 | T26 | `RESERVATIONS → MOCK_INTERVIEW` | `REVERT_TO_MOCK_INTERVIEW` | Personel | — | — | Prova bilgileri ve işareti korunur | — |
+| T27 | `RESERVATIONS → APPOINTMENT_DAY` | `COMPLETE_RESERVATIONS` | Personel | — | Dört rezervasyon belgesi (otel, uçak bileti, seyahat sağlık sigortası, dilekçe) aktif (`RESERVATION_DOCUMENTS_MISSING`) + müşteri bilgilendirildi (`RESERVATIONS_NOT_NOTIFIED`) | — | — |
+| T28 | `APPOINTMENT_DAY → RESERVATIONS` | `REVERT_TO_RESERVATIONS` | Personel | — | — | Belgeler ve işaretler korunur | — |
 
 > **OD-36 / D-168 (Product Owner, 2026-12-04):** Evraklar onaylanınca başvuru otomatik **DS-160** aşamasına geçer (BR-61 için tek istisna). Personel resmî formu CEAC (`https://ceac.state.gov/genniv/`) üzerinde doldurur ve onay belgesini (yalnızca PDF; mevcut doğrulamalı yükleme hattı) yükler; ardından **Randevu Hesabı** (OD-37: personel müşteri adına usvisascheduling.com'da hesap oluşturur; migration 0017 `APPOINTMENT` → `APPOINTMENT_ACCOUNT`) ve **Vize Harcı**. Vize Harcı'ndan çıkış T16 (D-177). Personel belgeleri (`application_document_requirements.provided_by = 'STAFF'`) müşteri evrak guard'larına (BR-50, BR-59, BR-60), gönderim yan etkilerine ve ilerleme göstergelerine girmez; müşteri yalnızca indirir (yükleyemez/kaldıramaz).
 
@@ -126,13 +126,12 @@ stateDiagram-v2
 | `UNDER_REVIEW` | **Hayır** | **Yükle/değiştir** (D9) | Hayır | Evet | Salt okunur + "İnceleniyor" |
 | `REVISION_REQUIRED` | İzinli evraklar | İzinli evraklar | Evet (guard'lı) | Hayır | Düzeltme rozetleri |
 | `DOCUMENTS_APPROVED` | Hayır | Hayır | Hayır | Hayır | Salt okunur |
-| `IN_PROCESS` | Hayır | Hayır | Hayır | Hayır | Salt okunur |
 | `COMPLETED` | Hayır | Hayır | Hayır | Hayır | Salt okunur |
 | `CANCELLED` | Hayır | Hayır | Hayır | Hayır | Salt okunur, minimal bilgi |
 
 > **D-177 — Vize Harcı alt statüsü:** `applications.visa_fee_status` (`CUSTOMER_UNREACHABLE` "Danışana ulaşılamadı" · `PAYMENT_PENDING` "Ödeme bekleniyor" · `PAYMENT_COMPLETED` "Ödeme tamamlandı"; başlangıçta boş). Yalnızca personel ve yalnızca `VISA_FEE`'de değiştirir (statü değişmez, sürüm artar); müşteriye gösterilmez. T16 guard'ı kilit altında bu değeri okur.
 
-Personel bir başvuruyu yeniden açtığında/geri aldığında (T8–T12, T15, T17, T19, T20, T22, T24, T26), hedef statünün satırındaki işlemler otomatik olarak yeniden açılır.
+Personel bir başvuruyu yeniden açtığında/geri aldığında (T8–T12, T15, T17, T19, T20, T22, T24, T26, T28), hedef statünün satırındaki işlemler otomatik olarak yeniden açılır.
 
 ### 1.4 Statü geçmişi
 
@@ -186,7 +185,7 @@ stateDiagram-v2
 | D7 | `REVISION_REQUIRED → UPLOADED` | Yeni dosya aktif (müşteri/personel) | `REVISION_REQUIRED` | Eski dosya `SUPERSEDED` |
 | D8 | `REVISION_REQUIRED → NOT_UPLOADED` | Aktif dosyanın kaldırılması | `REVISION_REQUIRED` | Yalnızca `is_required = false`. Zorunlu evrakta kaldırma yapılırsa statü `REVISION_REQUIRED` kalır |
 | D9 | `{NOT_UPLOADED, PENDING_REVIEW, APPROVED, REVISION_REQUIRED} → PENDING_REVIEW` | **Personel** yeni dosya yükledi/değiştirdi | Yalnızca `UNDER_REVIEW` (OD-17) | BR-48: önceki onay aktarılmaz; `PENDING_REVIEW → PENDING_REVIEW` için yalnızca `version` artar |
-| D10 | `APPROVED → REVISION_REQUIRED` | Personel, T12 içinde | `DOCUMENTS_APPROVED`, `IN_PROCESS` | Müşteri açıklaması zorunlu; review kaydı aktif dosyaya bağlı |
+| D10 | `APPROVED → REVISION_REQUIRED` | Personel, T12 içinde | `DOCUMENTS_APPROVED`, `DS160` | Müşteri açıklaması zorunlu; review kaydı aktif dosyaya bağlı |
 
 Not: `UNDER_REVIEW` sırasında personel yükleme yaparsa, aynı anda o evrağı inceleyen başka bir personelin kararı BR-57 gereği `CONFLICT` ile reddedilir.
 

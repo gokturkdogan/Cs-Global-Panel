@@ -10,12 +10,10 @@ import {
   Receipt,
   UserRoundPlus,
   Ban,
-  BadgeCheck,
   FilePen,
   RotateCcw,
   Send,
   ShieldCheck,
-  Stamp,
   Undo2,
   type LucideIcon,
 } from "lucide-react";
@@ -49,12 +47,8 @@ const ACTION_VISUAL = {
   SUBMIT: { icon: Send, variant: "default" },
   RESUBMIT: { icon: Send, variant: "default" },
   APPROVE_DOCUMENTS: { icon: ShieldCheck, variant: "default" },
-  START_PROCESSING: { icon: Stamp, variant: "default" },
-  COMPLETE: { icon: BadgeCheck, variant: "default" },
   REOPEN_CANCELLED: { icon: RotateCcw, variant: "default" },
-  REOPEN_COMPLETED: { icon: RotateCcw, variant: "outline" },
   REQUEST_REVISION: { icon: FilePen, variant: "outline" },
-  REVERT_TO_DOCUMENTS_APPROVED: { icon: Undo2, variant: "outline" },
   REVERT_TO_REVIEW: { icon: Undo2, variant: "outline" },
   REVERT_FOR_REVISION: { icon: FilePen, variant: "outline" },
   CANCEL: { icon: Ban, variant: "outline" },
@@ -81,17 +75,14 @@ const ACTION_VISUAL = {
 
 /**
  * OD-38 (Product Owner, 2026-12-04): panel en fazla "önceki statü" + "sonraki statü" birincil butonunu
- * gösterir; İptal her zaman ayrı, en sağda. `REVERT_TO_REVIEW`/`REVERT_TO_DOCUMENTS_APPROVED` matriste
- * her zaman `REVERT_FOR_REVISION` ile birlikte sunulduğundan (DOCUMENTS_APPROVED, DS160, IN_PROCESS)
+ * gösterir; İptal her zaman ayrı, en sağda. `REVERT_TO_REVIEW` matriste her zaman
+ * `REVERT_FOR_REVISION` ile birlikte sunulduğundan (DOCUMENTS_APPROVED, DS160)
  * artık panelde gösterilmez — geri alma tek buton: "Evrak Düzeltmesi İste" (evrak bazlı, kendi dialogunda
  * seçilir). Yalnızca UI; action'lar ve sunucu guard'ları değişmedi. D-176: `APPOINTMENT_ACCOUNT`'ta
  * `REVERT_TO_DS160` (D-179: `VISA_FEE`'de `REVERT_TO_APPOINTMENT_ACCOUNT`) tek geri alma aksiyonu olduğundan (eşlik eden bir `REVERT_FOR_REVISION` yok) burada
  * gizlenmez — o statüde görünen tek "geri" butonu olarak kalır.
  */
-const HIDDEN_ACTIONS = new Set<AvailableAction["code"]>([
-  "REVERT_TO_REVIEW",
-  "REVERT_TO_DOCUMENTS_APPROVED",
-]);
+const HIDDEN_ACTIONS = new Set<AvailableAction["code"]>(["REVERT_TO_REVIEW"]);
 const BACKWARD_ACTIONS = new Set<AvailableAction["code"]>([
   "REQUEST_REVISION",
   "REVERT_FOR_REVISION",

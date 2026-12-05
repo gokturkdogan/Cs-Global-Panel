@@ -77,6 +77,8 @@ export const applications = pgTable(
     mockInterviewDoneAt: timestamptz("mock_interview_done_at"),
     /** D-195: müşteri rezervasyon belgeleri hakkında bilgilendirildi (personel işaretler). */
     reservationsNotifiedAt: timestamptz("reservations_notified_at"),
+    /** D-199: müşteri randevu günü belge listesi hakkında bilgilendirildi (personel işaretler). */
+    appointmentDayNotifiedAt: timestamptz("appointment_day_notified_at"),
     submittedAt: timestamptz("submitted_at"),
     createdByUserId: text("created_by_user_id")
       .notNull()

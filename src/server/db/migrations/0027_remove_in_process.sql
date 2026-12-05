@@ -1,0 +1,8 @@
+-- D-197 (Product Owner, 2026-12-05): "Başvuru İşlemleri" (IN_PROCESS) statüsü kaldırıldı. Statü CHECK'leri
+-- daraltıldı (aynı migration'da yeniden eklenir). Uygulama öncesi kontrol: development veritabanında bu
+-- statüde veya bu statüden iptal edilmiş başvuru yoktu (salt okunur sorgu, 2026-12-05); varsa CHECK
+-- eklenirken migration başarısız olur (veri sessizce değiştirilmez).
+ALTER TABLE "applications" DROP CONSTRAINT "applications_status_check";--> statement-breakpoint
+ALTER TABLE "applications" DROP CONSTRAINT "applications_cancelled_from_status_check";--> statement-breakpoint
+ALTER TABLE "applications" ADD CONSTRAINT "applications_status_check" CHECK ("applications"."status" IN ('AWAITING_DOCUMENTS', 'UNDER_REVIEW', 'REVISION_REQUIRED', 'DOCUMENTS_APPROVED', 'DS160', 'APPOINTMENT_ACCOUNT', 'VISA_FEE', 'APPOINTMENT_DATE', 'APPOINTMENT_BOOKING', 'PREPARATION_PLANNING', 'MOCK_INTERVIEW', 'RESERVATIONS', 'APPOINTMENT_DAY', 'COMPLETED', 'CANCELLED'));--> statement-breakpoint
+ALTER TABLE "applications" ADD CONSTRAINT "applications_cancelled_from_status_check" CHECK ("applications"."cancelled_from_status" IS NULL OR ("applications"."status" = 'CANCELLED' AND "applications"."cancelled_from_status" IN ('AWAITING_DOCUMENTS', 'UNDER_REVIEW', 'REVISION_REQUIRED', 'DOCUMENTS_APPROVED', 'DS160', 'APPOINTMENT_ACCOUNT', 'VISA_FEE', 'APPOINTMENT_DATE', 'APPOINTMENT_BOOKING', 'PREPARATION_PLANNING', 'MOCK_INTERVIEW', 'RESERVATIONS', 'APPOINTMENT_DAY')));

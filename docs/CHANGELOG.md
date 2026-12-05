@@ -2,6 +2,21 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [Randevu Günü WhatsApp bilgilendirmesi — D-199] — 2026-12-05
+- Pasaport ve kimlik ayrı maddeler, numaralar kaldırıldı; altta düzenlenebilir hazır mesajlı WhatsApp modalı ve "Müşteri bilgilendirildi". Migration 0028.
+
+## [Randevu Günü belge listesi — D-198] — 2026-12-05
+- Randevu Günü ekranında randevu günü yanında bulundurulacak 10 belgenin listesi; sistemde olanlar indirilebilir, olmayanlar "Danışan getirecek"; "Listeyi kopyala".
+
+## ["Başvuru İşlemleri" kaldırıldı — D-197; Rezervasyonlar düzeni — D-196] — 2026-12-05
+- "Başvuru İşlemleri / Başvuru İşlemde" statüsü ve bağlı geçişleri (İşleme Al, Tamamla, Yeniden Aç, Evraklar Onaylandı'ya Geri Al) kaldırıldı; süreç göstergesi 13 aşama. Migration 0027.
+- Rezervasyonlar: satırda iki kart, numarasız; video/komut düğmeleri kart altında SVG çizimli.
+
+## [Rezervasyonlar içeriği ve Randevu Günü — D-195] — 2026-12-05
+- Rezervasyonlar: otel, uçak bileti, seyahat sağlık sigortası ve dilekçe adımları; her adımda açıklama, eğitim videosu (dilekçede kopyalanabilir örnek ChatGPT komutu) ve PDF yükleme; dördü eklenince WhatsApp ile müşteriyi bilgilendirme ve "Müşteri bilgilendirildi".
+- Yeni **Randevu Günü** aşaması (içerik sonra); geçiş dört belge + bilgilendirme şartlı. Süreç göstergesi 14 aşama. Migration 0026.
+- PDF yüklemede anlık "yükleniyor / PDF taranıyor ve kontrol ediliyor" durumu geri geldi; sonuç bildirimleri yalnızca toast.
+
 ## [Rezervasyonlar aşaması — D-193] — 2026-12-05
 - Prova'da "Rezervasyonlar Aşamasına Geç" ("Prova yapıldı" işaretli olmalı); Rezervasyonlar'da "Prova Aşamasına Geri Al". İçerik yakında. Süreç göstergesi 13 aşama. Migration 0025.
 

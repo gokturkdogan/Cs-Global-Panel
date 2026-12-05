@@ -190,6 +190,20 @@
       "when": 1796460177250,
       "tag": "0026_reservation_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796501602073,
+      "tag": "0027_remove_in_process",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796502361019,
+      "tag": "0028_appointment_day_notified",
+      "breakpoints": true
     }
   ]
 }

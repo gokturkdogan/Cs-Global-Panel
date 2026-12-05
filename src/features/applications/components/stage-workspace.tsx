@@ -1,4 +1,5 @@
 import {
+  CalendarHeart,
   TicketsPlane,
   Presentation,
   CalendarCog,
@@ -11,8 +12,14 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import type { ApplicationStatus, VisaFeeStatus } from "@/config/statuses";
+import type { ApplicationStatus, StaffDocumentKind, VisaFeeStatus } from "@/config/statuses";
 import { Ds160ConfirmationUpload } from "@/features/applications/components/ds160-confirmation-upload";
+import { AppointmentDayPanel } from "@/features/applications/components/appointment-day-panel";
+import { buildAppointmentDayChecklist } from "@/features/applications/domain/appointment-day";
+import {
+  ReservationsPanel,
+  type ReservationDocument,
+} from "@/features/applications/components/reservations-panel";
 import { TrainingVideoDialog } from "@/features/applications/components/training-video-dialog";
 import { MockInterviewPanel } from "@/features/applications/components/mock-interview-panel";
 import { PreparationPlanningPanel } from "@/features/applications/components/preparation-planning-panel";
@@ -50,6 +57,7 @@ export const STAGE_WORKSPACE_STATUSES = [
   "PREPARATION_PLANNING",
   "MOCK_INTERVIEW",
   "RESERVATIONS",
+  "APPOINTMENT_DAY",
 ] as const satisfies readonly ApplicationStatus[];
 type WorkspaceStatus = (typeof STAGE_WORKSPACE_STATUSES)[number];
 
@@ -66,6 +74,7 @@ const STAGE: Record<WorkspaceStatus, { readonly title: string; readonly icon: Lu
   PREPARATION_PLANNING: { title: "Hazırlık Planlaması", icon: CalendarCog },
   MOCK_INTERVIEW: { title: "Prova", icon: Presentation },
   RESERVATIONS: { title: "Rezervasyonlar", icon: TicketsPlane },
+  APPOINTMENT_DAY: { title: "Randevu Günü", icon: CalendarHeart },
 };
 
 /**
@@ -95,6 +104,7 @@ export function StageWorkspace({
   appointmentAccount,
   preparation,
   mockInterviewDaysUntil,
+  reservationDocuments,
 }: {
   readonly status: WorkspaceStatus;
   readonly documents: readonly CustomerDocument[];
@@ -112,6 +122,9 @@ export function StageWorkspace({
     readonly appointmentNotified: boolean;
     readonly mockInterviewAt: string | null;
     readonly mockInterviewDone: boolean;
+    readonly reservationsNotified: boolean;
+    readonly appointmentDayNotified: boolean;
+    readonly staffDocuments: readonly { readonly id: string; readonly kind: StaffDocumentKind }[];
     readonly firstName: string;
     readonly lastName: string;
     readonly phoneE164: string;
@@ -126,6 +139,8 @@ export function StageWorkspace({
   } | null;
   /** D-192: Prova gününe kalan gün (Europe/Istanbul; sunucuda); diğer aşamalarda `null`. */
   readonly mockInterviewDaysUntil: number | null;
+  /** D-195: Rezervasyonlar aşamasının dört belgesi (adım sırasıyla). */
+  readonly reservationDocuments: readonly ReservationDocument[];
 }) {
   const uploaded = documents.flatMap((document) => {
     const file = activeFiles.get(document.id);
@@ -187,9 +202,29 @@ export function StageWorkspace({
       ) : null}
 
       {status === "RESERVATIONS" ? (
-        <p className="text-sm text-subtle-foreground" data-testid="reservations">
-          Bu aşamanın içeriği yakında eklenecek.
-        </p>
+        <ReservationsPanel
+          applicationId={application.id}
+          version={application.version}
+          notified={application.reservationsNotified}
+          customer={application}
+          documents={reservationDocuments}
+        />
+      ) : null}
+
+      {status === "APPOINTMENT_DAY" ? (
+        <AppointmentDayPanel
+          items={buildAppointmentDayChecklist({
+            customerDocuments: documents,
+            staffDocuments: application.staffDocuments,
+            activeFiles,
+          })}
+          applicationId={application.id}
+          version={application.version}
+          notified={application.appointmentDayNotified}
+          customer={application}
+          appointmentAt={application.appointmentAt}
+          consulate={application.appointmentConsulate}
+        />
       ) : null}
 
       {status === "MOCK_INTERVIEW" &&

@@ -320,7 +320,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
     });
     // Randevu Hesabı'nda onay belgesi artık değiştirilemez; çıkış yalnızca iptal (henüz tanımlı değil).
     await expect(upload(staffActor(), confirmation!)).rejects.toThrow("NOT_ALLOWED");
-    expect(await transition(app.applicationId, "START_PROCESSING")).toMatchObject({
+    expect(await transition(app.applicationId, "COMPLETE_VISA_FEE")).toMatchObject({
       ok: false,
       error: { code: "NOT_ALLOWED" },
     });
