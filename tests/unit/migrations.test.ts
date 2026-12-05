@@ -48,6 +48,15 @@ describe("migration dosyaları", () => {
       // OD-37: statü CHECK'leri VISA_FEE ile genişletildi, APPOINTMENT yeniden adlandırıldı — aynı migration'da eklenir.
       "0017_visa_fee.sql":
         /ALTER TABLE "applications" DROP CONSTRAINT "(applications_status_check|applications_cancelled_from_status_check)";/g,
+      // D-177: statü CHECK'leri APPOINTMENT_DATE ile genişletildi — aynı migration'da yeniden eklenir.
+      "0018_appointment_date.sql":
+        /ALTER TABLE "applications" DROP CONSTRAINT "(applications_status_check|applications_cancelled_from_status_check)";/g,
+      // D-185: statü CHECK'leri APPOINTMENT_BOOKING ile genişletildi — aynı migration'da yeniden eklenir.
+      "0021_appointment_booking.sql":
+        /ALTER TABLE "applications" DROP CONSTRAINT "(applications_status_check|applications_cancelled_from_status_check)";/g,
+      // D-189: statü CHECK'leri PREPARATION_PLANNING ile genişletildi — aynı migration'da yeniden eklenir.
+      "0023_preparation_planning.sql":
+        /ALTER TABLE "applications" DROP CONSTRAINT "(applications_status_check|applications_cancelled_from_status_check)";/g,
       "0013_remove_service_tables.sql":
         /(ALTER TABLE "applications" DROP CONSTRAINT "applications_service_id_services_id_fk";|ALTER TABLE "application_document_requirements" DROP CONSTRAINT "app_doc_reqs_source_requirement_fk";|DROP INDEX "applications_service_created_at_idx";|ALTER TABLE "applications" DROP COLUMN "service_id";|ALTER TABLE "application_document_requirements" DROP COLUMN "source_requirement_id";|DROP TABLE "service_document_requirements";|DROP TABLE "services";|ALTER TABLE "audit_logs" DROP CONSTRAINT "audit_logs_metadata_check";)/g,
       // OD-32: ayrıntılı işlem kaydı (audit) tutulmaz — Product Owner kararıyla tablo kaldırılır (CASCADE yok).

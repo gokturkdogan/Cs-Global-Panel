@@ -16,6 +16,14 @@ export const TRANSITION_ACTION_LABELS: Record<Exclude<TransitionCode, "CREATE">,
   REVERT_FOR_REVISION: "Evrak Düzeltmesi İste",
   COMPLETE_DS160: "Randevu Hesabı Aşamasına Geç",
   COMPLETE_APPOINTMENT_ACCOUNT: "Vize Harcı Aşamasına Geç",
+  REVERT_TO_DS160: "DS-160 Aşamasına Geri Al",
+  COMPLETE_VISA_FEE: "Randevu Tarihi Aşamasına Geç",
+  REVERT_TO_APPOINTMENT_ACCOUNT: "Randevu Hesabı Aşamasına Geri Al",
+  COMPLETE_APPOINTMENT_DATE: "Randevu Alma Aşamasına Geç",
+  REVERT_TO_VISA_FEE: "Vize Harcı Aşamasına Geri Al",
+  REVERT_TO_APPOINTMENT_DATE: "Randevu Tarihi Aşamasına Geri Al",
+  COMPLETE_APPOINTMENT_BOOKING: "Hazırlık Planlaması Aşamasına Geç",
+  REVERT_TO_APPOINTMENT_BOOKING: "Randevu Alma Aşamasına Geri Al",
 };
 
 /** Onay penceresi açıklamaları. */
@@ -42,4 +50,17 @@ export const TRANSITION_CONFIRM: Record<Exclude<TransitionCode, "CREATE">, strin
     "DS-160 tamamlandı olarak işaretlenir ve başvuru 'Randevu Hesabı' aşamasına geçer. Onay belgesi müşteri panelinde görünür.",
   COMPLETE_APPOINTMENT_ACCOUNT:
     "Müşteri adına randevu hesabının oluşturulduğunu onaylıyorsunuz. Başvuru 'Vize Harcı' aşamasına geçer.",
+  REVERT_TO_DS160: "Başvuru 'DS-160' aşamasına geri alınır. Onay belgesi ve veriler korunur.",
+  COMPLETE_VISA_FEE: "Vize harcı ödemesi tamamlandı. Başvuru 'Randevu Tarihi' aşamasına geçer.",
+  REVERT_TO_APPOINTMENT_ACCOUNT:
+    "Başvuru 'Randevu Hesabı' aşamasına geri alınır. Hesap bilgileri ve vize harcı durumu korunur.",
+  COMPLETE_APPOINTMENT_DATE:
+    "Danışanın uygun tarihleri alındı. Başvuru 'Randevu Alma' aşamasına geçer.",
+  REVERT_TO_VISA_FEE: "Başvuru 'Vize Harcı' aşamasına geri alınır. Kayıtlı tarihler korunur.",
+  REVERT_TO_APPOINTMENT_DATE:
+    "Başvuru 'Randevu Tarihi' aşamasına geri alınır. Randevu bilgileri ve onay belgesi korunur.",
+  COMPLETE_APPOINTMENT_BOOKING:
+    "Randevu alındı ve müşteri bilgilendirildi. Başvuru 'Hazırlık Planlaması' aşamasına geçer.",
+  REVERT_TO_APPOINTMENT_BOOKING:
+    "Başvuru 'Randevu Alma' aşamasına geri alınır. Randevu ve mülakat provası bilgileri korunur.",
 };

@@ -2,6 +2,44 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [Hazırlık Planlaması — D-189; Randevu Alma sadeleştirme — D-188] — 2026-12-05
+- Randevu Alma'da "Hazırlık Planlaması Aşamasına Geç" (randevu kayıtlı + müşteri bilgilendirildi olmalı).
+- Yeni **Hazırlık Planlaması** aşaması: randevuya 10 günden fazla varsa bilgilendirme ve yalnızca geri alma; 10 gün kala danışanı arama + mülakat provası günü/saati (bugünden sonra, randevudan en az 2 gün önce). Süreç göstergesi 11 aşama. Migration 0023.
+
+## [Randevu bilgilendirmesi — D-186 / D-187] — 2026-12-05
+- Randevu Alma'da sağ panel "Randevu bilgileri": hesap bilgileri, tercih edilen tarihler, alınan randevu.
+- Randevu girildikten sonra WhatsApp ile müşteriyi bilgilendirme modalı (düzenlenebilir mesaj, kopyala / WhatsApp ile gönder) ve "Müşteri bilgilendirildi" işareti. Migration 0022.
+
+## [Randevu Alma aşaması — D-185] — 2026-12-05
+- Randevu Tarihi'nde "Randevu Alma Aşamasına Geç" (3 uygun tarih kayıtlı olmalı) ve "Vize Harcı Aşamasına Geri Al"; Randevu Alma'da "Randevu Tarihi Aşamasına Geri Al".
+- Yeni **Randevu Alma** aşaması: randevu sistemi bağlantısı ve danışanın tarihleri; modalda randevu günü + saati, konsolosluk ve randevu onay belgesi (PDF). Süreç göstergesi 10 aşama. Migration 0021.
+
+## [Randevu Tarihi: uygun tarihler — D-184; alt statü rozetleri — D-183] — 2026-12-05
+- Randevu Tarihi aşamasında danışanı arama bloğu ve 3 uygun tarihin seçildiği modal (tarih seçici). Migration 0020.
+- Vize Harcı alt statüsü süreç göstergesinde renk + kısa rozet, başvuru listesinde statü rozetinin yanında.
+
+## [Randevu hesabı gizli alanları ve geçiş şartı — D-180] — 2026-12-05
+- Şifre ve güvenlik cevapları sayfa yanıtında hiç yer almaz; her yerde maskeli. "Göster" yalnızca o alanı sunucudan ister, 5 sn sonra yeniden maskelenir. Düzenlemede gizli alanlar boş gelir (boş bırakılırsa korunur).
+- Randevu hesabı bilgileri kaydedilmeden "Vize Harcı Aşamasına Geç" yapılamaz.
+
+## [Randevu hesabı bilgileri ve Vize Harcı geri alma — D-178 / D-179] — 2026-12-05
+- Randevu Hesabı aşamasında müşteri adına oluşturulan hesabın bilgileri formu (kullanıcı adı, şifre, e-posta, ad, soyad, 3 güvenlik sorusu/cevabı); sonraki aşamalarda salt görüntüleme. Şifre ve cevaplar şifreli saklanır, ekranda maskeli. Migration 0019.
+- Vize Harcı aşamasında "Randevu Hesabı Aşamasına Geri Al" butonu.
+
+## [Vize Harcı ekranı ve Randevu Tarihi aşaması — D-177] — 2026-12-05
+- Vize Harcı ekranında danışanın telefonu (tıklanınca arama), arama talimatı ve ödeme alt statüsü: Danışana ulaşılamadı / Ödeme bekleniyor / Ödeme tamamlandı.
+- "Ödeme tamamlandı" işaretlenmeden "Randevu Tarihi Aşamasına Geç" yapılamaz. Yeni **Randevu Tarihi** aşaması (içeriği sonra). Süreç göstergesi 9 aşama. Migration 0018.
+
+## [Randevu Hesabı'ndan DS-160'a geri alma — D-176] — 2026-12-05
+- Randevu Hesabı aşamasında "DS-160 Aşamasına Geri Al" butonu (yeni geçiş T15 `REVERT_TO_DS160`); onay belgesi ve dosyası korunur.
+
+## [DS-160 onay belgesi modalda — D-175] — 2026-12-04
+- DS-160 sonrası aşamalarda onay belgesi çalışma alanının altında gösterilmez; "Müşteriye ait evraklar" modalında listelenir.
+
+## [DS-160 onay belgesi compact satır — D-174] — 2026-12-04
+- Onay belgesi tek satır: dosya adı + "Değiştir" + "Kaldır"; yükleme bildirimleri toast'ta.
+- Personel onay belgesini DS-160 aşamasında kaldırabilir (müşteri hiçbir zaman).
+
 ## [Header ve konum yolu kaldırıldı — OD-39 / D-173] — 2026-12-04
 - Şirket panelinde hiçbir sayfada ayrı üst bar (header) veya "Panel > Başvurular" konum yolu yok; içerik doğrudan başlar.
 - Hesap menüsü ve "Çıkış Yap" yalnızca sidebar'da; mobilde menü düğmesi sayfa içeriğinin en üstünde (gezinme işlevi korunur).

@@ -12,6 +12,9 @@ export const PROCESS_STEPS = [
   "DS-160",
   "Randevu Hesabı",
   "Vize Harcı",
+  "Randevu Tarihi",
+  "Randevu Alma",
+  "Hazırlık Planlaması",
   "Başvuru İşlemleri",
   "Süreç Tamamlandı",
 ] as const;
@@ -36,8 +39,11 @@ const STEP_MAP = {
   DS160: { done: 3, current: 4 },
   APPOINTMENT_ACCOUNT: { done: 4, current: 5 },
   VISA_FEE: { done: 5, current: 6 },
-  IN_PROCESS: { done: 6, current: 7 },
-  COMPLETED: { done: 8, current: null },
+  APPOINTMENT_DATE: { done: 6, current: 7 },
+  APPOINTMENT_BOOKING: { done: 7, current: 8 },
+  PREPARATION_PLANNING: { done: 8, current: 9 },
+  IN_PROCESS: { done: 9, current: 10 },
+  COMPLETED: { done: 11, current: null },
   CANCELLED: null,
 } as const satisfies Record<ApplicationStatus, { done: number; current: number | null } | null>;
 
@@ -66,6 +72,10 @@ export const CUSTOMER_STATUS_MESSAGE = {
   APPOINTMENT_ACCOUNT:
     "DS-160 formunuz tamamlandı. Randevu hesabınız danışmanlarımız tarafından oluşturuluyor.",
   VISA_FEE: "Randevu hesabınız oluşturuldu. Başvurunuz vize harcı aşamasında.",
+  APPOINTMENT_DATE: "Vize harcı ödemeniz alındı. Başvurunuz randevu tarihi aşamasında.",
+  APPOINTMENT_BOOKING: "Uygun tarihleriniz alındı. Randevunuz danışmanlarımız tarafından alınıyor.",
+  PREPARATION_PLANNING:
+    "Randevunuz alındı. Mülakat hazırlığınız danışmanlarımız tarafından planlanıyor.",
   IN_PROCESS: "Başvuru işlemleriniz CS Global tarafından yürütülüyor.",
   COMPLETED: "CS Global danışmanlık süreciniz tamamlandı.",
   CANCELLED: "Bu başvuru iptal edilmiştir.",

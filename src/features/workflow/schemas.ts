@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import { WORKFLOW_TEXT_LIMITS } from "@/config/constants";
+import { VISA_FEE_STATUSES } from "@/config/statuses";
+import { compareDay, istanbulToday, parseYmd } from "@/components/ui/calendar-utils";
 import { messages } from "@/lib/messages";
 
 /**
@@ -64,6 +66,14 @@ export const STAFF_TRANSITION_CODES = [
   "REVERT_TO_REVIEW",
   "COMPLETE_DS160",
   "COMPLETE_APPOINTMENT_ACCOUNT",
+  "REVERT_TO_DS160",
+  "COMPLETE_VISA_FEE",
+  "REVERT_TO_APPOINTMENT_ACCOUNT",
+  "COMPLETE_APPOINTMENT_DATE",
+  "REVERT_TO_VISA_FEE",
+  "REVERT_TO_APPOINTMENT_DATE",
+  "COMPLETE_APPOINTMENT_BOOKING",
+  "REVERT_TO_APPOINTMENT_BOOKING",
 ] as const;
 
 export const transitionSchema = z
@@ -72,6 +82,60 @@ export const transitionSchema = z
     expectedVersion: version,
     code: z.enum(STAFF_TRANSITION_CODES),
   })
+  .strict();
+
+export const visaFeeStatusSchema = z
+  .object({
+    applicationId: id,
+    expectedVersion: version,
+    visaFeeStatus: z.enum(VISA_FEE_STATUSES),
+  })
+  .strict();
+
+/** D-184: kanonik `yyyy-mm-dd`, takvimde var olan gün, bugünden (Europe/Istanbul) önce değil. */
+const preferredDate = z
+  .string()
+  .refine((value) => parseYmd(value) !== null, messages.appointmentDates.invalid)
+  .refine((value) => {
+    const day = parseYmd(value);
+    return day === null || compareDay(day, istanbulToday()) >= 0;
+  }, messages.appointmentDates.past);
+
+export const preferredDatesSchema = z
+  .object({
+    applicationId: id,
+    expectedVersion: version,
+    dates: z.tuple([preferredDate, preferredDate, preferredDate]),
+  })
+  .strict()
+  .refine((value) => new Set(value.dates).size === 3, {
+    path: ["dates"],
+    message: messages.appointmentDates.distinct,
+  });
+
+/** D-185: alınan randevu — gün (bugün veya sonrası), saat `HH:mm` (Europe/Istanbul), konsolosluk. */
+export const appointmentBookingSchema = z
+  .object({
+    applicationId: id,
+    expectedVersion: version,
+    date: preferredDate,
+    time: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, messages.appointmentBooking.time),
+    consulate: plainText(1, 200, messages.appointmentBooking.consulate),
+  })
+  .strict();
+
+/** D-189: mülakat provası — gün aralığı sunucuda randevuya göre doğrulanır; burada biçim. */
+export const mockInterviewSchema = z
+  .object({
+    applicationId: id,
+    expectedVersion: version,
+    date: z.string().refine((value) => parseYmd(value) !== null, messages.appointmentDates.invalid),
+    time: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, messages.appointmentBooking.time),
+  })
+  .strict();
+
+export const appointmentNotifiedSchema = z
+  .object({ applicationId: id, expectedVersion: version, notified: z.boolean() })
   .strict();
 
 export const revertForRevisionSchema = z

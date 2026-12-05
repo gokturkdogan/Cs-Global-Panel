@@ -2,7 +2,12 @@ import "server-only";
 
 import { and, asc, desc, eq, isNull, or, sql, type SQL } from "drizzle-orm";
 
-import type { ApplicationStatus, DocumentStatus } from "@/config/statuses";
+import type {
+  ApplicationStatus,
+  DocumentStatus,
+  StaffDocumentKind,
+  VisaFeeStatus,
+} from "@/config/statuses";
 import { escapeLikePattern, normalizeSearchText } from "@/lib/search";
 import type { Database } from "@/server/db/client";
 import {
@@ -39,6 +44,8 @@ export type ApplicationListItem = {
   readonly customerName: string;
   readonly serviceName: string;
   readonly status: ApplicationStatus;
+  /** D-183: Vize Harcı alt statüsü (yalnızca personel listesi). */
+  readonly visaFeeStatus: VisaFeeStatus | null;
   readonly createdAt: string;
   /** Aktif bağlantının kimliği (gizli değildir; iptal/yenilemede eski onay kontrolü için). */
   readonly activeTokenId: string | null;
@@ -108,6 +115,7 @@ export async function listApplications(
       lastName: applications.customerLastName,
       serviceName: applications.serviceNameSnapshot,
       status: applications.status,
+      visaFeeStatus: applications.visaFeeStatus,
       createdAt: applications.createdAt,
       activeTokenId,
     })
@@ -124,6 +132,7 @@ export async function listApplications(
       customerName: `${row.firstName} ${row.lastName}`,
       serviceName: row.serviceName,
       status: row.status,
+      visaFeeStatus: row.status === "VISA_FEE" ? row.visaFeeStatus : null,
       createdAt: row.createdAt.toISOString(),
       activeTokenId: row.activeTokenId,
     })),
@@ -146,6 +155,17 @@ export type ApplicationDetail = {
   readonly phoneE164: string;
   readonly phoneDisplay: string;
   readonly email: string;
+  /** D-177: Vize Harcı alt statüsü (yalnızca personel arayüzü). */
+  readonly visaFeeStatus: VisaFeeStatus | null;
+  /** D-184: danışandan alınan 3 uygun randevu tarihi (`yyyy-mm-dd`). */
+  readonly preferredAppointmentDates: readonly string[] | null;
+  /** D-185: alınan randevu (ISO UTC) ve konsolosluk. */
+  readonly appointmentAt: string | null;
+  readonly appointmentConsulate: string | null;
+  /** D-187: müşteri randevu hakkında bilgilendirildi mi. */
+  readonly appointmentNotified: boolean;
+  /** D-189: mülakat provası zamanı (ISO UTC). */
+  readonly mockInterviewAt: string | null;
   readonly version: number;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -164,6 +184,7 @@ export type ApplicationDetail = {
   /** D-168: personelin yüklediği belgeler (ör. DS-160 onay belgesi); `requirements`'a girmez. */
   readonly staffDocuments: readonly {
     readonly id: string;
+    readonly kind: StaffDocumentKind;
     readonly title: string;
     readonly status: DocumentStatus;
     readonly version: number;
@@ -184,6 +205,12 @@ export async function getApplicationDetail(
       lastName: applications.customerLastName,
       phoneE164: applications.customerPhoneE164,
       email: applications.customerEmail,
+      visaFeeStatus: applications.visaFeeStatus,
+      preferredAppointmentDates: applications.preferredAppointmentDates,
+      appointmentAt: applications.appointmentAt,
+      appointmentConsulate: applications.appointmentConsulate,
+      appointmentNotifiedAt: applications.appointmentNotifiedAt,
+      mockInterviewAt: applications.mockInterviewAt,
       version: applications.version,
       createdAt: applications.createdAt,
       updatedAt: applications.updatedAt,
@@ -209,6 +236,7 @@ export async function getApplicationDetail(
         status: snapshots.status,
         version: snapshots.version,
         providedBy: snapshots.providedBy,
+        staffKind: snapshots.staffKind,
       })
       .from(snapshots)
       .where(eq(snapshots.applicationId, applicationId))
@@ -220,6 +248,9 @@ export async function getApplicationDetail(
   return {
     ...row,
     phoneDisplay: formatPhoneForDisplay(row.phoneE164),
+    appointmentAt: row.appointmentAt?.toISOString() ?? null,
+    appointmentNotified: row.appointmentNotifiedAt !== null,
+    mockInterviewAt: row.mockInterviewAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     activeLink: active ? { tokenId: active.id, createdAt: active.createdAt.toISOString() } : null,
@@ -236,9 +267,14 @@ export async function getApplicationDetail(
         version: item.version,
       })),
     staffDocuments: requirementRows
-      .filter((item) => item.providedBy === "STAFF")
+      .flatMap((item) =>
+        item.providedBy === "STAFF" && item.staffKind !== null
+          ? [{ ...item, kind: item.staffKind }]
+          : [],
+      )
       .map((item) => ({
         id: item.id,
+        kind: item.kind,
         title: item.title,
         status: item.status,
         version: item.version,

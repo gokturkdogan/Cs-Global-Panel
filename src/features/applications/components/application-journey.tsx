@@ -1,6 +1,9 @@
 import {
   Ban,
   BadgeCheck,
+  CalendarCheck,
+  CalendarClock,
+  CalendarCog,
   Check,
   ClipboardPen,
   FilePen,
@@ -13,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { TONE, type Tone } from "@/components/ui/tone";
 import type { ApplicationStatus } from "@/config/statuses";
 import { PROCESS_STEPS, processProgress } from "@/features/customer-portal/domain/progress";
 import { cn } from "@/lib/utils";
@@ -29,29 +33,30 @@ import { cn } from "@/lib/utils";
  */
 const STEP_ICONS = [
   FolderPlus,
-  Receipt,
   FileUp,
   FileSearch,
   ClipboardPen,
   UserRoundPlus,
   Receipt,
+  CalendarClock,
+  CalendarCheck,
+  CalendarCog,
   Stamp,
-  UserRoundPlus,
   BadgeCheck,
 ] as const satisfies readonly LucideIcon[];
 
 type Layout = "portal" | "staff";
 
-/** Yatay düzene geçiş (8 aşama): portal ve personel `md`; daha darda dikey liste. */
+/** Yatay düzene geçiş (11 aşama): portal ve personel `md`; daha darda dikey liste. */
 const HORIZONTAL = {
   portal: {
-    list: "md:grid-cols-8 md:gap-1",
+    list: "md:grid-cols-11 md:gap-1",
     item: "md:flex-col md:items-center md:gap-2 md:pb-0 md:text-center",
     vertical: "md:hidden",
     horizontal: "hidden md:block",
   },
   staff: {
-    list: "md:grid-cols-8 md:gap-1",
+    list: "md:grid-cols-11 md:gap-1",
     item: "md:flex-col md:items-center md:gap-2.5 md:pb-0 md:text-center",
     vertical: "md:hidden",
     horizontal: "hidden md:block",
@@ -112,12 +117,23 @@ export function journeySummary(status: ApplicationStatus): JourneySummary {
   };
 }
 
+/** D-183: Vize Harcı alt statüsü — aktif adımın ikon rengi ve altındaki küçük rozet (yalnızca personel). */
+export type JourneySubStatus = { readonly label: string; readonly tone: Tone };
+
+const SUB_STATUS_NODE: Partial<Record<Tone, string>> = {
+  warning: "bg-warning text-white",
+  info: "bg-info text-white",
+  success: "bg-success text-white",
+};
+
 export function JourneyTrack({
   status,
   layout,
+  subStatus,
 }: {
   readonly status: ApplicationStatus;
   readonly layout: Layout;
+  readonly subStatus?: JourneySubStatus | null;
 }) {
   const progress = processProgress(status);
   if (progress.kind === "cancelled") return null;
@@ -128,6 +144,7 @@ export function JourneyTrack({
       {progress.steps.map((step, index) => {
         const Icon = STEP_ICONS[index]!;
         const revisionHere = progress.revision && step.state === "current";
+        const sub = step.state === "current" ? (subStatus ?? null) : null;
         const previous = progress.steps[index - 1];
         const last = index === progress.steps.length - 1;
         const reached = step.state !== "upcoming";
@@ -178,7 +195,9 @@ export function JourneyTrack({
                 step.state === "current" &&
                   (revisionHere
                     ? "cs-step-warning bg-warning text-white"
-                    : "cs-step-current bg-primary text-primary-foreground"),
+                    : sub
+                      ? (SUB_STATUS_NODE[sub.tone] ?? "bg-primary text-primary-foreground")
+                      : "cs-step-current bg-primary text-primary-foreground"),
                 step.state === "upcoming" &&
                   "border-2 border-dashed border-border-strong bg-card text-subtle-foreground",
                 size.node,
@@ -202,6 +221,17 @@ export function JourneyTrack({
               >
                 {step.label}
               </span>
+              {sub ? (
+                <span
+                  className={cn(
+                    "mt-0.5 w-fit rounded-full px-1.5 text-[0.625rem] leading-4 font-medium whitespace-nowrap ring-1 ring-inset md:mx-auto",
+                    TONE[sub.tone].soft,
+                  )}
+                  data-testid="visa-fee-sub-status"
+                >
+                  {sub.label}
+                </span>
+              ) : null}
               {size.stateText ? (
                 <span
                   className={cn(
@@ -241,7 +271,7 @@ export function JourneyMeter({
   compact = false,
 }: {
   readonly status: ApplicationStatus;
-  /** Personel detayı: yalnızca "N/8 aşama tamamlandı" + ince çubuk (D-164 ek 9). */
+  /** Personel detayı: yalnızca "N/11 aşama tamamlandı" + ince çubuk (D-164 ek 9). */
   readonly compact?: boolean;
 }) {
   const summary = journeySummary(status);

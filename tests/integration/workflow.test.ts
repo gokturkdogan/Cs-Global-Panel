@@ -7,6 +7,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import type { VisaFeeStatus } from "@/config/statuses";
 import { getCustomerPortalView } from "@/features/customer-portal/queries";
 import { openDocumentFile, uploadDocumentFile, type FileActor } from "@/features/documents/service";
 import * as workflow from "@/features/workflow/service";
@@ -312,6 +313,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       error: { code: "NOT_ALLOWED" },
     });
     await upload(staffActor(employee), confirmation!);
+    const reuploadedConfirmationFile = (await activeFile(confirmation!))!;
     expect(await transition(app.applicationId, "COMPLETE_DS160", employee)).toMatchObject({
       ok: true,
       data: { status: "APPOINTMENT_ACCOUNT" },
@@ -337,12 +339,86 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       error: { code: "NOT_ALLOWED" },
     });
     expect(await staffDocIds(app.applicationId)).toEqual([confirmation]); // tekrar oluşturulmaz
-    // OD-37: hesap oluşturulunca personel Vize Harcı'na geçirir; oradan çıkış henüz yok (iptal hariç).
+    // D-176: Randevu Hesabı'ndan DS-160'a geri alınabilir; onay belgesi ve dosyası korunur.
+    expect(await transition(app.applicationId, "REVERT_TO_DS160", employee)).toMatchObject({
+      ok: true,
+      data: { status: "DS160" },
+    });
+    expect(await staffDocIds(app.applicationId)).toEqual([confirmation]); // tekrar oluşturulmaz
+    expect(await activeFile(confirmation!)).toBe(reuploadedConfirmationFile);
+    expect(await transition(app.applicationId, "REVERT_TO_DS160")).toMatchObject({
+      ok: false,
+      error: { code: "NOT_ALLOWED" },
+    });
+    expect(await transition(app.applicationId, "COMPLETE_DS160", employee)).toMatchObject({
+      ok: true,
+      data: { status: "APPOINTMENT_ACCOUNT" },
+    });
+    // D-177: Vize Harcı alt statüsü yalnızca VISA_FEE'de yazılır.
+    const visaFee = async (visaFeeStatus: VisaFeeStatus) =>
+      workflow.setVisaFeeStatus(
+        db,
+        { userId: employee },
+        {
+          applicationId: app.applicationId,
+          expectedVersion: (await appState(app.applicationId)).version,
+          visaFeeStatus,
+        },
+      );
+    expect(await visaFee("PAYMENT_PENDING")).toMatchObject({
+      ok: false,
+      error: { code: "NOT_ALLOWED" },
+    });
+    // D-180: randevu hesabı bilgileri kaydedilmeden Vize Harcı'na geçilemez.
+    expect(await transition(app.applicationId, "COMPLETE_APPOINTMENT_ACCOUNT")).toMatchObject({
+      ok: false,
+      error: { code: "NOT_ALLOWED" },
+    });
+    await owner.query(
+      `INSERT INTO application_appointment_accounts (application_id, username, email, given_name, surname,
+         security_question_1, security_question_2, security_question_3, secrets_ciphertext, updated_by_user_id)
+       VALUES ($1, 'test-user', 'test@example.com', 'Test', 'Kullanici', 'S1', 'S2', 'S3', 'v1:k1:aa:bb:cc', $2)`,
+      [app.applicationId, employee],
+    );
+    // OD-37: hesap oluşturulunca personel Vize Harcı'na geçirir.
     expect(await transition(app.applicationId, "COMPLETE_APPOINTMENT_ACCOUNT")).toMatchObject({
       ok: true,
       data: { status: "VISA_FEE" },
     });
     expect(await transition(app.applicationId, "COMPLETE_APPOINTMENT_ACCOUNT")).toMatchObject({
+      ok: false,
+      error: { code: "NOT_ALLOWED" },
+    });
+    // D-177: "Ödeme tamamlandı" işaretlenmeden Randevu Tarihi'ne geçilemez; eski sürümle yazım reddedilir.
+    expect(await transition(app.applicationId, "COMPLETE_VISA_FEE")).toMatchObject({
+      ok: false,
+      error: { code: "NOT_ALLOWED" },
+    });
+    expect(await visaFee("CUSTOMER_UNREACHABLE")).toMatchObject({
+      ok: true,
+      data: { visaFeeStatus: "CUSTOMER_UNREACHABLE" },
+    });
+    expect(
+      await workflow.setVisaFeeStatus(
+        db,
+        { userId: employee },
+        {
+          applicationId: app.applicationId,
+          expectedVersion: (await appState(app.applicationId)).version - 1,
+          visaFeeStatus: "PAYMENT_COMPLETED",
+        },
+      ),
+    ).toMatchObject({ ok: false, error: { code: "CONFLICT" } });
+    expect(await transition(app.applicationId, "COMPLETE_VISA_FEE")).toMatchObject({
+      ok: false,
+      error: { code: "NOT_ALLOWED" },
+    });
+    expect(await visaFee("PAYMENT_COMPLETED")).toMatchObject({ ok: true });
+    expect(await transition(app.applicationId, "COMPLETE_VISA_FEE")).toMatchObject({
+      ok: true,
+      data: { status: "APPOINTMENT_DATE" },
+    });
+    expect(await visaFee("PAYMENT_PENDING")).toMatchObject({
       ok: false,
       error: { code: "NOT_ALLOWED" },
     });
@@ -363,7 +439,7 @@ describe.runIf(isIsolatedTestDatabase())(`iş akışı — ${ISOLATION_SKIP_REAS
       "SELECT status, cancelled_from_status FROM applications WHERE id = $1",
       [app.applicationId],
     );
-    expect(row.rows[0]).toEqual({ status: "VISA_FEE", cancelled_from_status: null });
+    expect(row.rows[0]).toEqual({ status: "APPOINTMENT_DATE", cancelled_from_status: null });
   });
 
   it("personel müşteri adına gönderir; eksik evrakı atlayamaz", async () => {

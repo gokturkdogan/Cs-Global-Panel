@@ -1,5 +1,5 @@
 import type { Tone } from "@/components/ui/tone";
-import type { ApplicationStatus } from "@/config/statuses";
+import type { ApplicationStatus, VisaFeeStatus } from "@/config/statuses";
 
 /**
  * Başvuru statüsü → personel arayüzü etiketi ve görsel ton (STATE_TRANSITIONS §1, DESIGN_SYSTEM §1.2).
@@ -18,6 +18,9 @@ export const APPLICATION_STATUS_PRESENTATION = {
   DS160: { label: "DS-160", tone: "processing" },
   APPOINTMENT_ACCOUNT: { label: "Randevu Hesabı", tone: "info" },
   VISA_FEE: { label: "Vize Harcı", tone: "processing" },
+  APPOINTMENT_DATE: { label: "Randevu Tarihi", tone: "info" },
+  APPOINTMENT_BOOKING: { label: "Randevu Alma", tone: "processing" },
+  PREPARATION_PLANNING: { label: "Hazırlık Planlaması", tone: "info" },
   IN_PROCESS: { label: "Başvuru İşlemde", tone: "processing" },
   COMPLETED: { label: "Süreç Tamamlandı", tone: "success" },
   CANCELLED: { label: "İptal Edildi", tone: "destructive" },
@@ -39,8 +42,22 @@ export const APPLICATION_STATUS_STAFF_HINT = {
   DS160: "Evraklar onaylandı. DS-160 formunu CEAC üzerinden doldurun ve onay belgesini yükleyin.",
   APPOINTMENT_ACCOUNT:
     "DS-160 tamamlandı. Müşteri adına randevu sisteminde hesap oluşturun, ardından Vize Harcı aşamasına geçin.",
-  VISA_FEE: "Randevu hesabı oluşturuldu; başvuru vize harcı aşamasında.",
+  VISA_FEE:
+    "Danışanı arayıp vize harcı ücretini bildirin ve ödeme isteyin; ödeme tamamlanınca Randevu Tarihi aşamasına geçin.",
+  APPOINTMENT_DATE:
+    "Danışanı arayıp uygun olduğu en az 3 tarihi alın ve kaydedin; ardından Randevu Alma aşamasına geçin.",
+  APPOINTMENT_BOOKING:
+    "Danışanın tarihlerine uygun randevuyu usvisascheduling.com'dan alın; randevu bilgilerini ve onay belgesini kaydedin.",
+  PREPARATION_PLANNING:
+    "Randevuya 10 gün kala danışanı arayıp mülakat provası için tarih ve saat belirleyin ve kaydedin.",
   IN_PROCESS: "Başvuru işlemleri CS Global tarafından yürütülüyor.",
   COMPLETED: "Danışmanlık süreci tamamlandı; panel salt okunur.",
   CANCELLED: "Başvuru iptal edildi; panel salt okunur. Gerekirse gerekçeyle yeniden açılabilir.",
 } as const satisfies Record<ApplicationStatus, string>;
+
+/** D-177: Vize Harcı alt statüleri — personel arayüzü etiketi ve tonu. */
+export const VISA_FEE_STATUS_PRESENTATION = {
+  CUSTOMER_UNREACHABLE: { label: "Danışana ulaşılamadı", short: "Ulaşılamadı", tone: "warning" },
+  PAYMENT_PENDING: { label: "Ödeme bekleniyor", short: "Bekleniyor", tone: "info" },
+  PAYMENT_COMPLETED: { label: "Ödeme tamamlandı", short: "Ödendi", tone: "success" },
+} as const satisfies Record<VisaFeeStatus, StatusPresentation & { readonly short: string }>;

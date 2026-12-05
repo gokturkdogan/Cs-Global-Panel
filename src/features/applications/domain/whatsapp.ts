@@ -32,6 +32,33 @@ export function buildWhatsAppMessage(input: WhatsAppMessageInput): string {
   ].join("\n");
 }
 
+/** D-187: alınan randevu bilgilendirmesi — öneri metin; personel modalda düzenleyebilir. */
+export function buildAppointmentMessage(input: {
+  readonly firstName: string;
+  readonly lastName: string;
+  /** Europe/Istanbul gösterimi (ör. "12 Ocak 2027 Salı 10:30"). */
+  readonly appointmentLabel: string;
+  readonly consulate: string;
+  readonly hasConfirmation: boolean;
+}): string {
+  return [
+    `Sayın ${input.firstName} ${input.lastName},`,
+    "",
+    "ABD vize başvurunuz için randevunuz alınmıştır.",
+    "",
+    `Tarih ve saat: ${input.appointmentLabel}`,
+    `Yer: ${input.consulate}`,
+    ...(input.hasConfirmation
+      ? ["", "Randevu onay belgenizi başvuru panelinizden indirebilirsiniz."]
+      : []),
+    "",
+    "Herhangi bir sorunuz olursa bize bu numaradan ulaşabilirsiniz.",
+    "",
+    "Saygılarımızla,",
+    "CS Global",
+  ].join("\n");
+}
+
 export function buildWhatsAppUrl(phoneE164: string, message: string): string {
   if (!/^\+[1-9][0-9]{7,14}$/.test(phoneE164)) throw new Error("Geçersiz telefon numarası");
   return `${WHATSAPP_BASE_URL}${phoneE164.slice(1)}?text=${encodeURIComponent(message)}`;

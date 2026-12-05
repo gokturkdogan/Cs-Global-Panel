@@ -1,6 +1,6 @@
-import type { ApplicationStatus, DocumentProvider, DocumentStatus } from "@/config/statuses";
+import type { ApplicationStatus, DocumentSource, DocumentStatus } from "@/config/statuses";
 
-import type { UploadActor } from "./upload-rules";
+import { STAFF_DOCUMENT_STAGE, type UploadActor } from "./upload-rules";
 
 /**
  * Evrak inceleme ve kaldırma kuralları (STATE_TRANSITIONS §2.2 D2, D4–D8; BR-44, BR-55…BR-58;
@@ -33,17 +33,21 @@ export function reviewTarget(
  * BR-44 "kaldır" (müşteri evrakı): `AWAITING_DOCUMENTS`'ta `UPLOADED`; `REVISION_REQUIRED`'da `UPLOADED`
  * ve `REVISION_REQUIRED` evrakların aktif dosyası. Müşteri ve personel aynı (personel `UNDER_REVIEW`'da
  * kaldıramaz — yalnızca yükler/değiştirir). `APPROVED`/`PENDING_REVIEW` hiçbir zaman kaldırılamaz.
- * D-174: personel belgesi (`provider === "STAFF"`, ör. DS-160 onay belgesi) yalnızca personel tarafından
- * ve yalnızca `DS160` aşamasında kaldırılabilir — yükleme/değiştirme ile aynı pencere (D-168).
+ * D-174/D-185: personel belgesi (ör. DS-160 / randevu onay belgesi) yalnızca personel tarafından ve
+ * yalnızca türünün aşamasında kaldırılabilir — yükleme/değiştirme ile aynı pencere.
  */
 export function canRemoveFile(
   actor: UploadActor,
   applicationStatus: ApplicationStatus,
   documentStatus: DocumentStatus,
-  provider: DocumentProvider,
+  source: DocumentSource,
 ): boolean {
-  if (provider === "STAFF") {
-    return actor === "STAFF" && applicationStatus === "DS160" && documentStatus === "UPLOADED";
+  if (source !== "CUSTOMER") {
+    return (
+      actor === "STAFF" &&
+      applicationStatus === STAFF_DOCUMENT_STAGE[source] &&
+      documentStatus === "UPLOADED"
+    );
   }
   if (applicationStatus === "AWAITING_DOCUMENTS") return documentStatus === "UPLOADED";
   if (applicationStatus === "REVISION_REQUIRED") {

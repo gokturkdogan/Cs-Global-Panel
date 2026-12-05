@@ -141,7 +141,7 @@ export function ApplicationTable({ items }: { readonly items: readonly Applicati
                   </Link>
                 </td>
                 <td className={`${table.td} whitespace-nowrap`}>
-                  <ApplicationStatusBadge status={item.status} />
+                  <ApplicationStatusBadge status={item.status} visaFeeStatus={item.visaFeeStatus} />
                 </td>
                 <td className={`${table.td} whitespace-nowrap tabular-nums`}>
                   <time dateTime={item.createdAt} title={formatDateTime(item.createdAt)}>
@@ -211,7 +211,7 @@ export function ApplicationTable({ items }: { readonly items: readonly Applicati
                   <p className="min-w-0 text-sm font-semibold wrap-anywhere text-foreground">
                     {item.customerName}
                   </p>
-                  <ApplicationStatusBadge status={item.status} />
+                  <ApplicationStatusBadge status={item.status} visaFeeStatus={item.visaFeeStatus} />
                 </div>
                 <p className="text-xs wrap-anywhere text-subtle-foreground">{item.serviceName}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">

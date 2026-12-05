@@ -15,6 +15,11 @@ import {
   revertForRevisionSchema,
   reviewSchema,
   transitionSchema,
+  visaFeeStatusSchema,
+  preferredDatesSchema,
+  appointmentBookingSchema,
+  appointmentNotifiedSchema,
+  mockInterviewSchema,
 } from "./schemas";
 import * as workflow from "./service";
 
@@ -68,6 +73,51 @@ export async function transitionApplicationAction(input: unknown) {
   const parsed = transitionSchema.safeParse(input);
   if (!parsed.success) return validationFailure(fieldErrorsOf(parsed.error));
   const result = await workflow.transitionApplication(getDb(), staff, parsed.data);
+  if (result.ok) revalidate(parsed.data.applicationId);
+  return result;
+}
+
+export async function setVisaFeeStatusAction(input: unknown) {
+  const staff = await requireStaff();
+  const parsed = visaFeeStatusSchema.safeParse(input);
+  if (!parsed.success) return validationFailure(fieldErrorsOf(parsed.error));
+  const result = await workflow.setVisaFeeStatus(getDb(), staff, parsed.data);
+  if (result.ok) revalidate(parsed.data.applicationId);
+  return result;
+}
+
+export async function setPreferredAppointmentDatesAction(input: unknown) {
+  const staff = await requireStaff();
+  const parsed = preferredDatesSchema.safeParse(input);
+  if (!parsed.success) return validationFailure(fieldErrorsOf(parsed.error));
+  const result = await workflow.setPreferredAppointmentDates(getDb(), staff, parsed.data);
+  if (result.ok) revalidate(parsed.data.applicationId);
+  return result;
+}
+
+export async function setAppointmentBookingAction(input: unknown) {
+  const staff = await requireStaff();
+  const parsed = appointmentBookingSchema.safeParse(input);
+  if (!parsed.success) return validationFailure(fieldErrorsOf(parsed.error));
+  const result = await workflow.setAppointmentBooking(getDb(), staff, parsed.data);
+  if (result.ok) revalidate(parsed.data.applicationId);
+  return result;
+}
+
+export async function setAppointmentNotifiedAction(input: unknown) {
+  const staff = await requireStaff();
+  const parsed = appointmentNotifiedSchema.safeParse(input);
+  if (!parsed.success) return validationFailure(fieldErrorsOf(parsed.error));
+  const result = await workflow.setAppointmentNotified(getDb(), staff, parsed.data);
+  if (result.ok) revalidate(parsed.data.applicationId);
+  return result;
+}
+
+export async function setMockInterviewAction(input: unknown) {
+  const staff = await requireStaff();
+  const parsed = mockInterviewSchema.safeParse(input);
+  if (!parsed.success) return validationFailure(fieldErrorsOf(parsed.error));
+  const result = await workflow.setMockInterview(getDb(), staff, parsed.data);
   if (result.ok) revalidate(parsed.data.applicationId);
   return result;
 }

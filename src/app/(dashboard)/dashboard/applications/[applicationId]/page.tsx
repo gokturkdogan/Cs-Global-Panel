@@ -14,13 +14,17 @@ import {
 import { CustomerDocumentsDialog } from "@/features/applications/components/customer-documents-dialog";
 import { CustomerInfoCard } from "@/features/applications/components/customer-info-card";
 import { staffActions } from "@/features/applications/domain/application-status";
-import { APPLICATION_STATUS_PRESENTATION } from "@/features/applications/domain/status-labels";
+import {
+  APPLICATION_STATUS_PRESENTATION,
+  VISA_FEE_STATUS_PRESENTATION,
+} from "@/features/applications/domain/status-labels";
 import { getApplicationDetail, type ApplicationDetail } from "@/features/applications/queries";
 import { revealAccessLink } from "@/features/applications/service";
 import type { ApplicationStatus } from "@/config/statuses";
 import { DeletionProgressCard } from "@/features/deletion/components/deletion-progress-card";
 import { getDeletionProgress, type DeletionProgress } from "@/features/deletion/queries";
 import { StaffDocumentCard } from "@/features/documents/components/staff-document-card";
+import { STAFF_DOCUMENT_STAGE } from "@/features/documents/domain/upload-rules";
 import {
   UploadQueueProvider,
   UploadQueueSummary,
@@ -40,12 +44,23 @@ import { getActiveFiles } from "@/features/documents/queries";
 // InternalNotesSection şimdilik bu sayfada yok — bileşen, action ve sorgular korunur (ileride uygun alana eklenecek).
 import { WorkflowPanel } from "@/features/workflow/components/workflow-panel";
 import { getWorkflowDetail, type WorkflowDetail } from "@/features/workflow/queries";
+import { addDays, formatYmd } from "@/components/ui/calendar-utils";
+import {
+  istanbulDay,
+  PREPARATION_ACTIVE_DAYS,
+  preparationWindow,
+} from "@/features/applications/domain/preparation";
 import { messages } from "@/lib/messages";
 import { formatDate } from "@/lib/format";
 import { requireStaff } from "@/server/auth/staff";
 import { getDb } from "@/server/db/client";
 import { pgErrorCode } from "@/server/db/errors";
 import { getAccessTokenEnv, type AccessTokenEnv } from "@/server/env";
+import { AppointmentAccountPanel } from "@/features/appointment-account/components/appointment-account-card";
+import {
+  readAppointmentAccount,
+  type AppointmentAccountView,
+} from "@/features/appointment-account/service";
 
 export const metadata: Metadata = { title: "Başvuru Detayı | CS Global" };
 
@@ -62,6 +77,9 @@ const POST_REVIEW_STATUSES = [
   "DS160",
   "APPOINTMENT_ACCOUNT",
   "VISA_FEE",
+  "APPOINTMENT_DATE",
+  "APPOINTMENT_BOOKING",
+  "PREPARATION_PLANNING",
   "IN_PROCESS",
   "COMPLETED",
 ] as const satisfies readonly ApplicationStatus[];
@@ -78,6 +96,15 @@ function isPostReviewStatus(status: ApplicationStatus): boolean {
  * OD-34: aktif müşteri bağlantısı detayda sürekli görünür — sunucuda çözülür (salt okunur). Anahtar
  * yapılandırması eksik veya çözme başarısızsa sayfa çalışmaya devam eder (bağlantı yerine kısa bilgi).
  */
+/** D-178: randevu hesabı bilgileri Randevu Hesabı ve sonrasında okunur — gizli alanlar okunmaz (D-180). */
+const APPOINTMENT_ACCOUNT_STATUSES: readonly ApplicationStatus[] = [
+  "APPOINTMENT_ACCOUNT",
+  "VISA_FEE",
+  "APPOINTMENT_DATE",
+  "APPOINTMENT_BOOKING",
+  "PREPARATION_PLANNING",
+];
+
 async function readAccessLink(applicationId: string): Promise<string | null> {
   let env: AccessTokenEnv;
   try {
@@ -100,6 +127,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
 
   let deletion: DeletionProgress | null = null;
   let accessLink: string | null = null;
+  let appointmentAccount: AppointmentAccountView | null = null;
   try {
     application = await getApplicationDetail(getDb(), applicationId);
     if (application === null) {
@@ -109,6 +137,9 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
       activeFiles = await getActiveFiles(getDb(), applicationId);
       workflow = await getWorkflowDetail(getDb(), applicationId);
       if (application.activeLink !== null) accessLink = await readAccessLink(applicationId);
+      if (APPOINTMENT_ACCOUNT_STATUSES.includes(application.status)) {
+        appointmentAccount = await readAppointmentAccount(getDb(), applicationId);
+      }
     }
   } catch (error) {
     console.error("[applications] Detay okunamadı", { code: pgErrorCode(error) ?? "unknown" });
@@ -132,8 +163,24 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
   }
   if (application === null || workflow === null) notFound();
 
+  // D-189: Hazırlık Planlaması penceresi (Europe/Istanbul günü; sunucu yazımda yeniden hesaplar).
+  const preparation =
+    application.status === "PREPARATION_PLANNING" && application.appointmentAt !== null
+      ? (() => {
+          const appointmentDay = istanbulDay(new Date(application.appointmentAt));
+          return {
+            planning: preparationWindow(appointmentDay, istanbulDay(new Date())),
+            activationDay: formatYmd(addDays(appointmentDay, -PREPARATION_ACTIVE_DAYS)),
+          };
+        })()
+      : null;
   // İzinli aksiyonlar ve engeller aynı domain kurallarından (sunucu kilit altında yeniden doğrular).
-  const actions = staffActions(application.status, workflow.facts, workflow.context);
+  // D-189: aşama henüz aktif değilken panelde yalnızca geri alma gösterilir (Product Owner talimatı).
+  const allActions = staffActions(application.status, workflow.facts, workflow.context);
+  const actions =
+    preparation !== null && !preparation.planning.active
+      ? allActions.filter((action) => action.code === "REVERT_TO_APPOINTMENT_BOOKING")
+      : allActions;
   const approvedDocuments = workflow.facts
     .filter((fact) => fact.status === "APPROVED" && fact.activeFileId !== null)
     .map((fact) => ({
@@ -145,41 +192,26 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
   const statusPresentation = APPLICATION_STATUS_PRESENTATION[application.status];
   const customerName = `${application.firstName} ${application.lastName}`;
   const postReview = isPostReviewStatus(application.status);
-  // D-175: DS-160 onay belgesi, DS160 aşamasından sonra (StageWorkspace'te artık gösterilmez) müşteriye
-  // ait evraklar modalına taşınır — ayrı bir alan kaplamaz.
-  const confirmationDocument = application.staffDocuments[0] ?? null;
+  // D-175/D-185: personel belgeleri, kendi aşamaları dışında (çalışma alanında düzenlenmedikleri her
+  // statüde) müşteriye ait evraklar modalında listelenir — ayrı bir alan kaplamaz.
+  const withFile = (item: { readonly id: string; readonly title: string }) => {
+    const file = activeFiles.get(item.id);
+    return file === undefined
+      ? []
+      : [{ id: item.id, title: item.title, fileId: file.id, filename: file.filename }];
+  };
   const customerDocuments = postReview
     ? [
-        ...application.requirements.flatMap((requirement) => {
-          const file = activeFiles.get(requirement.id);
-          return file === undefined
-            ? []
-            : [
-                {
-                  id: requirement.id,
-                  title: requirement.title,
-                  fileId: file.id,
-                  filename: file.filename,
-                },
-              ];
-        }),
-        ...(application.status !== "DS160" && confirmationDocument !== null
-          ? (() => {
-              const file = activeFiles.get(confirmationDocument.id);
-              return file === undefined
-                ? []
-                : [
-                    {
-                      id: confirmationDocument.id,
-                      title: confirmationDocument.title,
-                      fileId: file.id,
-                      filename: file.filename,
-                    },
-                  ];
-            })()
-          : []),
+        ...application.requirements.flatMap(withFile),
+        ...application.staffDocuments
+          .filter((item) => STAFF_DOCUMENT_STAGE[item.kind] !== application.status)
+          .flatMap(withFile),
       ]
     : [];
+  const ds160Confirmation =
+    application.staffDocuments.find((item) => item.kind === "DS160_CONFIRMATION") ?? null;
+  const appointmentConfirmation =
+    application.staffDocuments.find((item) => item.kind === "APPOINTMENT_CONFIRMATION") ?? null;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
@@ -285,7 +317,18 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             ) : (
               <>
                 <JourneyMeter status={application.status} compact />
-                <JourneyTrack status={application.status} layout="staff" />
+                <JourneyTrack
+                  status={application.status}
+                  layout="staff"
+                  subStatus={
+                    application.status === "VISA_FEE" && application.visaFeeStatus !== null
+                      ? {
+                          label: VISA_FEE_STATUS_PRESENTATION[application.visaFeeStatus].short,
+                          tone: VISA_FEE_STATUS_PRESENTATION[application.visaFeeStatus].tone,
+                        }
+                      : null
+                  }
+                />
               </>
             )}
             {actions.length > 0 ? (
@@ -304,8 +347,12 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             <StageWorkspace
               status={application.status}
               documents={application.requirements}
-              confirmation={application.staffDocuments[0] ?? null}
+              confirmation={ds160Confirmation}
+              appointmentConfirmation={appointmentConfirmation}
               activeFiles={activeFiles}
+              application={application}
+              appointmentAccount={appointmentAccount}
+              preparation={preparation}
             />
           ) : postReview ? null : (
             <section
@@ -351,9 +398,28 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
         </div>
         <aside
           aria-label="Müşteri ve yönetim"
-          className="grid min-w-0 gap-6 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto xl:overscroll-contain xl:p-1 xl:-m-1"
+          className="grid min-w-0 gap-6 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto xl:overscroll-contain xl:p-1 xl:-m-1"
           data-testid="detail-side-panel"
         >
+          {application.status !== "APPOINTMENT_ACCOUNT" && appointmentAccount !== null ? (
+            <AppointmentAccountPanel
+              applicationId={application.id}
+              account={appointmentAccount}
+              details={
+                application.status === "APPOINTMENT_BOOKING" ||
+                application.status === "PREPARATION_PLANNING"
+                  ? {
+                      preferredDates: application.preferredAppointmentDates,
+                      appointmentAt: application.appointmentAt,
+                      consulate: application.appointmentConsulate,
+                      confirmationFile: appointmentConfirmation
+                        ? (activeFiles.get(appointmentConfirmation.id) ?? null)
+                        : null,
+                    }
+                  : null
+              }
+            />
+          ) : null}
           {postReview ? <CustomerDocumentsDialog documents={customerDocuments} /> : null}
           <CustomerInfoCard
             applicationId={application.id}

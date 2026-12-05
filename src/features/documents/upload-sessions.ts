@@ -280,12 +280,7 @@ export async function initUploadSession(
       if (!(await customerStillAllowed(tx, actor))) return fail("ACCESS_ENDED");
       const uploader = actor.kind === "CUSTOMER" ? "CUSTOMER" : "STAFF";
       if (
-        !canUploadDocument(
-          uploader,
-          target.applicationStatus,
-          target.documentStatus,
-          target.provider,
-        )
+        !canUploadDocument(uploader, target.applicationStatus, target.documentStatus, target.source)
       ) {
         return fail("NOT_ALLOWED");
       }

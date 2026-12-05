@@ -121,6 +121,7 @@ describe("modül sınırları ve güvenlik (statik)", () => {
     for (const file of [
       "src/features/internal-notes/actions.ts",
       "src/features/deletion/actions.ts",
+      "src/features/appointment-account/actions.ts",
     ]) {
       const text = readFileSync(file, "utf8");
       const exported = [...text.matchAll(/export async function (\w+)\([^)]*\) \{\n\s+(.+)\n/g)];

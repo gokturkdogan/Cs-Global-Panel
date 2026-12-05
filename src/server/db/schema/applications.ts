@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  date,
   index,
   integer,
   pgTable,
@@ -16,6 +17,7 @@ import {
   ACCESS_TOKEN_REVOKE_REASONS,
   APPLICATION_STATUSES,
   CANCELLABLE_STATUSES,
+  VISA_FEE_STATUSES,
 } from "../../../config/statuses";
 import { users } from "./auth";
 import { auditTimestamps, inList, timestamptz } from "./helpers";
@@ -60,6 +62,17 @@ export const applications = pgTable(
      * budur; yalnızca `CANCELLED` iken dolu, yeniden açılınca temizlenir. İstemciden alınmaz.
      */
     cancelledFromStatus: text("cancelled_from_status", { enum: APPLICATION_STATUSES }),
+    /** D-177: Vize Harcı alt statüsü (personel işaretler); yalnızca `VISA_FEE`'de değiştirilir. */
+    visaFeeStatus: text("visa_fee_status", { enum: VISA_FEE_STATUSES }),
+    /** D-184: Randevu Tarihi aşamasında danışandan alınan 3 uygun tarih (`yyyy-mm-dd`, sıralı tercih). */
+    preferredAppointmentDates: date("preferred_appointment_dates", { mode: "string" }).array(),
+    /** D-185: alınan randevunun zamanı (UTC; gösterim Europe/Istanbul) ve konsolosluk. */
+    appointmentAt: timestamptz("appointment_at"),
+    appointmentConsulate: text("appointment_consulate"),
+    /** D-187: müşteri alınan randevu hakkında bilgilendirildi (personel işaretler); randevu değişince sıfırlanır. */
+    appointmentNotifiedAt: timestamptz("appointment_notified_at"),
+    /** D-189: danışanla telefonda belirlenen mülakat provası zamanı (UTC; gösterim Europe/Istanbul). */
+    mockInterviewAt: timestamptz("mock_interview_at"),
     submittedAt: timestamptz("submitted_at"),
     createdByUserId: text("created_by_user_id")
       .notNull()
@@ -117,6 +130,18 @@ export const applications = pgTable(
     check(
       "applications_cancelled_from_status_check",
       sql`${t.cancelledFromStatus} IS NULL OR (${t.status} = 'CANCELLED' AND ${inList(t.cancelledFromStatus, CANCELLABLE_STATUSES)})`,
+    ),
+    check(
+      "applications_visa_fee_status_check",
+      sql`${t.visaFeeStatus} IS NULL OR ${inList(t.visaFeeStatus, VISA_FEE_STATUSES)}`,
+    ),
+    check(
+      "applications_preferred_dates_check",
+      sql`${t.preferredAppointmentDates} IS NULL OR cardinality(${t.preferredAppointmentDates}) = 3`,
+    ),
+    check(
+      "applications_appointment_check",
+      sql`(${t.appointmentAt} IS NULL) = (${t.appointmentConsulate} IS NULL) AND (${t.appointmentConsulate} IS NULL OR char_length(${t.appointmentConsulate}) BETWEEN 1 AND 200)`,
     ),
     check("applications_version_check", sql`${t.version} >= 1`),
     check(

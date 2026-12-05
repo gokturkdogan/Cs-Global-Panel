@@ -62,17 +62,27 @@ describe("yükleme izin matrisi (BR-44, D1/D7/D9)", () => {
     ).toBeNull();
   });
 
-  it("personel belgesi (D-168): yalnızca personel, yalnızca DS160'ta; müşteri hiçbir zaman", () => {
-    for (const app of APPLICATION_STATUSES) {
-      for (const doc of DOCUMENT_STATUSES) {
-        expect(canUploadDocument("CUSTOMER", app, doc, "STAFF")).toBe(false);
-        expect(canUploadDocument("STAFF", app, doc, "STAFF")).toBe(
-          app === "DS160" && (doc === "NOT_UPLOADED" || doc === "UPLOADED"),
-        );
+  it("personel belgesi (D-168/D-185): yalnızca personel, yalnızca türünün aşamasında; müşteri hiçbir zaman", () => {
+    const stages = { DS160_CONFIRMATION: "DS160", APPOINTMENT_CONFIRMATION: "APPOINTMENT_BOOKING" };
+    for (const [kind, stage] of Object.entries(stages) as [keyof typeof stages, string][]) {
+      for (const app of APPLICATION_STATUSES) {
+        for (const doc of DOCUMENT_STATUSES) {
+          expect(canUploadDocument("CUSTOMER", app, doc, kind)).toBe(false);
+          expect(canUploadDocument("STAFF", app, doc, kind)).toBe(
+            app === stage && (doc === "NOT_UPLOADED" || doc === "UPLOADED"),
+          );
+        }
       }
     }
-    expect(documentStatusAfterUpload("STAFF", "DS160", "NOT_UPLOADED", "STAFF")).toBe("UPLOADED");
-    expect(documentStatusAfterUpload("STAFF", "UNDER_REVIEW", "NOT_UPLOADED", "STAFF")).toBeNull();
+    expect(documentStatusAfterUpload("STAFF", "DS160", "NOT_UPLOADED", "DS160_CONFIRMATION")).toBe(
+      "UPLOADED",
+    );
+    expect(
+      documentStatusAfterUpload("STAFF", "DS160", "NOT_UPLOADED", "APPOINTMENT_CONFIRMATION"),
+    ).toBeNull();
+    expect(
+      documentStatusAfterUpload("STAFF", "UNDER_REVIEW", "NOT_UPLOADED", "DS160_CONFIRMATION"),
+    ).toBeNull();
   });
 });
 

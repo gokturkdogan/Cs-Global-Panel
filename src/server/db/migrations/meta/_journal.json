@@ -127,6 +127,48 @@
       "when": 1796390117957,
       "tag": "0017_visa_fee",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796451138298,
+      "tag": "0018_appointment_date",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796452864052,
+      "tag": "0019_appointment_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796455005110,
+      "tag": "0020_preferred_appointment_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796455606784,
+      "tag": "0021_appointment_booking",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796456450191,
+      "tag": "0022_appointment_notified",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796457159978,
+      "tag": "0023_preparation_planning",
+      "breakpoints": true
     }
   ]
 }

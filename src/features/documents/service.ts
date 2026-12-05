@@ -5,7 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { MAX_RANGE_CHUNK_BYTES, UPLOAD_PENDING_TTL_SECONDS } from "@/config/constants";
-import type { DocumentProvider, DocumentStatus, WriteAttemptOutcome } from "@/config/statuses";
+import type { DocumentSource, DocumentStatus, WriteAttemptOutcome } from "@/config/statuses";
 import type { Database } from "@/server/db/client";
 import { pgErrorCode } from "@/server/db/errors";
 import {
@@ -36,6 +36,7 @@ import {
 } from "./domain/byte-range";
 import {
   canUploadDocument,
+  documentSource,
   documentStatusAfterUpload,
   type UploadActor,
 } from "./domain/upload-rules";
@@ -169,7 +170,7 @@ type Target = {
   readonly applicationStatus: (typeof applications.$inferSelect)["status"];
   readonly deletionRequested: boolean;
   readonly documentStatus: DocumentStatus;
-  readonly provider: DocumentProvider;
+  readonly source: DocumentSource;
   readonly version: number;
 };
 
@@ -203,6 +204,7 @@ export async function readTarget(
       status: requirements.status,
       version: requirements.version,
       provider: requirements.providedBy,
+      staffKind: requirements.staffKind,
     })
     .from(requirements)
     .where(
@@ -216,7 +218,7 @@ export async function readTarget(
     applicationStatus: application.status,
     deletionRequested: application.deletionRequestedAt !== null,
     documentStatus: requirement.status,
-    provider: requirement.provider,
+    source: documentSource(requirement),
     version: requirement.version,
   };
 }
@@ -242,7 +244,7 @@ export async function precheckUpload(
       uploadActor(actor),
       target.applicationStatus,
       target.documentStatus,
-      target.provider,
+      target.source,
     )
   ) {
     return failure("NOT_ALLOWED");
@@ -344,7 +346,7 @@ async function reserve(
         uploadActor(actor),
         target.applicationStatus,
         target.documentStatus,
-        target.provider,
+        target.source,
       )
     ) {
       return failure("NOT_ALLOWED");
@@ -451,6 +453,7 @@ async function activate(
         status: requirements.status,
         version: requirements.version,
         provider: requirements.providedBy,
+        staffKind: requirements.staffKind,
       })
       .from(requirements)
       .where(
@@ -475,7 +478,7 @@ async function activate(
             uploadActor(actor),
             application.status,
             requirement.status,
-            requirement.provider,
+            documentSource(requirement),
           )
         : null;
     const stale =

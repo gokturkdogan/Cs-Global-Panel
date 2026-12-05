@@ -1,8 +1,24 @@
-import { ClipboardPen, ExternalLink, Receipt, UserRoundPlus, type LucideIcon } from "lucide-react";
+import {
+  CalendarCog,
+  CalendarCheck,
+  CalendarClock,
+  ClipboardPen,
+  ExternalLink,
+  Receipt,
+  UserRoundPlus,
+  type LucideIcon,
+} from "lucide-react";
 
-import type { ApplicationStatus } from "@/config/statuses";
+import type { ApplicationStatus, VisaFeeStatus } from "@/config/statuses";
 import { Ds160ConfirmationUpload } from "@/features/applications/components/ds160-confirmation-upload";
 import { TrainingVideoDialog } from "@/features/applications/components/training-video-dialog";
+import { PreparationPlanningPanel } from "@/features/applications/components/preparation-planning-panel";
+import type { PreparationWindow } from "@/features/applications/domain/preparation";
+import { AppointmentBookingPanel } from "@/features/applications/components/appointment-booking-panel";
+import { AppointmentDatePanel } from "@/features/applications/components/appointment-date-panel";
+import { VisaFeePanel } from "@/features/applications/components/visa-fee-panel";
+import { AppointmentAccountCard } from "@/features/appointment-account/components/appointment-account-card";
+import type { AppointmentAccountView } from "@/features/appointment-account/service";
 import { UploadQueueProvider } from "@/features/documents/components/upload-queue";
 import { UploadedFile } from "@/features/documents/components/uploaded-file";
 import type { StaffActiveFile } from "@/features/documents/queries";
@@ -26,6 +42,9 @@ export const STAGE_WORKSPACE_STATUSES = [
   "DS160",
   "APPOINTMENT_ACCOUNT",
   "VISA_FEE",
+  "APPOINTMENT_DATE",
+  "APPOINTMENT_BOOKING",
+  "PREPARATION_PLANNING",
 ] as const satisfies readonly ApplicationStatus[];
 type WorkspaceStatus = (typeof STAGE_WORKSPACE_STATUSES)[number];
 
@@ -37,6 +56,9 @@ const STAGE: Record<WorkspaceStatus, { readonly title: string; readonly icon: Lu
   DS160: { title: "DS-160 Başvuru Formu", icon: ClipboardPen },
   APPOINTMENT_ACCOUNT: { title: "Randevu Hesabı", icon: UserRoundPlus },
   VISA_FEE: { title: "Vize Harcı", icon: Receipt },
+  APPOINTMENT_DATE: { title: "Randevu Tarihi", icon: CalendarClock },
+  APPOINTMENT_BOOKING: { title: "Randevu Alma", icon: CalendarCheck },
+  PREPARATION_PLANNING: { title: "Hazırlık Planlaması", icon: CalendarCog },
 };
 
 /**
@@ -44,7 +66,11 @@ const STAGE: Record<WorkspaceStatus, { readonly title: string; readonly icon: Lu
  * - `DS160`: CEAC bağlantısı, müşterinin ön bilgi formu, DS-160 onay belgesi yükleme (PDF, mevcut
  *   doğrulamalı yükleme hattı).
  * - `APPOINTMENT_ACCOUNT`: müşteri adına hesap açılacak randevu sistemi bağlantısı.
- * - `VISA_FEE`: içerik sonra tanımlanacak.
+ * - `VISA_FEE` (D-177): danışanın telefonu, arama talimatı ve ödeme alt statüsü (`VisaFeePanel`).
+ * - `APPOINTMENT_DATE` (D-184): danışanı arama bloğu + 3 uygun tarihin girildiği modal.
+ * - `APPOINTMENT_BOOKING` (D-185): randevu sistemi yönergesi + randevu bilgileri/onay belgesi modalı.
+ * - `PREPARATION_PLANNING` (D-189): randevuya > 10 gün varsa bilgilendirme; ≤ 10 gün ise arama bloğu +
+ *   mülakat provası günü/saati modalı.
  * DS-160 onay belgesi yalnızca `DS160` aşamasında burada (yükleme/kaldırma/değiştirme); sonraki
  * aşamalarda (D-175) bu alanda gösterilmez — müşteriye ait evraklarla birlikte yan paneldeki kompakt
  * düğme + modala taşınır (`CustomerDocumentsDialog`, D-170). Müşteriye ait evraklar da artık bu alanda
@@ -55,12 +81,39 @@ export function StageWorkspace({
   status,
   documents,
   confirmation,
+  appointmentConfirmation,
   activeFiles,
+  application,
+  appointmentAccount,
+  preparation,
 }: {
   readonly status: WorkspaceStatus;
   readonly documents: readonly CustomerDocument[];
   readonly confirmation: StaffDocument | null;
+  /** D-185: Randevu Alma aşamasının personel belgesi (randevu onay belgesi). */
+  readonly appointmentConfirmation: StaffDocument | null;
   readonly activeFiles: ReadonlyMap<string, StaffActiveFile>;
+  readonly application: {
+    readonly id: string;
+    readonly version: number;
+    readonly visaFeeStatus: VisaFeeStatus | null;
+    readonly preferredAppointmentDates: readonly string[] | null;
+    readonly appointmentAt: string | null;
+    readonly appointmentConsulate: string | null;
+    readonly appointmentNotified: boolean;
+    readonly mockInterviewAt: string | null;
+    readonly firstName: string;
+    readonly lastName: string;
+    readonly phoneE164: string;
+    readonly phoneDisplay: string;
+  };
+  /** D-178: kayıtlı randevu hesabı (gizli alanlar hariç — D-180); yoksa `null`. */
+  readonly appointmentAccount: AppointmentAccountView | null;
+  /** D-189: Hazırlık Planlaması penceresi (sunucuda, Europe/Istanbul günüyle); diğer aşamalarda `null`. */
+  readonly preparation: {
+    readonly planning: PreparationWindow;
+    readonly activationDay: string;
+  } | null;
 }) {
   const uploaded = documents.flatMap((document) => {
     const file = activeFiles.get(document.id);
@@ -93,13 +146,73 @@ export function StageWorkspace({
       {status === "APPOINTMENT_ACCOUNT" ? (
         <div className="grid gap-2 rounded-xl bg-muted/50 p-3" data-testid="appointment-account">
           <p className="text-xs text-muted-foreground">
-            Müşteri adına randevu sisteminde (usvisascheduling.com) hesap oluşturun; ardından
-            &quot;Vize Harcı Aşamasına Geç&quot; ile ilerleyin.
+            Müşteri adına randevu sisteminde (usvisascheduling.com) hesap oluşturun, bilgilerini
+            aşağıya kaydedin; ardından &quot;Vize Harcı Aşamasına Geç&quot; ile ilerleyin.
           </p>
           <ExternalButton href={APPOINTMENT_SYSTEM_URL} testId="appointment-system-link">
             Randevu Sistemini Aç
           </ExternalButton>
         </div>
+      ) : null}
+
+      {status === "VISA_FEE" ? (
+        <VisaFeePanel
+          applicationId={application.id}
+          version={application.version}
+          status={application.visaFeeStatus}
+          phoneE164={application.phoneE164}
+          phoneDisplay={application.phoneDisplay}
+        />
+      ) : null}
+
+      {status === "APPOINTMENT_ACCOUNT" ? (
+        <AppointmentAccountCard
+          applicationId={application.id}
+          version={application.version}
+          editable={status === "APPOINTMENT_ACCOUNT"}
+          account={appointmentAccount}
+        />
+      ) : null}
+
+      {status === "PREPARATION_PLANNING" &&
+      preparation !== null &&
+      application.appointmentAt !== null ? (
+        <PreparationPlanningPanel
+          applicationId={application.id}
+          version={application.version}
+          appointmentAt={application.appointmentAt}
+          mockInterviewAt={application.mockInterviewAt}
+          planning={preparation.planning}
+          activationDay={preparation.activationDay}
+          phoneE164={application.phoneE164}
+          phoneDisplay={application.phoneDisplay}
+        />
+      ) : null}
+
+      {status === "APPOINTMENT_BOOKING" ? (
+        <AppointmentBookingPanel
+          applicationId={application.id}
+          version={application.version}
+          preferredDates={application.preferredAppointmentDates}
+          appointmentAt={application.appointmentAt}
+          consulate={application.appointmentConsulate}
+          notified={application.appointmentNotified}
+          customer={application}
+          confirmation={appointmentConfirmation}
+          confirmationFile={
+            appointmentConfirmation ? (activeFiles.get(appointmentConfirmation.id) ?? null) : null
+          }
+        />
+      ) : null}
+
+      {status === "APPOINTMENT_DATE" ? (
+        <AppointmentDatePanel
+          applicationId={application.id}
+          version={application.version}
+          phoneE164={application.phoneE164}
+          phoneDisplay={application.phoneDisplay}
+          dates={application.preferredAppointmentDates}
+        />
       ) : null}
 
       {status === "DS160" ? (

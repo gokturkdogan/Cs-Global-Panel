@@ -9,7 +9,9 @@ import type {
 import type { Database } from "@/server/db/client";
 import {
   applicationDocumentFiles as files,
+  applicationAppointmentAccounts as appointmentAccounts,
   applicationDocumentRequirements as requirements,
+  applications,
   documentComments as comments,
   users,
 } from "@/server/db/schema";
@@ -51,6 +53,7 @@ export async function getWorkflowDetail(
       isRequired: requirements.isRequired,
       status: requirements.status,
       providedBy: requirements.providedBy,
+      staffKind: requirements.staffKind,
     })
     .from(requirements)
     .where(eq(requirements.applicationId, applicationId))
@@ -82,11 +85,33 @@ export async function getWorkflowDetail(
   const activeByReq = new Map(
     fileRows.filter((f) => f.status === "ACTIVE").map((f) => [f.requirementId, f]),
   );
+  const [app] = await db
+    .select({
+      visaFeeStatus: applications.visaFeeStatus,
+      preferredAppointmentDates: applications.preferredAppointmentDates,
+      appointmentAt: applications.appointmentAt,
+      appointmentNotifiedAt: applications.appointmentNotifiedAt,
+    })
+    .from(applications)
+    .where(eq(applications.id, applicationId))
+    .limit(1);
   // Guard'lar yalnızca müşteri evraklarını değerlendirir; personel belgesi yalnızca `context`'e girer.
   const context: WorkflowContext = {
     ds160ConfirmationUploaded: reqRows.some(
-      (req) => req.providedBy === "STAFF" && activeByReq.has(req.id),
+      (req) => req.staffKind === "DS160_CONFIRMATION" && activeByReq.has(req.id),
     ),
+    visaFeePaid: app?.visaFeeStatus === "PAYMENT_COMPLETED",
+    preferredDatesSaved: app?.preferredAppointmentDates?.length === 3,
+    appointmentBooked: (app?.appointmentAt ?? null) !== null,
+    customerNotified: (app?.appointmentNotifiedAt ?? null) !== null,
+    appointmentAccountSaved:
+      (
+        await db
+          .select({ id: appointmentAccounts.applicationId })
+          .from(appointmentAccounts)
+          .where(eq(appointmentAccounts.applicationId, applicationId))
+          .limit(1)
+      ).length > 0,
   };
   const facts = reqRows
     .filter((req) => req.providedBy === "CUSTOMER")

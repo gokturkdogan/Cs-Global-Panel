@@ -21,10 +21,13 @@ export function Ds160ConfirmationUpload({
   documentEndpoint,
   expectedVersion,
   file,
+  testIdPrefix = "ds160-confirmation",
 }: {
   readonly documentEndpoint: string;
   readonly expectedVersion: number;
   readonly file: { readonly id: string; readonly filename: string } | null;
+  /** D-185: aynı bileşen randevu onay belgesi için de kullanılır. */
+  readonly testIdPrefix?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
@@ -48,7 +51,7 @@ export function Ds160ConfirmationUpload({
   const uploadLabel = working ? "Yükleniyor…" : file ? messages.files.replaceButton : "Yükle";
 
   return (
-    <div className="flex flex-wrap items-center gap-2" data-testid="ds160-confirmation-upload">
+    <div className="flex flex-wrap items-center gap-2" data-testid={`${testIdPrefix}-upload`}>
       <input
         ref={inputRef}
         type="file"
@@ -70,7 +73,7 @@ export function Ds160ConfirmationUpload({
           rel="noopener noreferrer"
           title={`${file.filename} — ${messages.files.download}`}
           className="group inline-flex min-h-9 max-w-64 min-w-0 items-center gap-2 rounded-lg border bg-card px-2.5 shadow-xs transition-colors duration-(--duration-fast) hover:border-border-strong hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          data-testid="ds160-confirmation-file"
+          data-testid={`${testIdPrefix}-file`}
         >
           <FileText aria-hidden="true" className="size-4 shrink-0 text-destructive-strong" />
           <span className="min-w-0 flex-1 truncate text-sm font-medium group-hover:underline">

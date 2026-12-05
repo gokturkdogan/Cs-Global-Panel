@@ -1,6 +1,9 @@
 "use client";
 
 import {
+  CalendarCog,
+  CalendarCheck,
+  CalendarClock,
   Receipt,
   UserRoundPlus,
   Ban,
@@ -54,6 +57,14 @@ const ACTION_VISUAL = {
   CANCEL: { icon: Ban, variant: "outline" },
   COMPLETE_DS160: { icon: UserRoundPlus, variant: "default" },
   COMPLETE_APPOINTMENT_ACCOUNT: { icon: Receipt, variant: "default" },
+  REVERT_TO_DS160: { icon: Undo2, variant: "outline" },
+  COMPLETE_VISA_FEE: { icon: CalendarClock, variant: "default" },
+  REVERT_TO_APPOINTMENT_ACCOUNT: { icon: Undo2, variant: "outline" },
+  COMPLETE_APPOINTMENT_DATE: { icon: CalendarCheck, variant: "default" },
+  REVERT_TO_VISA_FEE: { icon: Undo2, variant: "outline" },
+  REVERT_TO_APPOINTMENT_DATE: { icon: Undo2, variant: "outline" },
+  COMPLETE_APPOINTMENT_BOOKING: { icon: CalendarCog, variant: "default" },
+  REVERT_TO_APPOINTMENT_BOOKING: { icon: Undo2, variant: "outline" },
 } as const satisfies Record<
   AvailableAction["code"],
   { icon: LucideIcon; variant: "default" | "outline" }
@@ -64,7 +75,9 @@ const ACTION_VISUAL = {
  * gösterir; İptal her zaman ayrı, en sağda. `REVERT_TO_REVIEW`/`REVERT_TO_DOCUMENTS_APPROVED` matriste
  * her zaman `REVERT_FOR_REVISION` ile birlikte sunulduğundan (DOCUMENTS_APPROVED, DS160, IN_PROCESS)
  * artık panelde gösterilmez — geri alma tek buton: "Evrak Düzeltmesi İste" (evrak bazlı, kendi dialogunda
- * seçilir). Yalnızca UI; action'lar ve sunucu guard'ları değişmedi.
+ * seçilir). Yalnızca UI; action'lar ve sunucu guard'ları değişmedi. D-176: `APPOINTMENT_ACCOUNT`'ta
+ * `REVERT_TO_DS160` (D-179: `VISA_FEE`'de `REVERT_TO_APPOINTMENT_ACCOUNT`) tek geri alma aksiyonu olduğundan (eşlik eden bir `REVERT_FOR_REVISION` yok) burada
+ * gizlenmez — o statüde görünen tek "geri" butonu olarak kalır.
  */
 const HIDDEN_ACTIONS = new Set<AvailableAction["code"]>([
   "REVERT_TO_REVIEW",
@@ -73,6 +86,11 @@ const HIDDEN_ACTIONS = new Set<AvailableAction["code"]>([
 const BACKWARD_ACTIONS = new Set<AvailableAction["code"]>([
   "REQUEST_REVISION",
   "REVERT_FOR_REVISION",
+  "REVERT_TO_DS160",
+  "REVERT_TO_APPOINTMENT_ACCOUNT",
+  "REVERT_TO_VISA_FEE",
+  "REVERT_TO_APPOINTMENT_DATE",
+  "REVERT_TO_APPOINTMENT_BOOKING",
 ]);
 
 /** Dar ekranda uzun etiketler (ör. "… (müşteri adına)") sarılır; düğme yatay taşma yaratmaz. Compact. */

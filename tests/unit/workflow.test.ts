@@ -18,7 +18,13 @@ import {
   documentStatusAfterRemoval,
   reviewTarget,
 } from "@/features/documents/domain/document-status";
-import { reviewSchema, transitionSchema, commentSchema } from "@/features/workflow/schemas";
+import {
+  commentSchema,
+  reviewSchema,
+  preferredDatesSchema,
+  transitionSchema,
+  visaFeeStatusSchema,
+} from "@/features/workflow/schemas";
 
 /** STATE_TRANSITIONS §1.2 — beklenen matris (kaynak dokümandan bağımsız olarak burada yazılı). */
 const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: string }> = {
@@ -37,6 +43,9 @@ const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: stri
       "DS160",
       "APPOINTMENT_ACCOUNT",
       "VISA_FEE",
+      "APPOINTMENT_DATE",
+      "APPOINTMENT_BOOKING",
+      "PREPARATION_PLANNING",
       "IN_PROCESS",
     ],
     to: "CANCELLED",
@@ -51,6 +60,14 @@ const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: stri
   },
   COMPLETE_DS160: { from: ["DS160"], to: "APPOINTMENT_ACCOUNT" },
   COMPLETE_APPOINTMENT_ACCOUNT: { from: ["APPOINTMENT_ACCOUNT"], to: "VISA_FEE" },
+  REVERT_TO_DS160: { from: ["APPOINTMENT_ACCOUNT"], to: "DS160" },
+  COMPLETE_VISA_FEE: { from: ["VISA_FEE"], to: "APPOINTMENT_DATE" },
+  REVERT_TO_APPOINTMENT_ACCOUNT: { from: ["VISA_FEE"], to: "APPOINTMENT_ACCOUNT" },
+  COMPLETE_APPOINTMENT_DATE: { from: ["APPOINTMENT_DATE"], to: "APPOINTMENT_BOOKING" },
+  REVERT_TO_VISA_FEE: { from: ["APPOINTMENT_DATE"], to: "VISA_FEE" },
+  REVERT_TO_APPOINTMENT_DATE: { from: ["APPOINTMENT_BOOKING"], to: "APPOINTMENT_DATE" },
+  COMPLETE_APPOINTMENT_BOOKING: { from: ["APPOINTMENT_BOOKING"], to: "PREPARATION_PLANNING" },
+  REVERT_TO_APPOINTMENT_BOOKING: { from: ["PREPARATION_PLANNING"], to: "APPOINTMENT_BOOKING" },
 };
 
 const doc = (overrides: Partial<DocumentFacts> = {}): DocumentFacts => ({
@@ -183,11 +200,15 @@ describe("evrak kararı (D4–D6) ve kaldırma (D2/D8) matrisleri", () => {
           (document === "UPLOADED" || document === "REVISION_REQUIRED"));
       expect(canRemoveFile("CUSTOMER", app, document, "CUSTOMER")).toBe(removable);
       expect(canRemoveFile("STAFF", app, document, "CUSTOMER")).toBe(removable);
-      // D-174: personel belgesi — yalnızca personel + yalnızca DS160'ta, müşteri hiçbir zaman.
-      expect(canRemoveFile("STAFF", app, document, "STAFF")).toBe(
+      // D-174/D-185: personel belgesi — yalnızca personel + yalnızca türünün aşamasında.
+      expect(canRemoveFile("STAFF", app, document, "DS160_CONFIRMATION")).toBe(
         app === "DS160" && document === "UPLOADED",
       );
-      expect(canRemoveFile("CUSTOMER", app, document, "STAFF")).toBe(false);
+      expect(canRemoveFile("STAFF", app, document, "APPOINTMENT_CONFIRMATION")).toBe(
+        app === "APPOINTMENT_BOOKING" && document === "UPLOADED",
+      );
+      expect(canRemoveFile("CUSTOMER", app, document, "DS160_CONFIRMATION")).toBe(false);
+      expect(canRemoveFile("CUSTOMER", app, document, "APPOINTMENT_CONFIRMATION")).toBe(false);
     },
   );
 
@@ -200,6 +221,43 @@ describe("evrak kararı (D4–D6) ve kaldırma (D2/D8) matrisleri", () => {
 
 describe("iş akışı girdileri (Zod .strict — mass assignment yok)", () => {
   const id = "00000000-0000-4000-8000-000000000001";
+  it("D-184: uygun randevu tarihleri — 3 farklı, gerçek, bugünden önce olmayan gün", () => {
+    const base = { applicationId: id, expectedVersion: 1 };
+    const future = (days: number) => {
+      const date = new Date(Date.now() + days * 86_400_000);
+      return date.toISOString().slice(0, 10);
+    };
+    const ok = [future(3), future(5), future(9)] as const;
+    expect(preferredDatesSchema.safeParse({ ...base, dates: ok }).success).toBe(true);
+    expect(preferredDatesSchema.safeParse({ ...base, dates: [ok[0], ok[0], ok[2]] }).success).toBe(
+      false,
+    );
+    expect(
+      preferredDatesSchema.safeParse({ ...base, dates: ["2020-01-01", ok[1], ok[2]] }).success,
+    ).toBe(false);
+    expect(
+      preferredDatesSchema.safeParse({ ...base, dates: ["2031-02-30", ok[1], ok[2]] }).success,
+    ).toBe(false);
+    expect(preferredDatesSchema.safeParse({ ...base, dates: [ok[0], ok[1]] }).success).toBe(false);
+    expect(
+      preferredDatesSchema.safeParse({ ...base, dates: ok, status: "COMPLETED" }).success,
+    ).toBe(false);
+  });
+
+  it("D-177: vize harcı alt statüsü yalnızca tanımlı değerler; statü/aktör alanı reddedilir", () => {
+    const base = { applicationId: id, expectedVersion: 1 };
+    expect(
+      visaFeeStatusSchema.safeParse({ ...base, visaFeeStatus: "PAYMENT_COMPLETED" }).success,
+    ).toBe(true);
+    expect(visaFeeStatusSchema.safeParse({ ...base, visaFeeStatus: "PAID" }).success).toBe(false);
+    expect(
+      visaFeeStatusSchema.safeParse({
+        ...base,
+        visaFeeStatus: "PAYMENT_COMPLETED",
+        status: "APPOINTMENT_DATE",
+      }).success,
+    ).toBe(false);
+  });
   it("hedef statü, aktör veya bilinmeyen alan reddedilir", () => {
     expect(
       transitionSchema.safeParse({
@@ -295,19 +353,36 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
       "DS160_CONFIRMATION_MISSING",
     ]);
     expect(
-      transitionBlockers("COMPLETE_DS160", "DS160", approved, { ds160ConfirmationUploaded: true }),
+      transitionBlockers("COMPLETE_DS160", "DS160", approved, {
+        ds160ConfirmationUploaded: true,
+        visaFeePaid: false,
+        appointmentAccountSaved: false,
+        preferredDatesSaved: false,
+        appointmentBooked: false,
+        customerNotified: false,
+      }),
     ).toEqual([]);
     expect(
       transitionBlockers("COMPLETE_DS160", "UNDER_REVIEW", approved, {
         ds160ConfirmationUploaded: true,
+        visaFeePaid: false,
+        appointmentAccountSaved: false,
+        preferredDatesSaved: false,
+        appointmentBooked: false,
+        customerNotified: false,
       }),
     ).toEqual(["WRONG_STATUS"]);
   });
 
   it("DS-160'ta personel aksiyonları: Randevu, yeniden inceleme, düzeltme iste, iptal", () => {
-    const codes = staffActions("DS160", approved, { ds160ConfirmationUploaded: true }).map(
-      (action) => [action.code, action.enabled],
-    );
+    const codes = staffActions("DS160", approved, {
+      ds160ConfirmationUploaded: true,
+      visaFeePaid: false,
+      appointmentAccountSaved: false,
+      preferredDatesSaved: false,
+      appointmentBooked: false,
+      customerNotified: false,
+    }).map((action) => [action.code, action.enabled]);
     expect(Object.fromEntries(codes)).toEqual({
       COMPLETE_DS160: true,
       REVERT_TO_REVIEW: true,
@@ -316,13 +391,111 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
     });
   });
 
-  it("Randevu Hesabı → Vize Harcı (OD-37) koşulsuz personel geçişi; Vize Harcı'ndan çıkış henüz yok", () => {
+  it("Randevu Hesabı → Vize Harcı (OD-37) yalnızca randevu hesabı bilgileri kayıtlıysa (D-180)", () => {
+    expect(
+      transitionBlockers("COMPLETE_APPOINTMENT_ACCOUNT", "APPOINTMENT_ACCOUNT", approved, {
+        ds160ConfirmationUploaded: true,
+        visaFeePaid: false,
+        appointmentAccountSaved: true,
+        preferredDatesSaved: false,
+        appointmentBooked: false,
+        customerNotified: false,
+      }),
+    ).toEqual([]);
     expect(
       staffActions("APPOINTMENT_ACCOUNT", approved).map((action) => [action.code, action.enabled]),
     ).toEqual([
       ["CANCEL", true],
-      ["COMPLETE_APPOINTMENT_ACCOUNT", true],
+      ["COMPLETE_APPOINTMENT_ACCOUNT", false],
+      ["REVERT_TO_DS160", true],
     ]);
-    expect(staffActions("VISA_FEE", approved).map((action) => action.code)).toEqual(["CANCEL"]);
+    expect(
+      staffActions("VISA_FEE", approved).map((action) => [action.code, action.enabled]),
+    ).toEqual([
+      ["CANCEL", true],
+      ["COMPLETE_VISA_FEE", false],
+      ["REVERT_TO_APPOINTMENT_ACCOUNT", true],
+    ]);
+  });
+
+  it("D-176: Randevu Hesabı → DS-160 geri alma, koşulsuz; DS-160'tan sonra tekrar yapılabilir", () => {
+    expect(transitionBlockers("REVERT_TO_DS160", "APPOINTMENT_ACCOUNT", approved)).toEqual([]);
+    expect(transitionBlockers("REVERT_TO_DS160", "DS160", approved)).toEqual(["WRONG_STATUS"]);
+    expect(fixedTarget("REVERT_TO_DS160")).toBe("DS160");
+  });
+
+  it("D-177: Vize Harcı → Randevu Tarihi yalnızca ödeme tamamlandı işaretliyse", () => {
+    const paid = {
+      ds160ConfirmationUploaded: true,
+      visaFeePaid: true,
+      appointmentAccountSaved: false,
+      preferredDatesSaved: false,
+      appointmentBooked: false,
+      customerNotified: false,
+    };
+    const unpaid = {
+      ds160ConfirmationUploaded: true,
+      visaFeePaid: false,
+      appointmentAccountSaved: false,
+      preferredDatesSaved: false,
+      appointmentBooked: false,
+      customerNotified: false,
+    };
+    expect(transitionBlockers("COMPLETE_VISA_FEE", "VISA_FEE", approved, unpaid)).toEqual([
+      "VISA_FEE_NOT_PAID",
+    ]);
+    expect(transitionBlockers("COMPLETE_VISA_FEE", "VISA_FEE", approved, paid)).toEqual([]);
+    expect(transitionBlockers("COMPLETE_VISA_FEE", "APPOINTMENT_DATE", approved, paid)).toEqual([
+      "WRONG_STATUS",
+    ]);
+    expect(
+      staffActions("APPOINTMENT_DATE", approved).map((action) => [action.code, action.enabled]),
+    ).toEqual([
+      ["CANCEL", true],
+      ["COMPLETE_APPOINTMENT_DATE", false],
+      ["REVERT_TO_VISA_FEE", true],
+    ]);
+    expect(
+      transitionBlockers("COMPLETE_APPOINTMENT_DATE", "APPOINTMENT_DATE", approved, {
+        ds160ConfirmationUploaded: true,
+        visaFeePaid: true,
+        appointmentAccountSaved: true,
+        preferredDatesSaved: true,
+        appointmentBooked: false,
+        customerNotified: false,
+      }),
+    ).toEqual([]);
+    expect(
+      staffActions("APPOINTMENT_BOOKING", approved).map((action) => [action.code, action.enabled]),
+    ).toEqual([
+      ["CANCEL", true],
+      ["REVERT_TO_APPOINTMENT_DATE", true],
+      ["COMPLETE_APPOINTMENT_BOOKING", false],
+    ]);
+    // D-189: randevu kayıtlı + müşteri bilgilendirildi olmadan Hazırlık Planlaması'na geçilmez.
+    const ctx = {
+      ds160ConfirmationUploaded: true,
+      visaFeePaid: true,
+      appointmentAccountSaved: true,
+      preferredDatesSaved: true,
+    };
+    expect(
+      transitionBlockers("COMPLETE_APPOINTMENT_BOOKING", "APPOINTMENT_BOOKING", approved, {
+        ...ctx,
+        appointmentBooked: true,
+        customerNotified: false,
+      }),
+    ).toEqual(["CUSTOMER_NOT_NOTIFIED"]);
+    expect(
+      transitionBlockers("COMPLETE_APPOINTMENT_BOOKING", "APPOINTMENT_BOOKING", approved, {
+        ...ctx,
+        appointmentBooked: true,
+        customerNotified: true,
+      }),
+    ).toEqual([]);
+    expect(staffActions("PREPARATION_PLANNING", approved).map((action) => action.code)).toEqual([
+      "CANCEL",
+      "REVERT_TO_APPOINTMENT_BOOKING",
+    ]);
   });
 });

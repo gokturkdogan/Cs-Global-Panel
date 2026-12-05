@@ -1,4 +1,9 @@
-import type { ApplicationStatus, DocumentProvider, DocumentStatus } from "@/config/statuses";
+import type {
+  ApplicationStatus,
+  DocumentSource,
+  DocumentStatus,
+  StaffDocumentKind,
+} from "@/config/statuses";
 
 /**
  * Yükleme/değiştirme kuralları (BR-44, BR-45, BR-48; STATE_TRANSITIONS §2 D1, D7, D9). Saf fonksiyonlar:
@@ -20,18 +25,35 @@ const STAFF_UPLOADABLE: Partial<Record<ApplicationStatus, readonly DocumentStatu
   UNDER_REVIEW: ["NOT_UPLOADED", "UPLOADED", "PENDING_REVIEW", "APPROVED", "REVISION_REQUIRED"],
 };
 
+/** Evrak satırından kural girdisi; personel satırında tür zorunludur (DB CHECK) — yoksa fail-closed. */
+export function documentSource(row: {
+  readonly provider: "CUSTOMER" | "STAFF";
+  readonly staffKind: StaffDocumentKind | null;
+}): DocumentSource {
+  if (row.provider === "CUSTOMER") return "CUSTOMER";
+  if (row.staffKind === null) throw new Error("staff_kind eksik");
+  return row.staffKind;
+}
+
+/** D-185: her personel belgesi türünün düzenlenebildiği tek aşama. */
+export const STAFF_DOCUMENT_STAGE: Record<StaffDocumentKind, ApplicationStatus> = {
+  DS160_CONFIRMATION: "DS160",
+  APPOINTMENT_CONFIRMATION: "APPOINTMENT_BOOKING",
+};
+
 /**
- * D-168: personel belgesi (`STAFF`) yalnızca personel tarafından ve yalnızca `DS160` aşamasında yüklenir
+ * D-168/D-185: personel belgesi yalnızca personel tarafından ve yalnızca türünün aşamasında yüklenir
  * veya değiştirilir; müşteri hiçbir zaman yükleyemez.
  */
 function canUploadStaffDocument(
   actor: UploadActor,
   applicationStatus: ApplicationStatus,
   documentStatus: DocumentStatus,
+  kind: StaffDocumentKind,
 ): boolean {
   return (
     actor === "STAFF" &&
-    applicationStatus === "DS160" &&
+    applicationStatus === STAFF_DOCUMENT_STAGE[kind] &&
     (documentStatus === "NOT_UPLOADED" || documentStatus === "UPLOADED")
   );
 }
@@ -40,9 +62,11 @@ export function canUploadDocument(
   actor: UploadActor,
   applicationStatus: ApplicationStatus,
   documentStatus: DocumentStatus,
-  provider: DocumentProvider,
+  source: DocumentSource,
 ): boolean {
-  if (provider === "STAFF") return canUploadStaffDocument(actor, applicationStatus, documentStatus);
+  if (source !== "CUSTOMER") {
+    return canUploadStaffDocument(actor, applicationStatus, documentStatus, source);
+  }
   const table = actor === "CUSTOMER" ? CUSTOMER_UPLOADABLE : STAFF_UPLOADABLE;
   return table[applicationStatus]?.includes(documentStatus) ?? false;
 }
@@ -56,9 +80,9 @@ export function documentStatusAfterUpload(
   actor: UploadActor,
   applicationStatus: ApplicationStatus,
   documentStatus: DocumentStatus,
-  provider: DocumentProvider,
+  source: DocumentSource,
 ): DocumentStatus | null {
-  if (!canUploadDocument(actor, applicationStatus, documentStatus, provider)) return null;
-  if (provider === "STAFF") return "UPLOADED";
+  if (!canUploadDocument(actor, applicationStatus, documentStatus, source)) return null;
+  if (source !== "CUSTOMER") return "UPLOADED";
   return applicationStatus === "UNDER_REVIEW" ? "PENDING_REVIEW" : "UPLOADED";
 }

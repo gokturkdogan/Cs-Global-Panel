@@ -44,17 +44,67 @@ export const TRANSITIONS: Record<WorkflowTransition, TransitionRule> = {
   },
   // OD-36: DS-160 onay belgesi yüklendikten sonra Randevu Hesabı.
   COMPLETE_DS160: { from: ["DS160"], to: "APPOINTMENT_ACCOUNT", customer: false },
-  // OD-37: müşteri adına randevu hesabı oluşturulunca Vize Harcı. Vize Harcı'ndan çıkış henüz tanımlı değil.
+  // OD-37: müşteri adına randevu hesabı oluşturulunca Vize Harcı.
   COMPLETE_APPOINTMENT_ACCOUNT: { from: ["APPOINTMENT_ACCOUNT"], to: "VISA_FEE", customer: false },
+  // D-176: Randevu Hesabı'ndan DS-160'a geri alma (yanlışlıkla ilerletilmiş aşamayı düzeltme).
+  REVERT_TO_DS160: { from: ["APPOINTMENT_ACCOUNT"], to: "DS160", customer: false },
+  // D-177: vize harcı ödemesi tamamlandı işaretlenince Randevu Tarihi (içeriği sonra tanımlanacak).
+  COMPLETE_VISA_FEE: { from: ["VISA_FEE"], to: "APPOINTMENT_DATE", customer: false },
+  // D-179: Vize Harcı'ndan Randevu Hesabı'na geri alma (alt statü ve hesap bilgileri korunur).
+  REVERT_TO_APPOINTMENT_ACCOUNT: {
+    from: ["VISA_FEE"],
+    to: "APPOINTMENT_ACCOUNT",
+    customer: false,
+  },
+  // D-185: 3 uygun tarih alınınca Randevu Alma; Randevu Tarihi'nden Vize Harcı'na, Randevu Alma'dan
+  // Randevu Tarihi'ne geri alma (veriler korunur).
+  COMPLETE_APPOINTMENT_DATE: {
+    from: ["APPOINTMENT_DATE"],
+    to: "APPOINTMENT_BOOKING",
+    customer: false,
+  },
+  REVERT_TO_VISA_FEE: { from: ["APPOINTMENT_DATE"], to: "VISA_FEE", customer: false },
+  REVERT_TO_APPOINTMENT_DATE: {
+    from: ["APPOINTMENT_BOOKING"],
+    to: "APPOINTMENT_DATE",
+    customer: false,
+  },
+  // D-189: randevu alınıp müşteri bilgilendirilince Hazırlık Planlaması; oradan Randevu Alma'ya geri alma.
+  COMPLETE_APPOINTMENT_BOOKING: {
+    from: ["APPOINTMENT_BOOKING"],
+    to: "PREPARATION_PLANNING",
+    customer: false,
+  },
+  REVERT_TO_APPOINTMENT_BOOKING: {
+    from: ["PREPARATION_PLANNING"],
+    to: "APPOINTMENT_BOOKING",
+    customer: false,
+  },
 };
 
 /** Müşteri evrakları dışındaki guard girdisi (personel belgeleri). */
 export type WorkflowContext = {
   /** DS-160 onay belgesinin (personel belgesi) aktif dosyası var mı. */
   readonly ds160ConfirmationUploaded: boolean;
+  /** D-177: Vize Harcı alt statüsü `PAYMENT_COMPLETED` mi. */
+  readonly visaFeePaid: boolean;
+  /** D-180: randevu hesabı bilgileri kaydedilmiş mi. */
+  readonly appointmentAccountSaved: boolean;
+  /** D-185: danışandan alınan 3 uygun tarih kaydedilmiş mi. */
+  readonly preferredDatesSaved: boolean;
+  /** D-189: alınan randevu kayıtlı mı / müşteri bilgilendirildi mi (D-187). */
+  readonly appointmentBooked: boolean;
+  readonly customerNotified: boolean;
 };
 
-const NO_CONTEXT: WorkflowContext = { ds160ConfirmationUploaded: false };
+const NO_CONTEXT: WorkflowContext = {
+  ds160ConfirmationUploaded: false,
+  visaFeePaid: false,
+  appointmentAccountSaved: false,
+  preferredDatesSaved: false,
+  appointmentBooked: false,
+  customerNotified: false,
+};
 
 /** Guard'ların değerlendirdiği evrak görünümü (kilit altında gerçek kayıtlardan üretilir). */
 export type DocumentFacts = {
@@ -74,7 +124,12 @@ export type Blocker =
   | "PENDING_REVIEW"
   | "NO_REVISION"
   | "NOT_ALL_APPROVED"
-  | "DS160_CONFIRMATION_MISSING";
+  | "DS160_CONFIRMATION_MISSING"
+  | "VISA_FEE_NOT_PAID"
+  | "APPOINTMENT_ACCOUNT_MISSING"
+  | "PREFERRED_DATES_MISSING"
+  | "APPOINTMENT_NOT_BOOKED"
+  | "CUSTOMER_NOT_NOTIFIED";
 
 /** Gönderim aksiyonu (T1/T4): statüye göre. Gönderilemiyorsa `null`. */
 export function submissionTransition(status: ApplicationStatus): "SUBMIT" | "RESUBMIT" | null {
@@ -134,6 +189,19 @@ export function transitionBlockers(
   if (!TRANSITIONS[code].from.includes(status)) return ["WRONG_STATUS"];
   if (code === "COMPLETE_DS160") {
     return context.ds160ConfirmationUploaded ? [] : ["DS160_CONFIRMATION_MISSING"];
+  }
+  if (code === "COMPLETE_VISA_FEE") return context.visaFeePaid ? [] : ["VISA_FEE_NOT_PAID"];
+  if (code === "COMPLETE_APPOINTMENT_BOOKING") {
+    const blockers: Blocker[] = [];
+    if (!context.appointmentBooked) blockers.push("APPOINTMENT_NOT_BOOKED");
+    if (!context.customerNotified) blockers.push("CUSTOMER_NOT_NOTIFIED");
+    return blockers;
+  }
+  if (code === "COMPLETE_APPOINTMENT_DATE") {
+    return context.preferredDatesSaved ? [] : ["PREFERRED_DATES_MISSING"];
+  }
+  if (code === "COMPLETE_APPOINTMENT_ACCOUNT") {
+    return context.appointmentAccountSaved ? [] : ["APPOINTMENT_ACCOUNT_MISSING"];
   }
   if (code === "SUBMIT" || code === "RESUBMIT") return submissionBlockers(status, documents);
   if (code === "REQUEST_REVISION") return requestRevisionBlockers(documents);

@@ -151,6 +151,31 @@ export const messages = {
     capacityNote: "Uygulama kayıtlarından hesaplanır (sağlayıcı faturalama verisi değildir).",
     capacityUnavailable: "Depolama kullanımı şu anda hesaplanamıyor.",
   },
+  appointmentAccount: {
+    saved: "Randevu hesabı bilgileri kaydedildi.",
+    unavailable: "Randevu hesabı bilgileri şu anda gösterilemiyor.",
+    required: "Bu alan zorunludur.",
+    tooLong: "Bu alan çok uzun.",
+    email: "Geçerli bir e-posta adresi giriniz.",
+    passwordMismatch: "Şifreler eşleşmiyor.",
+    invalidCharacters: "Metin geçersiz karakter içeriyor.",
+  },
+  appointmentBooking: {
+    saved: "Randevu bilgileri kaydedildi.",
+    time: "Geçerli bir saat seçiniz.",
+    consulate: "Konsolosluk 1–200 karakter olmalıdır.",
+  },
+  mockInterview: {
+    saved: "Mülakat provası tarihi kaydedildi.",
+    notActive: "Bu aşama randevu tarihine 10 gün kala aktif hale gelir.",
+    outOfRange: "Mülakat provası bugünden sonra ve randevu tarihinden en az 2 gün önce olmalıdır.",
+  },
+  appointmentDates: {
+    saved: "Uygun randevu tarihleri kaydedildi.",
+    invalid: "Geçerli bir tarih seçiniz.",
+    distinct: "Üç farklı tarih seçiniz.",
+    past: "Geçmiş bir tarih seçilemez.",
+  },
   workflow: {
     stateChanged: "Başvurunun durumu değişmiş. Lütfen sayfayı yenileyip tekrar deneyiniz.",
     alreadyUnderReview: "Başvurunuz zaten incelemede.",
@@ -174,6 +199,15 @@ export const messages = {
       NOT_ALL_APPROVED:
         "Zorunlu evrakların ve yüklenmiş isteğe bağlı evrakların tamamı onaylanmalıdır.",
       DS160_CONFIRMATION_MISSING: "Randevu aşamasına geçmek için DS-160 onay belgesini yükleyin.",
+      APPOINTMENT_ACCOUNT_MISSING:
+        "Vize Harcı aşamasına geçmek için randevu hesabı bilgilerini kaydedin.",
+      PREFERRED_DATES_MISSING:
+        "Randevu Alma aşamasına geçmek için danışandan alınan 3 uygun tarihi kaydedin.",
+      APPOINTMENT_NOT_BOOKED: "Hazırlık Planlaması'na geçmek için alınan randevu bilgilerini kaydedin.",
+      CUSTOMER_NOT_NOTIFIED:
+        "Hazırlık Planlaması'na geçmek için müşteriyi bilgilendirip \"Müşteri bilgilendirildi\" olarak işaretleyin.",
+      VISA_FEE_NOT_PAID:
+        'Randevu Tarihi aşamasına geçmek için vize harcı ödemesini "Ödeme tamamlandı" olarak işaretleyin.',
     },
     submitButton: "İncelemeye Gönder",
     resubmitButton: "Yeniden İncelemeye Gönder",

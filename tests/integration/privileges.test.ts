@@ -37,6 +37,8 @@ const EXPECTED_PRIVILEGES: Record<string, Privilege[]> = {
   storage_write_attempts: ["SELECT", "INSERT", "UPDATE"],
   upload_sessions: ["SELECT", "INSERT", "UPDATE", "DELETE"],
   upload_session_chunks: ["SELECT", "INSERT", "DELETE"],
+  // D-178: randevu hesabı bilgileri — DELETE yok (yalnızca başvuruyla CASCADE).
+  application_appointment_accounts: ["SELECT", "INSERT", "UPDATE"],
 };
 const ALL_PRIVILEGES = [
   "SELECT",

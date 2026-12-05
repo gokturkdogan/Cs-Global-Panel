@@ -13,11 +13,25 @@ export const APPLICATION_STATUSES = [
   "DS160",
   "APPOINTMENT_ACCOUNT",
   "VISA_FEE",
+  "APPOINTMENT_DATE",
+  "APPOINTMENT_BOOKING",
+  "PREPARATION_PLANNING",
   "IN_PROCESS",
   "COMPLETED",
   "CANCELLED",
 ] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+/**
+ * Vize Harcı alt statüsü (D-177) — yalnızca `VISA_FEE`'de personel işaretler; `PAYMENT_COMPLETED`
+ * olmadan Randevu Tarihi'ne geçilemez. Ayrı statü değildir, başvuru satırında tutulur.
+ */
+export const VISA_FEE_STATUSES = [
+  "CUSTOMER_UNREACHABLE",
+  "PAYMENT_PENDING",
+  "PAYMENT_COMPLETED",
+] as const;
+export type VisaFeeStatus = (typeof VISA_FEE_STATUSES)[number];
 
 /** Evrak iş süreci statüleri (STATE_TRANSITIONS §2). */
 export const DOCUMENT_STATUSES = [
@@ -36,6 +50,16 @@ export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
  */
 export const DOCUMENT_PROVIDERS = ["CUSTOMER", "STAFF"] as const;
 export type DocumentProvider = (typeof DOCUMENT_PROVIDERS)[number];
+
+/**
+ * Personel belgesi türü (D-185) — her tür yalnızca kendi aşamasında yüklenir/değiştirilir/kaldırılır:
+ * `DS160_CONFIRMATION` → `DS160`, `APPOINTMENT_CONFIRMATION` → `APPOINTMENT_BOOKING`.
+ */
+export const STAFF_DOCUMENT_KINDS = ["DS160_CONFIRMATION", "APPOINTMENT_CONFIRMATION"] as const;
+export type StaffDocumentKind = (typeof STAFF_DOCUMENT_KINDS)[number];
+
+/** Yükleme/kaldırma kurallarının evrak girdisi: müşteri evrakı ya da personel belgesinin türü. */
+export type DocumentSource = "CUSTOMER" | StaffDocumentKind;
 
 /** Dosyanın teknik yaşam döngüsü (STATE_TRANSITIONS §3) — evrak statüsünden ayrı eksendir. */
 export const FILE_STATUSES = [
@@ -68,7 +92,7 @@ export const FILE_REJECTION_REASONS = [
   "VALIDATION_ERROR",
 ] as const;
 
-/** Statü geçmişi kodları: oluşturma + T1–T12 (STATE_TRANSITIONS §1.2). */
+/** Statü geçmişi kodları: oluşturma + T1–T22 (STATE_TRANSITIONS §1.2). */
 export const TRANSITION_CODES = [
   "CREATE",
   "SUBMIT",
@@ -85,6 +109,14 @@ export const TRANSITION_CODES = [
   "REVERT_FOR_REVISION",
   "COMPLETE_DS160",
   "COMPLETE_APPOINTMENT_ACCOUNT",
+  "REVERT_TO_DS160",
+  "COMPLETE_VISA_FEE",
+  "REVERT_TO_APPOINTMENT_ACCOUNT",
+  "COMPLETE_APPOINTMENT_DATE",
+  "REVERT_TO_VISA_FEE",
+  "REVERT_TO_APPOINTMENT_DATE",
+  "COMPLETE_APPOINTMENT_BOOKING",
+  "REVERT_TO_APPOINTMENT_BOOKING",
 ] as const;
 export type TransitionCode = (typeof TRANSITION_CODES)[number];
 
@@ -97,6 +129,9 @@ export const CANCELLABLE_STATUSES = [
   "DS160",
   "APPOINTMENT_ACCOUNT",
   "VISA_FEE",
+  "APPOINTMENT_DATE",
+  "APPOINTMENT_BOOKING",
+  "PREPARATION_PLANNING",
   "IN_PROCESS",
 ] as const;
 

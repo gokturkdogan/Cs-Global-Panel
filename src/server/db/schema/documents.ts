@@ -21,6 +21,7 @@ import {
   FILE_STATUSES,
   IN_PROGRESS_FILE_STATUSES,
   REVIEW_DECISIONS,
+  STAFF_DOCUMENT_KINDS,
   VERSIONED_FILE_STATUSES,
 } from "../../../config/statuses";
 import { applicationAccessTokens, applications } from "./applications";
@@ -43,6 +44,8 @@ export const applicationDocumentRequirements = pgTable(
     isRequired: boolean("is_required").notNull(),
     /** D-168: `CUSTOMER` müşteri evrakı; `STAFF` personelin yüklediği, müşterinin indirdiği belge. */
     providedBy: text("provided_by", { enum: DOCUMENT_PROVIDERS }).notNull().default("CUSTOMER"),
+    /** D-185: personel belgesinin türü — yalnızca `STAFF` satırlarında dolu; başvuru başına tür başına bir. */
+    staffKind: text("staff_kind", { enum: STAFF_DOCUMENT_KINDS }),
     sortOrder: integer("sort_order").notNull(),
     status: text("status", { enum: DOCUMENT_STATUSES }).notNull().default("NOT_UPLOADED"),
     statusChangedAt: timestamptz("status_changed_at").notNull().defaultNow(),
@@ -72,6 +75,13 @@ export const applicationDocumentRequirements = pgTable(
     ),
     check("app_doc_reqs_status_check", inList(t.status, DOCUMENT_STATUSES)),
     check("app_doc_reqs_provided_by_check", inList(t.providedBy, DOCUMENT_PROVIDERS)),
+    check(
+      "app_doc_reqs_staff_kind_check",
+      sql`(${t.providedBy} = 'STAFF') = (${t.staffKind} IS NOT NULL) AND (${t.staffKind} IS NULL OR ${inList(t.staffKind, STAFF_DOCUMENT_KINDS)})`,
+    ),
+    uniqueIndex("app_doc_reqs_staff_kind_unique")
+      .on(t.applicationId, t.staffKind)
+      .where(sql`${t.staffKind} IS NOT NULL`),
     check("app_doc_reqs_version_check", sql`${t.version} >= 1`),
   ],
 );

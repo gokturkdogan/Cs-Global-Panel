@@ -14,7 +14,10 @@
 | `DOCUMENTS_APPROVED` | Evraklar Onaylandı | Evraklarınız onaylandı. Başvuru işlemlerine geçilecek. | Hayır — **OD-36:** yeni akış bu aşamaya girmez (yalnızca eski kayıtlar; 0016 migration'ı mevcutları `DS160`'a taşıdı) |
 | `DS160` | DS-160 | Evraklarınız onaylandı. DS-160 formunuz danışmanlarımız tarafından hazırlanıyor. | Hayır |
 | `APPOINTMENT_ACCOUNT` | Randevu Hesabı | DS-160 formunuz tamamlandı. Randevu hesabınız danışmanlarımız tarafından oluşturuluyor. | Hayır |
-| `VISA_FEE` | Vize Harcı | Randevu hesabınız oluşturuldu. Başvurunuz vize harcı aşamasında. | Hayır (çıkışı henüz tanımlı değil; yalnızca T7 iptal) |
+| `VISA_FEE` | Vize Harcı | Randevu hesabınız oluşturuldu. Başvurunuz vize harcı aşamasında. | Hayır |
+| `APPOINTMENT_DATE` | Randevu Tarihi | Vize harcı ödemeniz alındı. Başvurunuz randevu tarihi aşamasında. | Hayır |
+| `APPOINTMENT_BOOKING` | Randevu Alma | Uygun tarihleriniz alındı. Randevunuz danışmanlarımız tarafından alınıyor. | Hayır |
+| `PREPARATION_PLANNING` | Hazırlık Planlaması | Randevunuz alındı. Mülakat hazırlığınız danışmanlarımız tarafından planlanıyor. | Hayır (ileri çıkışı henüz tanımlı değil; T22 geri alma, T7 iptal) |
 | `IN_PROCESS` | Başvuru İşlemde | Başvuru işlemleriniz CS Global tarafından yürütülüyor. | Hayır |
 | `COMPLETED` | Süreç Tamamlandı | CS Global danışmanlık süreciniz tamamlandı. *(Resmî vize sonucu değildir.)* | Evet* |
 | `CANCELLED` | İptal Edildi | Bu başvuru iptal edilmiştir. | Evet* |
@@ -32,12 +35,23 @@ stateDiagram-v2
     UNDER_REVIEW --> REVISION_REQUIRED: T2 Düzeltmeye gönder
     UNDER_REVIEW --> DS160: T3 Son evrak onaylanınca otomatik (OD-36)
     DS160 --> APPOINTMENT_ACCOUNT: T13 Randevu Hesabı aşamasına geç (onay belgesi yüklü)
-    APPOINTMENT_ACCOUNT --> VISA_FEE: T14 Vize Harcı aşamasına geç (hesap oluşturuldu)
+    APPOINTMENT_ACCOUNT --> VISA_FEE: T14 Vize Harcı aşamasına geç (hesap bilgileri kayıtlı)
+    APPOINTMENT_ACCOUNT --> DS160: T15 Geri al
+    VISA_FEE --> APPOINTMENT_DATE: T16 Randevu Tarihi aşamasına geç (ödeme tamamlandı)
+    VISA_FEE --> APPOINTMENT_ACCOUNT: T17 Geri al
+    APPOINTMENT_DATE --> APPOINTMENT_BOOKING: T18 Randevu Alma aşamasına geç (3 uygun tarih kayıtlı)
+    APPOINTMENT_DATE --> VISA_FEE: T19 Geri al
+    APPOINTMENT_BOOKING --> APPOINTMENT_DATE: T20 Geri al
+    APPOINTMENT_BOOKING --> CANCELLED: T7 İptal
+    APPOINTMENT_BOOKING --> PREPARATION_PLANNING: T21 Hazırlık Planlaması'na geç (randevu kayıtlı + müşteri bilgilendirildi)
+    PREPARATION_PLANNING --> APPOINTMENT_BOOKING: T22 Geri al
+    PREPARATION_PLANNING --> CANCELLED: T7 İptal
     DS160 --> UNDER_REVIEW: T11
     DS160 --> REVISION_REQUIRED: T12
     DS160 --> CANCELLED: T7 İptal
     APPOINTMENT_ACCOUNT --> CANCELLED: T7 İptal
     VISA_FEE --> CANCELLED: T7 İptal
+    APPOINTMENT_DATE --> CANCELLED: T7 İptal
     REVISION_REQUIRED --> UNDER_REVIEW: T4 Yeniden gönder
     DOCUMENTS_APPROVED --> IN_PROCESS: T5 İşleme al
     IN_PROCESS --> COMPLETED: T6 Tamamla
@@ -70,7 +84,7 @@ stateDiagram-v2
 | T4 | `REVISION_REQUIRED → UNDER_REVIEW` | `RESUBMIT` | CUSTOMER; Personel (müşteri adına) | — | BR-50 | `UPLOADED` → `PENDING_REVIEW` | `APPLICATION_RESUBMITTED` |
 | T5 | `DOCUMENTS_APPROVED → IN_PROCESS` | `START_PROCESSING` | Personel | — | — | — | `APPLICATION_STATUS_CHANGED` |
 | T6 | `IN_PROCESS → COMPLETED` | `COMPLETE` | Personel | — | — | Panel salt okunur (bağlantı açık kalır) | `APPLICATION_STATUS_CHANGED` |
-| T7 | `{AWAITING_DOCUMENTS, UNDER_REVIEW, REVISION_REQUIRED, DOCUMENTS_APPROVED, DS160, APPOINTMENT_ACCOUNT, VISA_FEE, IN_PROCESS} → CANCELLED` | `CANCEL` | Personel | **Zorunlu** | — | Panel salt okunur; devam eden yüklemeler iptal (`EXPIRED`); evrak statüleri **değişmez**; bağlantı açık kalır | `APPLICATION_STATUS_CHANGED` |
+| T7 | `{AWAITING_DOCUMENTS, UNDER_REVIEW, REVISION_REQUIRED, DOCUMENTS_APPROVED, DS160, APPOINTMENT_ACCOUNT, VISA_FEE, APPOINTMENT_DATE, APPOINTMENT_BOOKING, PREPARATION_PLANNING, IN_PROCESS} → CANCELLED` | `CANCEL` | Personel | **Zorunlu** | — | Panel salt okunur; devam eden yüklemeler iptal (`EXPIRED`); evrak statüleri **değişmez**; bağlantı açık kalır | `APPLICATION_STATUS_CHANGED` |
 | T8 | `CANCELLED → <iptal öncesi statü>` | `REOPEN_CANCELLED` | Personel | **Zorunlu** | Hedef = `applications.cancelled_from_status` (T7'de yazılır; OD-33 — eskiden son `→ CANCELLED` geçmiş kaydı; sunucu belirler; istemci hedef seçemez) | Evrak statüleri iptal öncesindeki gibi olduğundan tutarlılık korunur | `APPLICATION_STATUS_CHANGED` (`metadata.action = REOPEN_CANCELLED`) |
 | T9 | `COMPLETED → IN_PROCESS` | `REOPEN_COMPLETED` | Personel | **Zorunlu** | — | Evraklar/onaylar korunur | `APPLICATION_STATUS_CHANGED` |
 | T10 | `IN_PROCESS → DOCUMENTS_APPROVED` | `REVERT_TO_DOCUMENTS_APPROVED` | Personel | **Zorunlu** | — | — | `APPLICATION_STATUS_CHANGED` |
@@ -78,9 +92,17 @@ stateDiagram-v2
 | T12 | `{DOCUMENTS_APPROVED, DS160, IN_PROCESS} → REVISION_REQUIRED` | `REVERT_FOR_REVISION` | Personel | **Zorunlu** (iç) + seçilen her evrak için **müşteri açıklaması** (BR-56) | ≥1 evrak seçilmiş; seçilenler `APPROVED` | Seçilen evraklar `APPROVED → REVISION_REQUIRED` (D10; aktif dosyaya bağlı yeni review kaydı); diğer onaylar korunur; müşteri yeniden yükleyebilir | `APPLICATION_STATUS_CHANGED` + `DOCUMENT_REVISION_REQUESTED` (her evrak) |
 
 | T13 | `DS160 → APPOINTMENT_ACCOUNT` | `COMPLETE_DS160` | Personel | — | DS-160 onay belgesinin (personel belgesi) aktif dosyası var (`DS160_CONFIRMATION_MISSING`) | Onay belgesi müşteri panelinde indirilebilir | — |
-| T14 | `APPOINTMENT_ACCOUNT → VISA_FEE` | `COMPLETE_APPOINTMENT_ACCOUNT` | Personel | — | — (personel, müşteri adına randevu sisteminde hesabı oluşturduğunu onay penceresiyle teyit eder) | — | — |
+| T14 | `APPOINTMENT_ACCOUNT → VISA_FEE` | `COMPLETE_APPOINTMENT_ACCOUNT` | Personel | — | Randevu hesabı bilgileri kayıtlı (`APPOINTMENT_ACCOUNT_MISSING` — D-180) | — | — |
+| T15 | `APPOINTMENT_ACCOUNT → DS160` | `REVERT_TO_DS160` | Personel | — | — | Onay belgesi satırı ve dosyası korunur (D-168'deki idempotent `ensureDs160Confirmation` ile aynı mekanizma — yeniden oluşturulmaz) | — |
+| T16 | `VISA_FEE → APPOINTMENT_DATE` | `COMPLETE_VISA_FEE` | Personel | — | Vize Harcı alt statüsü `PAYMENT_COMPLETED` (`VISA_FEE_NOT_PAID`) | — | — |
+| T17 | `VISA_FEE → APPOINTMENT_ACCOUNT` | `REVERT_TO_APPOINTMENT_ACCOUNT` | Personel | — | — | Randevu hesabı bilgileri ve vize harcı alt statüsü korunur | — |
+| T18 | `APPOINTMENT_DATE → APPOINTMENT_BOOKING` | `COMPLETE_APPOINTMENT_DATE` | Personel | — | 3 uygun tarih kayıtlı (`PREFERRED_DATES_MISSING`) | "Randevu Onay Belgesi" personel belgesi satırı (yoksa) oluşturulur | — |
+| T19 | `APPOINTMENT_DATE → VISA_FEE` | `REVERT_TO_VISA_FEE` | Personel | — | — | Kayıtlı tarihler korunur | — |
+| T20 | `APPOINTMENT_BOOKING → APPOINTMENT_DATE` | `REVERT_TO_APPOINTMENT_DATE` | Personel | — | — | Randevu bilgileri ve onay belgesi korunur | — |
+| T21 | `APPOINTMENT_BOOKING → PREPARATION_PLANNING` | `COMPLETE_APPOINTMENT_BOOKING` | Personel | — | Randevu kayıtlı (`APPOINTMENT_NOT_BOOKED`) + müşteri bilgilendirildi (`CUSTOMER_NOT_NOTIFIED`, D-187) | — | — |
+| T22 | `PREPARATION_PLANNING → APPOINTMENT_BOOKING` | `REVERT_TO_APPOINTMENT_BOOKING` | Personel | — | — | Randevu ve mülakat provası bilgileri korunur | — |
 
-> **OD-36 / D-168 (Product Owner, 2026-12-04):** Evraklar onaylanınca başvuru otomatik **DS-160** aşamasına geçer (BR-61 için tek istisna). Personel resmî formu CEAC (`https://ceac.state.gov/genniv/`) üzerinde doldurur ve onay belgesini (yalnızca PDF; mevcut doğrulamalı yükleme hattı) yükler; ardından **Randevu Hesabı** (OD-37: personel müşteri adına usvisascheduling.com'da hesap oluşturur; migration 0017 `APPOINTMENT` → `APPOINTMENT_ACCOUNT`) ve **Vize Harcı**. Vize Harcı'ndan çıkış henüz tanımlı değil. Personel belgeleri (`application_document_requirements.provided_by = 'STAFF'`) müşteri evrak guard'larına (BR-50, BR-59, BR-60), gönderim yan etkilerine ve ilerleme göstergelerine girmez; müşteri yalnızca indirir (yükleyemez/kaldıramaz).
+> **OD-36 / D-168 (Product Owner, 2026-12-04):** Evraklar onaylanınca başvuru otomatik **DS-160** aşamasına geçer (BR-61 için tek istisna). Personel resmî formu CEAC (`https://ceac.state.gov/genniv/`) üzerinde doldurur ve onay belgesini (yalnızca PDF; mevcut doğrulamalı yükleme hattı) yükler; ardından **Randevu Hesabı** (OD-37: personel müşteri adına usvisascheduling.com'da hesap oluşturur; migration 0017 `APPOINTMENT` → `APPOINTMENT_ACCOUNT`) ve **Vize Harcı**. Vize Harcı'ndan çıkış T16 (D-177). Personel belgeleri (`application_document_requirements.provided_by = 'STAFF'`) müşteri evrak guard'larına (BR-50, BR-59, BR-60), gönderim yan etkilerine ve ilerleme göstergelerine girmez; müşteri yalnızca indirir (yükleyemez/kaldıramaz).
 
 **Matriste olmayan her geçiş reddedilir** (`INVALID_STATUS_TRANSITION`). Yeniden açma ve geri alma geçişlerinde evraklar, dosya versiyonları, önceki onaylar ve geçmiş kayıtları **silinmez**.
 
@@ -96,7 +118,9 @@ stateDiagram-v2
 | `COMPLETED` | Hayır | Hayır | Hayır | Hayır | Salt okunur |
 | `CANCELLED` | Hayır | Hayır | Hayır | Hayır | Salt okunur, minimal bilgi |
 
-Personel bir başvuruyu yeniden açtığında/geri aldığında (T8–T12), hedef statünün satırındaki işlemler otomatik olarak yeniden açılır.
+> **D-177 — Vize Harcı alt statüsü:** `applications.visa_fee_status` (`CUSTOMER_UNREACHABLE` "Danışana ulaşılamadı" · `PAYMENT_PENDING` "Ödeme bekleniyor" · `PAYMENT_COMPLETED` "Ödeme tamamlandı"; başlangıçta boş). Yalnızca personel ve yalnızca `VISA_FEE`'de değiştirir (statü değişmez, sürüm artar); müşteriye gösterilmez. T16 guard'ı kilit altında bu değeri okur.
+
+Personel bir başvuruyu yeniden açtığında/geri aldığında (T8–T12, T15, T17, T19, T20, T22), hedef statünün satırındaki işlemler otomatik olarak yeniden açılır.
 
 ### 1.4 Statü geçmişi
 
