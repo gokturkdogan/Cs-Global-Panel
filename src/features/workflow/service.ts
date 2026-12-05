@@ -32,6 +32,7 @@ import {
   istanbulDay,
   preparationWindow,
 } from "@/features/applications/domain/preparation";
+import { RESERVATION_DOCUMENT_KINDS } from "@/features/documents/domain/reservations";
 import { documentSource } from "@/features/documents/domain/upload-rules";
 import { customerStillAllowed, type FileActor } from "@/features/documents/service";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
@@ -105,6 +106,7 @@ type LockedApplication = {
   customerNotified: boolean;
   mockInterviewAt: Date | null;
   mockInterviewDone: boolean;
+  reservationsNotified: boolean;
 };
 
 /** Başvuruyu kilitler; müşteri için kapsam oturumdaki başvuruyla sınırlıdır ve token yeniden doğrulanır. */
@@ -126,6 +128,7 @@ async function lockApplication(
       customerNotified: sql<boolean>`${applications.appointmentNotifiedAt} IS NOT NULL`,
       mockInterviewAt: applications.mockInterviewAt,
       mockInterviewDone: sql<boolean>`${applications.mockInterviewDoneAt} IS NOT NULL`,
+      reservationsNotified: sql<boolean>`${applications.reservationsNotifiedAt} IS NOT NULL`,
     })
     .from(applications)
     .where(and(eq(applications.id, applicationId), isNull(applications.deletionRequestedAt)))
@@ -163,9 +166,7 @@ async function lockDocuments(tx: Tx, applicationId: string, lock = true) {
     .orderBy(asc(requirements.id));
   const allReqs = lock ? await reqQuery.for("update") : await reqQuery;
   const reqs: LockedRequirement[] = allReqs.filter((r) => r.provider === "CUSTOMER");
-  const ds160Ids = new Set(
-    allReqs.filter((r) => r.staffKind === "DS160_CONFIRMATION").map((r) => r.id),
-  );
+
   const fileRows = await tx
     .select({
       requirementId: files.requirementId,
@@ -189,8 +190,11 @@ async function lockDocuments(tx: Tx, applicationId: string, lock = true) {
     hasActiveFile: active.has(r.id),
     hasPendingUpload: pending.has(r.id),
   }));
-  const ds160ConfirmationUploaded = [...ds160Ids].some((id) => active.has(id));
-  return { reqs, facts, active, ds160ConfirmationUploaded };
+  // D-195: aktif dosyası olan personel belgesi türleri (guard girdisi).
+  const activeStaffKinds = new Set(
+    allReqs.flatMap((r) => (r.staffKind !== null && active.has(r.id) ? [r.staffKind] : [])),
+  );
+  return { reqs, facts, active, activeStaffKinds };
 }
 
 /** D-185: personel belgesinin başlığı ve sırası (müşteri portalı listesi bu sırayla gösterir). */
@@ -200,6 +204,13 @@ const STAFF_DOCUMENT_ROW: Record<StaffDocumentKind, { title: string; sortOrder: 
     title: APPOINTMENT_CONFIRMATION_TITLE,
     sortOrder: STAFF_DOCUMENT_SORT_ORDER + 1,
   },
+  HOTEL_RESERVATION: { title: "Otel Rezervasyonu", sortOrder: STAFF_DOCUMENT_SORT_ORDER + 2 },
+  FLIGHT_RESERVATION: {
+    title: "Uçak Bileti Rezervasyonu",
+    sortOrder: STAFF_DOCUMENT_SORT_ORDER + 3,
+  },
+  TRAVEL_INSURANCE: { title: "Seyahat Sağlık Sigortası", sortOrder: STAFF_DOCUMENT_SORT_ORDER + 4 },
+  PETITION: { title: "Dilekçe", sortOrder: STAFF_DOCUMENT_SORT_ORDER + 5 },
 };
 
 /** Personel belgesinin aşamasına girişte satırını (yoksa) oluşturur — başvuru kilitliyken çağrılır. */
@@ -439,7 +450,7 @@ export function transitionApplication(
       const rule = TRANSITIONS[input.code];
       if (!rule.from.includes(app.status)) return notAllowed();
       if (app.version !== input.expectedVersion) return stale();
-      const { facts, ds160ConfirmationUploaded } = await lockDocuments(tx, input.applicationId);
+      const { facts, activeStaffKinds } = await lockDocuments(tx, input.applicationId);
       // Randevu hesabı satırı yalnızca başvuru kilitliyken yazılır — bu okuma tutarlıdır.
       const [account] = await tx
         .select({ id: appointmentAccounts.applicationId })
@@ -447,7 +458,7 @@ export function transitionApplication(
         .where(eq(appointmentAccounts.applicationId, input.applicationId))
         .limit(1);
       const context: WorkflowContext = {
-        ds160ConfirmationUploaded,
+        ds160ConfirmationUploaded: activeStaffKinds.has("DS160_CONFIRMATION"),
         visaFeePaid: app.visaFeeStatus === "PAYMENT_COMPLETED",
         appointmentAccountSaved: account !== undefined,
         preferredDatesSaved: app.preferredAppointmentDates?.length === 3,
@@ -455,6 +466,10 @@ export function transitionApplication(
         customerNotified: app.customerNotified,
         mockInterviewSet: app.mockInterviewAt !== null,
         mockInterviewDone: app.mockInterviewDone,
+        reservationDocumentsComplete: RESERVATION_DOCUMENT_KINDS.every((kind) =>
+          activeStaffKinds.has(kind),
+        ),
+        reservationsNotified: app.reservationsNotified,
       };
       const blockers = transitionBlockers(input.code, app.status, facts, context);
       if (blockers.length > 0) return blockerFailure(blockers);
@@ -495,6 +510,11 @@ export function transitionApplication(
       }
       if (target === "APPOINTMENT_BOOKING") {
         await ensureStaffDocument(tx, input.applicationId, "APPOINTMENT_CONFIRMATION");
+      }
+      if (target === "RESERVATIONS") {
+        for (const kind of RESERVATION_DOCUMENT_KINDS) {
+          await ensureStaffDocument(tx, input.applicationId, kind);
+        }
       }
       return ok({ status: target, version });
     }),
@@ -655,7 +675,7 @@ export function setAppointmentNotified(
 
 /**
  * Danışanla telefonda belirlenen mülakat provası (gün + saat, Europe/Istanbul). Yalnızca personel, yalnızca
- * `PREPARATION_PLANNING` ve aşama aktifken (randevuya ≤ 10 gün); gün bugünden sonra ve randevudan en az
+ * `PREPARATION_PLANNING` ve aşama aktifken (randevuya ≤ 10 gün); gün bugün veya sonrası ve randevudan en az
  * 5 gün önce (`isMockInterviewDayAllowed` — arayüzle aynı kural, burada kilit altında yeniden).
  */
 export function setMockInterview(
@@ -737,6 +757,48 @@ export function setMockInterviewDone(
         .where(eq(applications.id, input.applicationId))
         .returning({ version: applications.version });
       return ok({ version: updated!.version, done: input.done });
+    }),
+  );
+}
+
+// ---------------------------------------------------------------- D-195 — rezervasyon bilgilendirmesi
+
+/**
+ * "Müşteri bilgilendirildi" (rezervasyon belgeleri) işareti: yalnızca personel, yalnızca `RESERVATIONS`
+ * ve dört belgenin hepsi yüklüyken işaretlenebilir; kaldırma her zaman serbest. Sürüm +1.
+ */
+export function setReservationsNotified(
+  db: Database,
+  staff: { readonly userId: string },
+  input: {
+    readonly applicationId: string;
+    readonly expectedVersion: number;
+    readonly notified: boolean;
+  },
+): Promise<ActionResult<{ readonly version: number; readonly notified: boolean }>> {
+  const actor: WorkflowActor = { kind: "STAFF", userId: staff.userId };
+  return guarded("rezervasyon bilgilendirme", () =>
+    db.transaction(async (tx) => {
+      const app = await lockApplication(tx, actor, input.applicationId);
+      if (app === "NOT_FOUND" || app === "ACCESS_ENDED") return notFound();
+      if (app.status !== "RESERVATIONS") return notAllowed();
+      if (app.version !== input.expectedVersion) return stale();
+      if (input.notified) {
+        const { activeStaffKinds } = await lockDocuments(tx, input.applicationId);
+        if (!RESERVATION_DOCUMENT_KINDS.every((kind) => activeStaffKinds.has(kind))) {
+          return notAllowed(messages.reservations.incomplete);
+        }
+      }
+      const [updated] = await tx
+        .update(applications)
+        .set({
+          reservationsNotifiedAt: input.notified ? sql`now()` : null,
+          version: sql`${applications.version} + 1`,
+          updatedByUserId: staff.userId,
+        })
+        .where(eq(applications.id, input.applicationId))
+        .returning({ version: applications.version });
+      return ok({ version: updated!.version, notified: input.notified });
     }),
   );
 }

@@ -78,6 +78,8 @@ export const STAFF_TRANSITION_CODES = [
   "REVERT_TO_PREPARATION_PLANNING",
   "COMPLETE_MOCK_INTERVIEW",
   "REVERT_TO_MOCK_INTERVIEW",
+  "COMPLETE_RESERVATIONS",
+  "REVERT_TO_RESERVATIONS",
 ] as const;
 
 export const transitionSchema = z
@@ -140,6 +142,10 @@ export const mockInterviewSchema = z
 
 export const mockInterviewDoneSchema = z
   .object({ applicationId: id, expectedVersion: version, done: z.boolean() })
+  .strict();
+
+export const reservationsNotifiedSchema = z
+  .object({ applicationId: id, expectedVersion: version, notified: z.boolean() })
   .strict();
 
 export const appointmentNotifiedSchema = z

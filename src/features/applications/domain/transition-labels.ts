@@ -28,6 +28,8 @@ export const TRANSITION_ACTION_LABELS: Record<Exclude<TransitionCode, "CREATE">,
   REVERT_TO_PREPARATION_PLANNING: "Hazırlık Planlaması Aşamasına Geri Al",
   COMPLETE_MOCK_INTERVIEW: "Rezervasyonlar Aşamasına Geç",
   REVERT_TO_MOCK_INTERVIEW: "Prova Aşamasına Geri Al",
+  COMPLETE_RESERVATIONS: "Randevu Günü Aşamasına Geç",
+  REVERT_TO_RESERVATIONS: "Rezervasyonlar Aşamasına Geri Al",
 };
 
 /** Onay penceresi açıklamaları. */
@@ -74,4 +76,8 @@ export const TRANSITION_CONFIRM: Record<Exclude<TransitionCode, "CREATE">, strin
   COMPLETE_MOCK_INTERVIEW: "Prova yapıldı. Başvuru 'Rezervasyonlar' aşamasına geçer.",
   REVERT_TO_MOCK_INTERVIEW:
     "Başvuru 'Prova' aşamasına geri alınır. Prova bilgileri ve işareti korunur.",
+  COMPLETE_RESERVATIONS:
+    "Rezervasyon belgeleri eklendi ve müşteri bilgilendirildi. Başvuru 'Randevu Günü' aşamasına geçer.",
+  REVERT_TO_RESERVATIONS:
+    "Başvuru 'Rezervasyonlar' aşamasına geri alınır. Belgeler ve işaretler korunur.",
 };

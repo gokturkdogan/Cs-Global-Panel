@@ -10,7 +10,7 @@ import {
 /**
  * Hazırlık Planlaması kuralları (D-189). Saf fonksiyonlar; günler Europe/Istanbul takvimine göredir.
  * - Aşama, randevu gününe en fazla `PREPARATION_ACTIVE_DAYS` gün kala aktif olur.
- * - Mülakat provası: bugünden sonra ve randevu gününden en az `MOCK_INTERVIEW_MIN_DAYS_BEFORE` gün önce.
+ * - Mülakat provası: bugün veya sonrası (D-194: aynı gün seçilebilir) ve randevu gününden en az `MOCK_INTERVIEW_MIN_DAYS_BEFORE` gün önce.
  */
 export const PREPARATION_ACTIVE_DAYS = 10;
 export const MOCK_INTERVIEW_MIN_DAYS_BEFORE = 5;
@@ -44,7 +44,7 @@ export type PreparationWindow = {
 
 export function preparationWindow(appointment: Ymd, today: Ymd): PreparationWindow {
   const daysLeft = daysBetween(today, appointment);
-  const min = addDays(today, 1);
+  const min = today;
   const max = addDays(appointment, -MOCK_INTERVIEW_MIN_DAYS_BEFORE);
   return {
     daysLeft,

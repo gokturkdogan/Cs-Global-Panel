@@ -17,12 +17,13 @@ describe("Hazırlık Planlaması penceresi (D-189)", () => {
     expect(preparationWindow(day("2027-01-20"), day("2027-01-19")).active).toBe(true);
   });
 
-  it("mülakat provası: bugünden sonra ve randevudan en az 5 gün önce", () => {
+  it("mülakat provası: bugün veya sonrası (D-194) ve randevudan en az 5 gün önce", () => {
     const appointment = day("2027-01-20");
     const today = day("2027-01-12");
     const window = preparationWindow(appointment, today);
-    expect([window.minDate, window.maxDate]).toEqual(["2027-01-13", "2027-01-15"]);
-    expect(isMockInterviewDayAllowed(day("2027-01-12"), appointment, today)).toBe(false);
+    expect([window.minDate, window.maxDate]).toEqual(["2027-01-12", "2027-01-15"]);
+    expect(isMockInterviewDayAllowed(day("2027-01-11"), appointment, today)).toBe(false);
+    expect(isMockInterviewDayAllowed(day("2027-01-12"), appointment, today)).toBe(true);
     expect(isMockInterviewDayAllowed(day("2027-01-13"), appointment, today)).toBe(true);
     expect(isMockInterviewDayAllowed(day("2027-01-15"), appointment, today)).toBe(true);
     expect(isMockInterviewDayAllowed(day("2027-01-16"), appointment, today)).toBe(false);
@@ -33,8 +34,8 @@ describe("Hazırlık Planlaması penceresi (D-189)", () => {
   });
 
   it("randevu çok yakınsa seçilebilir gün kalmaz", () => {
-    expect(preparationWindow(day("2027-01-20"), day("2027-01-15")).hasRange).toBe(false);
-    expect(preparationWindow(day("2027-01-20"), day("2027-01-14")).hasRange).toBe(true);
+    expect(preparationWindow(day("2027-01-20"), day("2027-01-16")).hasRange).toBe(false);
+    expect(preparationWindow(day("2027-01-20"), day("2027-01-15")).hasRange).toBe(true);
   });
 
   it("gün Europe/Istanbul takvimine göre (UTC 21:30 → ertesi gün)", () => {

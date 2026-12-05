@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CalendarHeart,
   TicketsPlane,
   Presentation,
   CalendarCog,
@@ -71,6 +72,8 @@ const ACTION_VISUAL = {
   REVERT_TO_PREPARATION_PLANNING: { icon: Undo2, variant: "outline" },
   COMPLETE_MOCK_INTERVIEW: { icon: TicketsPlane, variant: "default" },
   REVERT_TO_MOCK_INTERVIEW: { icon: Undo2, variant: "outline" },
+  COMPLETE_RESERVATIONS: { icon: CalendarHeart, variant: "default" },
+  REVERT_TO_RESERVATIONS: { icon: Undo2, variant: "outline" },
 } as const satisfies Record<
   AvailableAction["code"],
   { icon: LucideIcon; variant: "default" | "outline" }
@@ -99,6 +102,7 @@ const BACKWARD_ACTIONS = new Set<AvailableAction["code"]>([
   "REVERT_TO_APPOINTMENT_BOOKING",
   "REVERT_TO_PREPARATION_PLANNING",
   "REVERT_TO_MOCK_INTERVIEW",
+  "REVERT_TO_RESERVATIONS",
 ]);
 
 /** Dar ekranda uzun etiketler (ör. "… (müşteri adına)") sarılır; düğme yatay taşma yaratmaz. Compact. */

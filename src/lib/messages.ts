@@ -93,6 +93,12 @@ export const messages = {
     stateProcessingHint:
       "Bu adım dosya boyutuna göre birkaç saniye sürebilir. Sayfadan ayrılmayın.",
     stateDone: "Yükleme tamamlandı",
+    /** D-195: kompakt yüklemede anlık durum (yükleme bitince kaybolur; sonuç toast'ta). */
+    liveChecking: "Hazırlanıyor…",
+    liveUploading: "Yükleniyor",
+    liveProcessing: "PDF taranıyor ve kontrol ediliyor…",
+    uploadedToast: "PDF yüklendi.",
+    removedToast: "Dosya kaldırıldı.",
     stateFailed: "Yükleme başarısız",
     stateCancelled: "Yükleme iptal edildi",
     stateExpired: "Yükleme oturumunun süresi doldu",
@@ -169,7 +175,11 @@ export const messages = {
     saved: "Mülakat provası tarihi kaydedildi.",
     notActive: "Bu aşama randevu tarihine 10 gün kala aktif hale gelir.",
     notDue: "Prova yapıldı, yalnızca prova günü geldiğinde işaretlenebilir.",
-    outOfRange: "Mülakat provası bugünden sonra ve randevu tarihinden en az 5 gün önce olmalıdır.",
+    outOfRange:
+      "Mülakat provası bugün veya sonrası ve randevu tarihinden en az 5 gün önce olmalıdır.",
+  },
+  reservations: {
+    incomplete: "Müşteriyi bilgilendirmeden önce dört rezervasyon belgesinin hepsini ekleyin.",
   },
   appointmentDates: {
     saved: "Uygun randevu tarihleri kaydedildi.",
@@ -208,6 +218,10 @@ export const messages = {
         "Hazırlık Planlaması'na geçmek için alınan randevu bilgilerini kaydedin.",
       CUSTOMER_NOT_NOTIFIED:
         'Hazırlık Planlaması\'na geçmek için müşteriyi bilgilendirip "Müşteri bilgilendirildi" olarak işaretleyin.',
+      RESERVATION_DOCUMENTS_MISSING:
+        "Randevu Günü aşamasına geçmek için dört rezervasyon belgesinin hepsini ekleyin.",
+      RESERVATIONS_NOT_NOTIFIED:
+        'Randevu Günü aşamasına geçmek için müşteriyi bilgilendirip "Müşteri bilgilendirildi" olarak işaretleyin.',
       MOCK_INTERVIEW_NOT_DONE:
         'Rezervasyonlar aşamasına geçmek için provayı "Prova yapıldı" olarak işaretleyin.',
       MOCK_INTERVIEW_NOT_SET: "Prova aşamasına geçmek için mülakat provası tarihini kaydedin.",

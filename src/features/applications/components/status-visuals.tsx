@@ -1,4 +1,5 @@
 import {
+  CalendarHeart,
   TicketsPlane,
   Presentation,
   CalendarCog,
@@ -42,6 +43,7 @@ export const APPLICATION_STATUS_ICON = {
   PREPARATION_PLANNING: CalendarCog,
   MOCK_INTERVIEW: Presentation,
   RESERVATIONS: TicketsPlane,
+  APPOINTMENT_DAY: CalendarHeart,
   IN_PROCESS: Stamp,
   COMPLETED: BadgeCheck,
   CANCELLED: Ban,

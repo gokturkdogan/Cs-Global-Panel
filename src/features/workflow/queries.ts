@@ -7,6 +7,7 @@ import type {
   WorkflowContext,
 } from "@/features/applications/domain/application-status";
 import type { Database } from "@/server/db/client";
+import { RESERVATION_DOCUMENT_KINDS } from "@/features/documents/domain/reservations";
 import {
   applicationDocumentFiles as files,
   applicationAppointmentAccounts as appointmentAccounts,
@@ -93,6 +94,7 @@ export async function getWorkflowDetail(
       appointmentNotifiedAt: applications.appointmentNotifiedAt,
       mockInterviewAt: applications.mockInterviewAt,
       mockInterviewDoneAt: applications.mockInterviewDoneAt,
+      reservationsNotifiedAt: applications.reservationsNotifiedAt,
     })
     .from(applications)
     .where(eq(applications.id, applicationId))
@@ -102,6 +104,10 @@ export async function getWorkflowDetail(
     ds160ConfirmationUploaded: reqRows.some(
       (req) => req.staffKind === "DS160_CONFIRMATION" && activeByReq.has(req.id),
     ),
+    reservationDocumentsComplete: RESERVATION_DOCUMENT_KINDS.every((kind) =>
+      reqRows.some((req) => req.staffKind === kind && activeByReq.has(req.id)),
+    ),
+    reservationsNotified: (app?.reservationsNotifiedAt ?? null) !== null,
     visaFeePaid: app?.visaFeeStatus === "PAYMENT_COMPLETED",
     preferredDatesSaved: app?.preferredAppointmentDates?.length === 3,
     appointmentBooked: (app?.appointmentAt ?? null) !== null,

@@ -168,6 +168,8 @@ export type ApplicationDetail = {
   readonly mockInterviewAt: string | null;
   /** D-192: prova yapıldı mı. */
   readonly mockInterviewDone: boolean;
+  /** D-195: müşteri rezervasyon belgeleri hakkında bilgilendirildi mi. */
+  readonly reservationsNotified: boolean;
   readonly version: number;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -214,6 +216,7 @@ export async function getApplicationDetail(
       appointmentNotifiedAt: applications.appointmentNotifiedAt,
       mockInterviewAt: applications.mockInterviewAt,
       mockInterviewDoneAt: applications.mockInterviewDoneAt,
+      reservationsNotifiedAt: applications.reservationsNotifiedAt,
       version: applications.version,
       createdAt: applications.createdAt,
       updatedAt: applications.updatedAt,
@@ -255,6 +258,7 @@ export async function getApplicationDetail(
     appointmentNotified: row.appointmentNotifiedAt !== null,
     mockInterviewAt: row.mockInterviewAt?.toISOString() ?? null,
     mockInterviewDone: row.mockInterviewDoneAt !== null,
+    reservationsNotified: row.reservationsNotifiedAt !== null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     activeLink: active ? { tokenId: active.id, createdAt: active.createdAt.toISOString() } : null,

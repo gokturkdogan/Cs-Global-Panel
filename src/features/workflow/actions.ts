@@ -21,6 +21,7 @@ import {
   appointmentNotifiedSchema,
   mockInterviewSchema,
   mockInterviewDoneSchema,
+  reservationsNotifiedSchema,
 } from "./schemas";
 import * as workflow from "./service";
 
@@ -128,6 +129,15 @@ export async function setMockInterviewDoneAction(input: unknown) {
   const parsed = mockInterviewDoneSchema.safeParse(input);
   if (!parsed.success) return validationFailure(fieldErrorsOf(parsed.error));
   const result = await workflow.setMockInterviewDone(getDb(), staff, parsed.data);
+  if (result.ok) revalidate(parsed.data.applicationId);
+  return result;
+}
+
+export async function setReservationsNotifiedAction(input: unknown) {
+  const staff = await requireStaff();
+  const parsed = reservationsNotifiedSchema.safeParse(input);
+  if (!parsed.success) return validationFailure(fieldErrorsOf(parsed.error));
+  const result = await workflow.setReservationsNotified(getDb(), staff, parsed.data);
   if (result.ok) revalidate(parsed.data.applicationId);
   return result;
 }

@@ -18,6 +18,7 @@ export const APPLICATION_STATUSES = [
   "PREPARATION_PLANNING",
   "MOCK_INTERVIEW",
   "RESERVATIONS",
+  "APPOINTMENT_DAY",
   "IN_PROCESS",
   "COMPLETED",
   "CANCELLED",
@@ -57,7 +58,15 @@ export type DocumentProvider = (typeof DOCUMENT_PROVIDERS)[number];
  * Personel belgesi türü (D-185) — her tür yalnızca kendi aşamasında yüklenir/değiştirilir/kaldırılır:
  * `DS160_CONFIRMATION` → `DS160`, `APPOINTMENT_CONFIRMATION` → `APPOINTMENT_BOOKING`.
  */
-export const STAFF_DOCUMENT_KINDS = ["DS160_CONFIRMATION", "APPOINTMENT_CONFIRMATION"] as const;
+export const STAFF_DOCUMENT_KINDS = [
+  "DS160_CONFIRMATION",
+  "APPOINTMENT_CONFIRMATION",
+  // D-195: Rezervasyonlar aşamasının belgeleri (sırasıyla adım 1–4).
+  "HOTEL_RESERVATION",
+  "FLIGHT_RESERVATION",
+  "TRAVEL_INSURANCE",
+  "PETITION",
+] as const;
 export type StaffDocumentKind = (typeof STAFF_DOCUMENT_KINDS)[number];
 
 /** Yükleme/kaldırma kurallarının evrak girdisi: müşteri evrakı ya da personel belgesinin türü. */
@@ -94,7 +103,7 @@ export const FILE_REJECTION_REASONS = [
   "VALIDATION_ERROR",
 ] as const;
 
-/** Statü geçmişi kodları: oluşturma + T1–T26 (STATE_TRANSITIONS §1.2). */
+/** Statü geçmişi kodları: oluşturma + T1–T28 (STATE_TRANSITIONS §1.2). */
 export const TRANSITION_CODES = [
   "CREATE",
   "SUBMIT",
@@ -123,6 +132,8 @@ export const TRANSITION_CODES = [
   "REVERT_TO_PREPARATION_PLANNING",
   "COMPLETE_MOCK_INTERVIEW",
   "REVERT_TO_MOCK_INTERVIEW",
+  "COMPLETE_RESERVATIONS",
+  "REVERT_TO_RESERVATIONS",
 ] as const;
 export type TransitionCode = (typeof TRANSITION_CODES)[number];
 
@@ -140,6 +151,7 @@ export const CANCELLABLE_STATUSES = [
   "PREPARATION_PLANNING",
   "MOCK_INTERVIEW",
   "RESERVATIONS",
+  "APPOINTMENT_DAY",
   "IN_PROCESS",
 ] as const;
 

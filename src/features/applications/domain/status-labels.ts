@@ -23,6 +23,7 @@ export const APPLICATION_STATUS_PRESENTATION = {
   PREPARATION_PLANNING: { label: "Hazırlık Planlaması", tone: "info" },
   MOCK_INTERVIEW: { label: "Prova", tone: "processing" },
   RESERVATIONS: { label: "Rezervasyonlar", tone: "info" },
+  APPOINTMENT_DAY: { label: "Randevu Günü", tone: "processing" },
   IN_PROCESS: { label: "Başvuru İşlemde", tone: "processing" },
   COMPLETED: { label: "Süreç Tamamlandı", tone: "success" },
   CANCELLED: { label: "İptal Edildi", tone: "destructive" },
@@ -54,7 +55,9 @@ export const APPLICATION_STATUS_STAFF_HINT = {
     "Randevuya 10 gün kala danışanı arayıp mülakat provası için tarih ve saat belirleyin ve kaydedin.",
   MOCK_INTERVIEW:
     'Prova günü danışanı arayıp mülakat provasını yapın; ardından "Prova yapıldı" olarak işaretleyin.',
-  RESERVATIONS: "Prova yapıldı; başvuru rezervasyonlar aşamasında.",
+  RESERVATIONS:
+    "Otel, uçak bileti, seyahat sağlık sigortası ve dilekçeyi hazırlayıp PDF olarak ekleyin; ardından müşteriyi bilgilendirin.",
+  APPOINTMENT_DAY: "Rezervasyonlar tamamlandı; başvuru randevu günü aşamasında.",
   IN_PROCESS: "Başvuru işlemleri CS Global tarafından yürütülüyor.",
   COMPLETED: "Danışmanlık süreci tamamlandı; panel salt okunur.",
   CANCELLED: "Başvuru iptal edildi; panel salt okunur. Gerekirse gerekçeyle yeniden açılabilir.",

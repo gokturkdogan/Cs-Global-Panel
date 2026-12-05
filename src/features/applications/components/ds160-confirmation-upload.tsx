@@ -1,12 +1,16 @@
 "use client";
 
-import { Download, FileText, Trash2, Upload } from "lucide-react";
+import { Download, FileText, LoaderCircle, ScanSearch, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
 import { useToast } from "@/components/shared/toast";
 import { Button } from "@/components/ui/button";
-import { isBusyPhase, useUpload } from "@/features/documents/components/upload-queue";
+import {
+  isBusyPhase,
+  useUpload,
+  type UploadPhase,
+} from "@/features/documents/components/upload-queue";
 import { removeFileAction } from "@/features/workflow/actions";
 import { messages } from "@/lib/messages";
 
@@ -45,7 +49,7 @@ export function Ds160ConfirmationUpload({
     else if (phase.kind === "expired") toast("danger", messages.files.uploadExpired);
     else if (phase.kind === "cancelled") toast("danger", messages.files.uploadCancelled);
     else if (phase.kind === "uncertain") toast("danger", messages.files.uploadUncertain);
-    // "done" bilgisi UploadedFile'ın güncellenmesiyle zaten görünür; ayrıca toast gösterilmez.
+    else if (phase.kind === "done") toast("success", messages.files.uploadedToast);
   }, [phase, toast]);
 
   const uploadLabel = working ? "Yükleniyor…" : file ? messages.files.replaceButton : "Yükle";
@@ -132,11 +136,50 @@ export function Ds160ConfirmationUpload({
           destructive
           onConfirm={async () => {
             const result = await removeFileAction({ fileId: file.id, expectedVersion });
-            if (!result.ok) toast("danger", result.error.message);
+            toast(
+              result.ok ? "success" : "danger",
+              result.ok ? messages.files.removedToast : result.error.message,
+            );
             return true;
           }}
         />
       ) : null}
+      {phase !== null && working ? <LiveStatus phase={phase} /> : null}
+    </div>
+  );
+}
+
+/**
+ * D-195: yükleme sürerken anlık durum (hazırlanıyor → yükleniyor %N → PDF taranıyor ve kontrol ediliyor);
+ * yükleme bitince kaybolur — sonuç (başarı/hata) yalnızca toast'ta. Gerçek kuyruk aşamasından okunur.
+ */
+function LiveStatus({ phase }: { readonly phase: UploadPhase }) {
+  const label =
+    phase.kind === "uploading"
+      ? `${messages.files.liveUploading} %${phase.percent}`
+      : phase.kind === "processing"
+        ? messages.files.liveProcessing
+        : messages.files.liveChecking;
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="cs-enter grid basis-full gap-1.5 rounded-lg bg-muted/60 px-3 py-2"
+      data-testid="upload-live-status"
+    >
+      <span className="flex items-center gap-2 text-xs font-medium text-foreground tabular-nums">
+        {phase.kind === "processing" ? (
+          <ScanSearch aria-hidden="true" className="size-4 shrink-0 text-primary" />
+        ) : (
+          <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin text-primary" />
+        )}
+        {label}
+      </span>
+      {phase.kind === "uploading" ? (
+        <progress className="cs-progress" max={100} value={phase.percent} aria-label={label} />
+      ) : (
+        <progress className="cs-progress" aria-label={label} />
+      )}
     </div>
   );
 }

@@ -9,26 +9,33 @@ import { WhatsAppIcon, WHATSAPP_BUTTON } from "@/components/icons/whatsapp-icon"
 import { useToast } from "@/components/shared/toast";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { buildAppointmentMessage, buildWhatsAppUrl } from "@/features/applications/domain/whatsapp";
-import { setAppointmentNotifiedAction } from "@/features/workflow/actions";
+import { buildWhatsAppUrl } from "@/features/applications/domain/whatsapp";
+import type { ActionResult } from "@/lib/action-result";
 import { copyText } from "@/lib/clipboard";
 import { messages } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
+type MarkAction = (input: {
+  readonly applicationId: string;
+  readonly expectedVersion: number;
+  readonly notified: boolean;
+}) => Promise<ActionResult<{ readonly version: number }>>;
+
 /**
- * D-187: müşteriyi alınan randevu hakkında WhatsApp ile bilgilendirme. Öneri mesaj randevu bilgisinden
- * üretilir, modalda düzenlenebilir; kopyalanabilir veya WhatsApp'ta (müşterinin numarasıyla) açılır —
- * otomatik gönderim yoktur. "Müşteri bilgilendirildi" işareti sunucuda tutulur: WhatsApp'a gidilince
- * kendiliğinden işaretlenir, elle kaldırılabilir.
+ * D-187/D-195: müşteriyi WhatsApp ile bilgilendirme (Randevu Alma ve Rezervasyonlar ortak). Öneri mesaj
+ * çağıran tarafça üretilir, modalda düzenlenebilir; kopyalanabilir veya WhatsApp'ta (müşterinin
+ * numarasıyla) açılır — otomatik gönderim yoktur. "Müşteri bilgilendirildi" işareti sunucuda tutulur
+ * (`markAction`): WhatsApp'a gidilince kendiliğinden işaretlenir, elle kaldırılabilir. Bildirimler toast.
  */
-export function AppointmentNotifyDialog({
+export function CustomerNotifyDialog({
   applicationId,
   version,
   notified,
   customer,
-  appointmentLabel,
-  consulate,
-  hasConfirmation,
+  suggestedMessage,
+  subtitle,
+  markAction,
+  testIdPrefix,
 }: {
   readonly applicationId: string;
   readonly version: number;
@@ -39,20 +46,15 @@ export function AppointmentNotifyDialog({
     readonly phoneE164: string;
     readonly phoneDisplay: string;
   };
-  readonly appointmentLabel: string;
-  readonly consulate: string;
-  readonly hasConfirmation: boolean;
+  readonly suggestedMessage: string;
+  /** Düğmenin alt satırı (ne hakkında bilgilendirileceği). */
+  readonly subtitle: string;
+  readonly markAction: MarkAction;
+  readonly testIdPrefix: string;
 }) {
   const router = useRouter();
   const toast = useToast();
-  const suggested = () =>
-    buildAppointmentMessage({
-      firstName: customer.firstName,
-      lastName: customer.lastName,
-      appointmentLabel,
-      consulate,
-      hasConfirmation,
-    });
+  const suggested = () => suggestedMessage;
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState(suggested);
   const [checked, setChecked] = useState(notified);
@@ -63,7 +65,7 @@ export function AppointmentNotifyDialog({
     const previous = checked;
     setChecked(next);
     startTransition(async () => {
-      const result = await setAppointmentNotifiedAction({
+      const result = await markAction({
         applicationId,
         expectedVersion: currentVersion,
         notified: next,
@@ -73,6 +75,10 @@ export function AppointmentNotifyDialog({
         toast("danger", result.error.message);
         return;
       }
+      toast(
+        "success",
+        next ? "Müşteri bilgilendirildi olarak işaretlendi." : "Bilgilendirme işareti kaldırıldı.",
+      );
       setCurrentVersion(result.data.version);
       router.refresh();
     });
@@ -94,7 +100,7 @@ export function AppointmentNotifyDialog({
         <button
           type="button"
           className="group flex h-full w-full items-center gap-4 rounded-xl border border-[#25D366]/40 bg-[#25D366]/8 p-3 text-left transition-colors duration-(--duration-fast) hover:bg-[#25D366]/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          data-testid="appointment-notify-trigger"
+          data-testid={`${testIdPrefix}-trigger`}
         >
           <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#25D366] text-white shadow-xs">
             <WhatsAppIcon className="size-6" />
@@ -103,9 +109,7 @@ export function AppointmentNotifyDialog({
             <span className="text-sm font-semibold group-hover:underline">
               Müşteriyi Bilgilendirin
             </span>
-            <span className="text-xs text-muted-foreground">
-              Randevu günü, saati ve yeri için hazır WhatsApp mesajı.
-            </span>
+            <span className="text-xs text-muted-foreground">{subtitle}</span>
           </span>
           <span
             className={cn(
@@ -114,7 +118,7 @@ export function AppointmentNotifyDialog({
                 ? "bg-success-soft text-success-strong ring-success-strong/20"
                 : "bg-muted text-muted-foreground ring-foreground/10",
             )}
-            data-testid="appointment-notified-status"
+            data-testid={`${testIdPrefix}-status`}
           >
             {notified ? <CircleCheck aria-hidden="true" className="size-3" /> : null}
             {notified ? "Bilgilendirildi" : "Bilgilendirilmedi"}
@@ -125,7 +129,7 @@ export function AppointmentNotifyDialog({
         <Dialog.Overlay className="dialog-overlay fixed inset-0 z-50 bg-ink/60" />
         <Dialog.Content
           className="dialog-panel fixed top-1/2 left-1/2 z-50 grid max-h-[94dvh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-2xl border bg-card p-5 shadow-lg focus:outline-none sm:p-6"
-          data-testid="appointment-notify-dialog"
+          data-testid={`${testIdPrefix}-dialog`}
         >
           <Dialog.Title className="flex items-center gap-3 pr-8 text-lg leading-7 font-semibold">
             <span className="grid size-8 place-items-center rounded-full bg-[#25D366] text-white">
@@ -159,7 +163,7 @@ export function AppointmentNotifyDialog({
               rows={11}
               maxLength={2000}
               onChange={(event) => setMessage(event.target.value)}
-              data-testid="appointment-message"
+              data-testid={`${testIdPrefix}-message`}
             />
             <button
               type="button"
@@ -178,7 +182,7 @@ export function AppointmentNotifyDialog({
                 onClick={() => {
                   if (!checked) mark(true);
                 }}
-                data-testid="appointment-whatsapp-link"
+                data-testid={`${testIdPrefix}-whatsapp`}
               >
                 <WhatsAppIcon />
                 WhatsApp ile gönder
@@ -205,7 +209,7 @@ export function AppointmentNotifyDialog({
               checked={checked}
               disabled={pending}
               onChange={(event) => mark(event.target.checked)}
-              data-testid="appointment-notified-checkbox"
+              data-testid={`${testIdPrefix}-checkbox`}
             />
             Müşteri bilgilendirildi
           </label>

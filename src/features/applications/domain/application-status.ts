@@ -94,6 +94,9 @@ export const TRANSITIONS: Record<WorkflowTransition, TransitionRule> = {
   // D-193: prova yapıldı işaretlenince Rezervasyonlar; oradan Prova'ya geri alma.
   COMPLETE_MOCK_INTERVIEW: { from: ["MOCK_INTERVIEW"], to: "RESERVATIONS", customer: false },
   REVERT_TO_MOCK_INTERVIEW: { from: ["RESERVATIONS"], to: "MOCK_INTERVIEW", customer: false },
+  // D-195: 4 rezervasyon belgesi eklenip müşteri bilgilendirilince Randevu Günü; oradan geri alma.
+  COMPLETE_RESERVATIONS: { from: ["RESERVATIONS"], to: "APPOINTMENT_DAY", customer: false },
+  REVERT_TO_RESERVATIONS: { from: ["APPOINTMENT_DAY"], to: "RESERVATIONS", customer: false },
 };
 
 /** Müşteri evrakları dışındaki guard girdisi (personel belgeleri). */
@@ -113,6 +116,9 @@ export type WorkflowContext = {
   readonly mockInterviewSet: boolean;
   /** D-193: "Prova yapıldı" işaretli mi. */
   readonly mockInterviewDone: boolean;
+  /** D-195: 4 rezervasyon belgesinin hepsi yüklü mü / müşteri bilgilendirildi mi. */
+  readonly reservationDocumentsComplete: boolean;
+  readonly reservationsNotified: boolean;
 };
 
 const NO_CONTEXT: WorkflowContext = {
@@ -124,6 +130,8 @@ const NO_CONTEXT: WorkflowContext = {
   customerNotified: false,
   mockInterviewSet: false,
   mockInterviewDone: false,
+  reservationDocumentsComplete: false,
+  reservationsNotified: false,
 };
 
 /** Guard'ların değerlendirdiği evrak görünümü (kilit altında gerçek kayıtlardan üretilir). */
@@ -151,7 +159,9 @@ export type Blocker =
   | "APPOINTMENT_NOT_BOOKED"
   | "CUSTOMER_NOT_NOTIFIED"
   | "MOCK_INTERVIEW_NOT_SET"
-  | "MOCK_INTERVIEW_NOT_DONE";
+  | "MOCK_INTERVIEW_NOT_DONE"
+  | "RESERVATION_DOCUMENTS_MISSING"
+  | "RESERVATIONS_NOT_NOTIFIED";
 
 /** Gönderim aksiyonu (T1/T4): statüye göre. Gönderilemiyorsa `null`. */
 export function submissionTransition(status: ApplicationStatus): "SUBMIT" | "RESUBMIT" | null {
@@ -213,6 +223,12 @@ export function transitionBlockers(
     return context.ds160ConfirmationUploaded ? [] : ["DS160_CONFIRMATION_MISSING"];
   }
   if (code === "COMPLETE_VISA_FEE") return context.visaFeePaid ? [] : ["VISA_FEE_NOT_PAID"];
+  if (code === "COMPLETE_RESERVATIONS") {
+    const blockers: Blocker[] = [];
+    if (!context.reservationDocumentsComplete) blockers.push("RESERVATION_DOCUMENTS_MISSING");
+    if (!context.reservationsNotified) blockers.push("RESERVATIONS_NOT_NOTIFIED");
+    return blockers;
+  }
   if (code === "COMPLETE_MOCK_INTERVIEW") {
     return context.mockInterviewDone ? [] : ["MOCK_INTERVIEW_NOT_DONE"];
   }

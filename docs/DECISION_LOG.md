@@ -1313,6 +1313,11 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Decision:** Yeni statü `RESERVATIONS` ("Rezervasyonlar"; iptal edilebilir). T25 `COMPLETE_MOCK_INTERVIEW` (`MOCK_INTERVIEW → RESERVATIONS`, guard `MOCK_INTERVIEW_NOT_DONE` — "Prova yapıldı" işaretli olmalı; D-192'de bekleyen şart), T26 `REVERT_TO_MOCK_INTERVIEW` (veri silmez). Süreç göstergesi 13 aşama. Çalışma alanı içeriği henüz tanımlı değil ("yakında eklenecek"); yan panelde "Randevu bilgileri" ve müşteri evrakları modalı devam eder. Migration 0025 (yalnızca statü CHECK'leri; kod ile aynı anda uygulandı).
 - **Doğrulama:** typecheck, lint, `db:check`, unit ✓. Migration 0025 development veritabanına uygulandı. Tarayıcıda denenmedi.
 
+### D-194 — Mülakat provası aynı gün seçilebilir
+- **Date:** 2026-12-05 · **Status:** **Accepted** (Product Owner talimatı) · D-189/D-190'ı günceller
+- **Decision:** Mülakat provası için seçilebilir ilk gün artık **bugün** (önceden yarın); son gün değişmedi (randevudan en az 5 gün önce). Tarih seçici, sunucu doğrulaması ve metinler aynı kuraldan. Randevuya 5 gün kala da seçilebilir gün (bugün) kalır; 4 gün ve altında kalmaz.
+- **Doğrulama:** typecheck, lint, unit ✓.
+
 ### Not — Karar kaydı onarımı (2026-12-05)
 D-182 eklenirken kullanılan düzenleme "## C. Faz Onayları" başlığını yanlışlıkla sildi; sonraki D-183…D-189 kayıtları bu başlığa göre eklendiği için yazılamadı (commit `edcbfef`'te de eksik). Başlık geri kondu ve kayıtlar yeniden yazıldı; içerik değişmedi.
 
