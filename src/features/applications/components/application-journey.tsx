@@ -6,6 +6,7 @@ import {
   CalendarCog,
   Check,
   Presentation,
+  TicketsPlane,
   ClipboardPen,
   FilePen,
   FileSearch,
@@ -43,22 +44,23 @@ const STEP_ICONS = [
   CalendarCheck,
   CalendarCog,
   Presentation,
+  TicketsPlane,
   Stamp,
   BadgeCheck,
 ] as const satisfies readonly LucideIcon[];
 
 type Layout = "portal" | "staff";
 
-/** Yatay düzene geçiş (12 aşama): portal ve personel `md`; daha darda dikey liste. */
+/** Yatay düzene geçiş (13 aşama): portal ve personel `md`; daha darda dikey liste. */
 const HORIZONTAL = {
   portal: {
-    list: "md:grid-cols-12 md:gap-1",
+    list: "md:grid-cols-13 md:gap-1",
     item: "md:flex-col md:items-center md:gap-2 md:pb-0 md:text-center",
     vertical: "md:hidden",
     horizontal: "hidden md:block",
   },
   staff: {
-    list: "md:grid-cols-12 md:gap-1",
+    list: "md:grid-cols-13 md:gap-1",
     item: "md:flex-col md:items-center md:gap-2.5 md:pb-0 md:text-center",
     vertical: "md:hidden",
     horizontal: "hidden md:block",
@@ -273,7 +275,7 @@ export function JourneyMeter({
   compact = false,
 }: {
   readonly status: ApplicationStatus;
-  /** Personel detayı: yalnızca "N/12 aşama tamamlandı" + ince çubuk (D-164 ek 9). */
+  /** Personel detayı: yalnızca "N/13 aşama tamamlandı" + ince çubuk (D-164 ek 9). */
   readonly compact?: boolean;
 }) {
   const summary = journeySummary(status);

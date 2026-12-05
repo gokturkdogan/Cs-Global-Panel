@@ -1308,6 +1308,11 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Decision:** (1) Yeni statü `MOCK_INTERVIEW` ("Prova"; iptal edilebilir). T23 `COMPLETE_PREPARATION_PLANNING` (guard `MOCK_INTERVIEW_NOT_SET` — mülakat provası zamanı kayıtlı olmalı; aşama aktif değilken zaten gizli), T24 `REVERT_TO_PREPARATION_PLANNING`. Süreç göstergesi 12 aşama. (2) Ekran: bilgi şeridi (müşterinin randevusu, mülakat provası, provaya kalan gün — Europe/Istanbul, sunucuda hesaplanır), şematik prova akışı (ara → soruları sor → geri bildirim ver → işaretle) ve danışana aktarılacak 6 kısa ipucu (ikonlu, tek satır). (3) "Prova yapıldı" onay kutusu yalnızca prova günü geldiğinde görünür (öncesinde kilitli bilgi); `applications.mock_interview_done_at` (migration 0024); `setMockInterviewDoneAction` yalnızca `MOCK_INTERVIEW`'da ve prova günü gelmişse (sunucuda yeniden), işaret kaldırılabilir. Sonraki "Rezervasyonlar" aşaması tanımlanınca ileri geçişin guard'ı bu işarete bağlanacak.
 - **Doğrulama:** typecheck, lint, `db:check`, unit 630/630 ✓. Migration 0024 development veritabanına uygulandı. Tarayıcıda denenmedi.
 
+### D-193 — Rezervasyonlar aşaması
+- **Date:** 2026-12-05 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** Yeni statü `RESERVATIONS` ("Rezervasyonlar"; iptal edilebilir). T25 `COMPLETE_MOCK_INTERVIEW` (`MOCK_INTERVIEW → RESERVATIONS`, guard `MOCK_INTERVIEW_NOT_DONE` — "Prova yapıldı" işaretli olmalı; D-192'de bekleyen şart), T26 `REVERT_TO_MOCK_INTERVIEW` (veri silmez). Süreç göstergesi 13 aşama. Çalışma alanı içeriği henüz tanımlı değil ("yakında eklenecek"); yan panelde "Randevu bilgileri" ve müşteri evrakları modalı devam eder. Migration 0025 (yalnızca statü CHECK'leri; kod ile aynı anda uygulandı).
+- **Doğrulama:** typecheck, lint, `db:check`, unit ✓. Migration 0025 development veritabanına uygulandı. Tarayıcıda denenmedi.
+
 ### Not — Karar kaydı onarımı (2026-12-05)
 D-182 eklenirken kullanılan düzenleme "## C. Faz Onayları" başlığını yanlışlıkla sildi; sonraki D-183…D-189 kayıtları bu başlığa göre eklendiği için yazılamadı (commit `edcbfef`'te de eksik). Başlık geri kondu ve kayıtlar yeniden yazıldı; içerik değişmedi.
 

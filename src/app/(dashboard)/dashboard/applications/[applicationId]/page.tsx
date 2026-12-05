@@ -82,6 +82,7 @@ const POST_REVIEW_STATUSES = [
   "APPOINTMENT_BOOKING",
   "PREPARATION_PLANNING",
   "MOCK_INTERVIEW",
+  "RESERVATIONS",
   "IN_PROCESS",
   "COMPLETED",
 ] as const satisfies readonly ApplicationStatus[];
@@ -106,6 +107,7 @@ const APPOINTMENT_ACCOUNT_STATUSES: readonly ApplicationStatus[] = [
   "APPOINTMENT_BOOKING",
   "PREPARATION_PLANNING",
   "MOCK_INTERVIEW",
+  "RESERVATIONS",
 ];
 
 async function readAccessLink(applicationId: string): Promise<string | null> {
@@ -419,7 +421,8 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
               details={
                 application.status === "APPOINTMENT_BOOKING" ||
                 application.status === "PREPARATION_PLANNING" ||
-                application.status === "MOCK_INTERVIEW"
+                application.status === "MOCK_INTERVIEW" ||
+                application.status === "RESERVATIONS"
                   ? {
                       preferredDates: application.preferredAppointmentDates,
                       appointmentAt: application.appointmentAt,

@@ -60,6 +60,9 @@ describe("migration dosyaları", () => {
       // D-192: statü CHECK'leri MOCK_INTERVIEW ile genişletildi — aynı migration'da yeniden eklenir.
       "0024_mock_interview.sql":
         /ALTER TABLE "applications" DROP CONSTRAINT "(applications_status_check|applications_cancelled_from_status_check)";/g,
+      // D-193: statü CHECK'leri RESERVATIONS ile genişletildi — aynı migration'da yeniden eklenir.
+      "0025_reservations.sql":
+        /ALTER TABLE "applications" DROP CONSTRAINT "(applications_status_check|applications_cancelled_from_status_check)";/g,
       "0013_remove_service_tables.sql":
         /(ALTER TABLE "applications" DROP CONSTRAINT "applications_service_id_services_id_fk";|ALTER TABLE "application_document_requirements" DROP CONSTRAINT "app_doc_reqs_source_requirement_fk";|DROP INDEX "applications_service_created_at_idx";|ALTER TABLE "applications" DROP COLUMN "service_id";|ALTER TABLE "application_document_requirements" DROP COLUMN "source_requirement_id";|DROP TABLE "service_document_requirements";|DROP TABLE "services";|ALTER TABLE "audit_logs" DROP CONSTRAINT "audit_logs_metadata_check";)/g,
       // OD-32: ayrıntılı işlem kaydı (audit) tutulmaz — Product Owner kararıyla tablo kaldırılır (CASCADE yok).

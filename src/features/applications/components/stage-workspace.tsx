@@ -1,4 +1,5 @@
 import {
+  TicketsPlane,
   Presentation,
   CalendarCog,
   CalendarCheck,
@@ -48,6 +49,7 @@ export const STAGE_WORKSPACE_STATUSES = [
   "APPOINTMENT_BOOKING",
   "PREPARATION_PLANNING",
   "MOCK_INTERVIEW",
+  "RESERVATIONS",
 ] as const satisfies readonly ApplicationStatus[];
 type WorkspaceStatus = (typeof STAGE_WORKSPACE_STATUSES)[number];
 
@@ -63,6 +65,7 @@ const STAGE: Record<WorkspaceStatus, { readonly title: string; readonly icon: Lu
   APPOINTMENT_BOOKING: { title: "Randevu Alma", icon: CalendarCheck },
   PREPARATION_PLANNING: { title: "Hazırlık Planlaması", icon: CalendarCog },
   MOCK_INTERVIEW: { title: "Prova", icon: Presentation },
+  RESERVATIONS: { title: "Rezervasyonlar", icon: TicketsPlane },
 };
 
 /**
@@ -181,6 +184,12 @@ export function StageWorkspace({
           editable={status === "APPOINTMENT_ACCOUNT"}
           account={appointmentAccount}
         />
+      ) : null}
+
+      {status === "RESERVATIONS" ? (
+        <p className="text-sm text-subtle-foreground" data-testid="reservations">
+          Bu aşamanın içeriği yakında eklenecek.
+        </p>
       ) : null}
 
       {status === "MOCK_INTERVIEW" &&

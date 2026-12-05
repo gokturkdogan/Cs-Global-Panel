@@ -91,6 +91,9 @@ export const TRANSITIONS: Record<WorkflowTransition, TransitionRule> = {
     to: "PREPARATION_PLANNING",
     customer: false,
   },
+  // D-193: prova yapıldı işaretlenince Rezervasyonlar; oradan Prova'ya geri alma.
+  COMPLETE_MOCK_INTERVIEW: { from: ["MOCK_INTERVIEW"], to: "RESERVATIONS", customer: false },
+  REVERT_TO_MOCK_INTERVIEW: { from: ["RESERVATIONS"], to: "MOCK_INTERVIEW", customer: false },
 };
 
 /** Müşteri evrakları dışındaki guard girdisi (personel belgeleri). */
@@ -108,6 +111,8 @@ export type WorkflowContext = {
   readonly customerNotified: boolean;
   /** D-192: mülakat provası zamanı girilmiş mi. */
   readonly mockInterviewSet: boolean;
+  /** D-193: "Prova yapıldı" işaretli mi. */
+  readonly mockInterviewDone: boolean;
 };
 
 const NO_CONTEXT: WorkflowContext = {
@@ -118,6 +123,7 @@ const NO_CONTEXT: WorkflowContext = {
   appointmentBooked: false,
   customerNotified: false,
   mockInterviewSet: false,
+  mockInterviewDone: false,
 };
 
 /** Guard'ların değerlendirdiği evrak görünümü (kilit altında gerçek kayıtlardan üretilir). */
@@ -144,7 +150,8 @@ export type Blocker =
   | "PREFERRED_DATES_MISSING"
   | "APPOINTMENT_NOT_BOOKED"
   | "CUSTOMER_NOT_NOTIFIED"
-  | "MOCK_INTERVIEW_NOT_SET";
+  | "MOCK_INTERVIEW_NOT_SET"
+  | "MOCK_INTERVIEW_NOT_DONE";
 
 /** Gönderim aksiyonu (T1/T4): statüye göre. Gönderilemiyorsa `null`. */
 export function submissionTransition(status: ApplicationStatus): "SUBMIT" | "RESUBMIT" | null {
@@ -206,6 +213,9 @@ export function transitionBlockers(
     return context.ds160ConfirmationUploaded ? [] : ["DS160_CONFIRMATION_MISSING"];
   }
   if (code === "COMPLETE_VISA_FEE") return context.visaFeePaid ? [] : ["VISA_FEE_NOT_PAID"];
+  if (code === "COMPLETE_MOCK_INTERVIEW") {
+    return context.mockInterviewDone ? [] : ["MOCK_INTERVIEW_NOT_DONE"];
+  }
   if (code === "COMPLETE_PREPARATION_PLANNING") {
     return context.mockInterviewSet ? [] : ["MOCK_INTERVIEW_NOT_SET"];
   }

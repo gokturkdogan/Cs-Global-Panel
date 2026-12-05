@@ -18,7 +18,8 @@
 | `APPOINTMENT_DATE` | Randevu Tarihi | Vize harcı ödemeniz alındı. Başvurunuz randevu tarihi aşamasında. | Hayır |
 | `APPOINTMENT_BOOKING` | Randevu Alma | Uygun tarihleriniz alındı. Randevunuz danışmanlarımız tarafından alınıyor. | Hayır |
 | `PREPARATION_PLANNING` | Hazırlık Planlaması | Randevunuz alındı. Mülakat hazırlığınız danışmanlarımız tarafından planlanıyor. | Hayır |
-| `MOCK_INTERVIEW` | Prova | Mülakat provanız planlandı. Prova günü danışmanlarımız sizi arayacak. | Hayır (ileri çıkışı — "Rezervasyonlar" — henüz tanımlı değil; T24 geri alma, T7 iptal) |
+| `MOCK_INTERVIEW` | Prova | Mülakat provanız planlandı. Prova günü danışmanlarımız sizi arayacak. | Hayır |
+| `RESERVATIONS` | Rezervasyonlar | Mülakat provanız tamamlandı. Rezervasyon işlemleriniz danışmanlarımız tarafından yürütülüyor. | Hayır (içeriği/ileri çıkışı henüz tanımlı değil; T26 geri alma, T7 iptal) |
 | `IN_PROCESS` | Başvuru İşlemde | Başvuru işlemleriniz CS Global tarafından yürütülüyor. | Hayır |
 | `COMPLETED` | Süreç Tamamlandı | CS Global danışmanlık süreciniz tamamlandı. *(Resmî vize sonucu değildir.)* | Evet* |
 | `CANCELLED` | İptal Edildi | Bu başvuru iptal edilmiştir. | Evet* |
@@ -50,6 +51,9 @@ stateDiagram-v2
     PREPARATION_PLANNING --> MOCK_INTERVIEW: T23 Prova'ya geç (mülakat provası zamanı kayıtlı)
     MOCK_INTERVIEW --> PREPARATION_PLANNING: T24 Geri al
     MOCK_INTERVIEW --> CANCELLED: T7 İptal
+    MOCK_INTERVIEW --> RESERVATIONS: T25 Rezervasyonlar'a geç (prova yapıldı)
+    RESERVATIONS --> MOCK_INTERVIEW: T26 Geri al
+    RESERVATIONS --> CANCELLED: T7 İptal
     DS160 --> UNDER_REVIEW: T11
     DS160 --> REVISION_REQUIRED: T12
     DS160 --> CANCELLED: T7 İptal
@@ -88,7 +92,7 @@ stateDiagram-v2
 | T4 | `REVISION_REQUIRED → UNDER_REVIEW` | `RESUBMIT` | CUSTOMER; Personel (müşteri adına) | — | BR-50 | `UPLOADED` → `PENDING_REVIEW` | `APPLICATION_RESUBMITTED` |
 | T5 | `DOCUMENTS_APPROVED → IN_PROCESS` | `START_PROCESSING` | Personel | — | — | — | `APPLICATION_STATUS_CHANGED` |
 | T6 | `IN_PROCESS → COMPLETED` | `COMPLETE` | Personel | — | — | Panel salt okunur (bağlantı açık kalır) | `APPLICATION_STATUS_CHANGED` |
-| T7 | `{AWAITING_DOCUMENTS, UNDER_REVIEW, REVISION_REQUIRED, DOCUMENTS_APPROVED, DS160, APPOINTMENT_ACCOUNT, VISA_FEE, APPOINTMENT_DATE, APPOINTMENT_BOOKING, PREPARATION_PLANNING, MOCK_INTERVIEW, IN_PROCESS} → CANCELLED` | `CANCEL` | Personel | **Zorunlu** | — | Panel salt okunur; devam eden yüklemeler iptal (`EXPIRED`); evrak statüleri **değişmez**; bağlantı açık kalır | `APPLICATION_STATUS_CHANGED` |
+| T7 | `{AWAITING_DOCUMENTS, UNDER_REVIEW, REVISION_REQUIRED, DOCUMENTS_APPROVED, DS160, APPOINTMENT_ACCOUNT, VISA_FEE, APPOINTMENT_DATE, APPOINTMENT_BOOKING, PREPARATION_PLANNING, MOCK_INTERVIEW, RESERVATIONS, IN_PROCESS} → CANCELLED` | `CANCEL` | Personel | **Zorunlu** | — | Panel salt okunur; devam eden yüklemeler iptal (`EXPIRED`); evrak statüleri **değişmez**; bağlantı açık kalır | `APPLICATION_STATUS_CHANGED` |
 | T8 | `CANCELLED → <iptal öncesi statü>` | `REOPEN_CANCELLED` | Personel | **Zorunlu** | Hedef = `applications.cancelled_from_status` (T7'de yazılır; OD-33 — eskiden son `→ CANCELLED` geçmiş kaydı; sunucu belirler; istemci hedef seçemez) | Evrak statüleri iptal öncesindeki gibi olduğundan tutarlılık korunur | `APPLICATION_STATUS_CHANGED` (`metadata.action = REOPEN_CANCELLED`) |
 | T9 | `COMPLETED → IN_PROCESS` | `REOPEN_COMPLETED` | Personel | **Zorunlu** | — | Evraklar/onaylar korunur | `APPLICATION_STATUS_CHANGED` |
 | T10 | `IN_PROCESS → DOCUMENTS_APPROVED` | `REVERT_TO_DOCUMENTS_APPROVED` | Personel | **Zorunlu** | — | — | `APPLICATION_STATUS_CHANGED` |
@@ -107,6 +111,8 @@ stateDiagram-v2
 | T22 | `PREPARATION_PLANNING → APPOINTMENT_BOOKING` | `REVERT_TO_APPOINTMENT_BOOKING` | Personel | — | — | Randevu ve mülakat provası bilgileri korunur | — |
 | T23 | `PREPARATION_PLANNING → MOCK_INTERVIEW` | `COMPLETE_PREPARATION_PLANNING` | Personel | — | Mülakat provası zamanı kayıtlı (`MOCK_INTERVIEW_NOT_SET`) | — | — |
 | T24 | `MOCK_INTERVIEW → PREPARATION_PLANNING` | `REVERT_TO_PREPARATION_PLANNING` | Personel | — | — | Mülakat provası bilgileri ve "prova yapıldı" işareti korunur | — |
+| T25 | `MOCK_INTERVIEW → RESERVATIONS` | `COMPLETE_MOCK_INTERVIEW` | Personel | — | "Prova yapıldı" işaretli (`MOCK_INTERVIEW_NOT_DONE`) | — | — |
+| T26 | `RESERVATIONS → MOCK_INTERVIEW` | `REVERT_TO_MOCK_INTERVIEW` | Personel | — | — | Prova bilgileri ve işareti korunur | — |
 
 > **OD-36 / D-168 (Product Owner, 2026-12-04):** Evraklar onaylanınca başvuru otomatik **DS-160** aşamasına geçer (BR-61 için tek istisna). Personel resmî formu CEAC (`https://ceac.state.gov/genniv/`) üzerinde doldurur ve onay belgesini (yalnızca PDF; mevcut doğrulamalı yükleme hattı) yükler; ardından **Randevu Hesabı** (OD-37: personel müşteri adına usvisascheduling.com'da hesap oluşturur; migration 0017 `APPOINTMENT` → `APPOINTMENT_ACCOUNT`) ve **Vize Harcı**. Vize Harcı'ndan çıkış T16 (D-177). Personel belgeleri (`application_document_requirements.provided_by = 'STAFF'`) müşteri evrak guard'larına (BR-50, BR-59, BR-60), gönderim yan etkilerine ve ilerleme göstergelerine girmez; müşteri yalnızca indirir (yükleyemez/kaldıramaz).
 
@@ -126,7 +132,7 @@ stateDiagram-v2
 
 > **D-177 — Vize Harcı alt statüsü:** `applications.visa_fee_status` (`CUSTOMER_UNREACHABLE` "Danışana ulaşılamadı" · `PAYMENT_PENDING` "Ödeme bekleniyor" · `PAYMENT_COMPLETED` "Ödeme tamamlandı"; başlangıçta boş). Yalnızca personel ve yalnızca `VISA_FEE`'de değiştirir (statü değişmez, sürüm artar); müşteriye gösterilmez. T16 guard'ı kilit altında bu değeri okur.
 
-Personel bir başvuruyu yeniden açtığında/geri aldığında (T8–T12, T15, T17, T19, T20, T22, T24), hedef statünün satırındaki işlemler otomatik olarak yeniden açılır.
+Personel bir başvuruyu yeniden açtığında/geri aldığında (T8–T12, T15, T17, T19, T20, T22, T24, T26), hedef statünün satırındaki işlemler otomatik olarak yeniden açılır.
 
 ### 1.4 Statü geçmişi
 

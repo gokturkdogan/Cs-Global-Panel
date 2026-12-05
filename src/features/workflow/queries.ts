@@ -92,6 +92,7 @@ export async function getWorkflowDetail(
       appointmentAt: applications.appointmentAt,
       appointmentNotifiedAt: applications.appointmentNotifiedAt,
       mockInterviewAt: applications.mockInterviewAt,
+      mockInterviewDoneAt: applications.mockInterviewDoneAt,
     })
     .from(applications)
     .where(eq(applications.id, applicationId))
@@ -106,6 +107,7 @@ export async function getWorkflowDetail(
     appointmentBooked: (app?.appointmentAt ?? null) !== null,
     customerNotified: (app?.appointmentNotifiedAt ?? null) !== null,
     mockInterviewSet: (app?.mockInterviewAt ?? null) !== null,
+    mockInterviewDone: (app?.mockInterviewDoneAt ?? null) !== null,
     appointmentAccountSaved:
       (
         await db

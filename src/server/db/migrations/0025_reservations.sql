@@ -1,0 +1,6 @@
+-- D-193 (Product Owner, 2026-12-05): yeni "Rezervasyonlar" (RESERVATIONS) aşaması. Statü CHECK'leri
+-- genişletildi (aynı migration'da yeniden eklenir). Yeni kolon/veri taşıma yok.
+ALTER TABLE "applications" DROP CONSTRAINT "applications_status_check";--> statement-breakpoint
+ALTER TABLE "applications" DROP CONSTRAINT "applications_cancelled_from_status_check";--> statement-breakpoint
+ALTER TABLE "applications" ADD CONSTRAINT "applications_status_check" CHECK ("applications"."status" IN ('AWAITING_DOCUMENTS', 'UNDER_REVIEW', 'REVISION_REQUIRED', 'DOCUMENTS_APPROVED', 'DS160', 'APPOINTMENT_ACCOUNT', 'VISA_FEE', 'APPOINTMENT_DATE', 'APPOINTMENT_BOOKING', 'PREPARATION_PLANNING', 'MOCK_INTERVIEW', 'RESERVATIONS', 'IN_PROCESS', 'COMPLETED', 'CANCELLED'));--> statement-breakpoint
+ALTER TABLE "applications" ADD CONSTRAINT "applications_cancelled_from_status_check" CHECK ("applications"."cancelled_from_status" IS NULL OR ("applications"."status" = 'CANCELLED' AND "applications"."cancelled_from_status" IN ('AWAITING_DOCUMENTS', 'UNDER_REVIEW', 'REVISION_REQUIRED', 'DOCUMENTS_APPROVED', 'DS160', 'APPOINTMENT_ACCOUNT', 'VISA_FEE', 'APPOINTMENT_DATE', 'APPOINTMENT_BOOKING', 'PREPARATION_PLANNING', 'MOCK_INTERVIEW', 'RESERVATIONS', 'IN_PROCESS')));

@@ -204,9 +204,12 @@ export const messages = {
         "Vize Harcı aşamasına geçmek için randevu hesabı bilgilerini kaydedin.",
       PREFERRED_DATES_MISSING:
         "Randevu Alma aşamasına geçmek için danışandan alınan 3 uygun tarihi kaydedin.",
-      APPOINTMENT_NOT_BOOKED: "Hazırlık Planlaması'na geçmek için alınan randevu bilgilerini kaydedin.",
+      APPOINTMENT_NOT_BOOKED:
+        "Hazırlık Planlaması'na geçmek için alınan randevu bilgilerini kaydedin.",
       CUSTOMER_NOT_NOTIFIED:
-        "Hazırlık Planlaması'na geçmek için müşteriyi bilgilendirip \"Müşteri bilgilendirildi\" olarak işaretleyin.",
+        'Hazırlık Planlaması\'na geçmek için müşteriyi bilgilendirip "Müşteri bilgilendirildi" olarak işaretleyin.',
+      MOCK_INTERVIEW_NOT_DONE:
+        'Rezervasyonlar aşamasına geçmek için provayı "Prova yapıldı" olarak işaretleyin.',
       MOCK_INTERVIEW_NOT_SET: "Prova aşamasına geçmek için mülakat provası tarihini kaydedin.",
       VISA_FEE_NOT_PAID:
         'Randevu Tarihi aşamasına geçmek için vize harcı ödemesini "Ödeme tamamlandı" olarak işaretleyin.',

@@ -104,6 +104,7 @@ type LockedApplication = {
   appointmentAt: Date | null;
   customerNotified: boolean;
   mockInterviewAt: Date | null;
+  mockInterviewDone: boolean;
 };
 
 /** Başvuruyu kilitler; müşteri için kapsam oturumdaki başvuruyla sınırlıdır ve token yeniden doğrulanır. */
@@ -124,6 +125,7 @@ async function lockApplication(
       appointmentAt: applications.appointmentAt,
       customerNotified: sql<boolean>`${applications.appointmentNotifiedAt} IS NOT NULL`,
       mockInterviewAt: applications.mockInterviewAt,
+      mockInterviewDone: sql<boolean>`${applications.mockInterviewDoneAt} IS NOT NULL`,
     })
     .from(applications)
     .where(and(eq(applications.id, applicationId), isNull(applications.deletionRequestedAt)))
@@ -452,6 +454,7 @@ export function transitionApplication(
         appointmentBooked: app.appointmentBooked,
         customerNotified: app.customerNotified,
         mockInterviewSet: app.mockInterviewAt !== null,
+        mockInterviewDone: app.mockInterviewDone,
       };
       const blockers = transitionBlockers(input.code, app.status, facts, context);
       if (blockers.length > 0) return blockerFailure(blockers);

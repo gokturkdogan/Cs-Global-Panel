@@ -2,6 +2,9 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [Rezervasyonlar aşaması — D-193] — 2026-12-05
+- Prova'da "Rezervasyonlar Aşamasına Geç" ("Prova yapıldı" işaretli olmalı); Rezervasyonlar'da "Prova Aşamasına Geri Al". İçerik yakında. Süreç göstergesi 13 aşama. Migration 0025.
+
 ## [Prova aşaması — D-192; Hazırlık Planlaması düzeni — D-191; prova ≥ 5 gün önce — D-190] — 2026-12-05
 - Hazırlık Planlaması'nda "Prova Aşamasına Geç" (mülakat provası zamanı girilmiş olmalı); randevu bilgisi solda, prova bilgisi düzenleme düğmesinin sağında.
 - Yeni **Prova** aşaması: randevu, prova zamanı ve provaya kalan gün; şematik prova akışı ve danışana aktarılacak ipuçları; prova günü "Prova yapıldı" işareti. Süreç göstergesi 12 aşama. Migration 0024.
