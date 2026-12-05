@@ -168,7 +168,7 @@ export const messages = {
   mockInterview: {
     saved: "Mülakat provası tarihi kaydedildi.",
     notActive: "Bu aşama randevu tarihine 10 gün kala aktif hale gelir.",
-    outOfRange: "Mülakat provası bugünden sonra ve randevu tarihinden en az 2 gün önce olmalıdır.",
+    outOfRange: "Mülakat provası bugünden sonra ve randevu tarihinden en az 5 gün önce olmalıdır.",
   },
   appointmentDates: {
     saved: "Uygun randevu tarihleri kaydedildi.",

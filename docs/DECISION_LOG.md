@@ -1260,7 +1260,49 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Decision:** `APPOINTMENT_ACCOUNT` aşamasında bilgi girişi/düzenleme düğme + modal olarak çalışma alanında kalır; sonraki aşamalarda (Vize Harcı, Randevu Tarihi) çalışma alanından kalkar ve sağdaki sabit (sticky) yan panelde sürekli görünen salt okunur "Randevu hesabı" kartı olarak gösterilir. Şifre/cevaplar D-180 gibi maskeli, "Göster" ile 5 sn.
 - **Doğrulama:** typecheck, lint; tarayıcıda denenmedi (kullanıcı talimatı).
 
+### D-183 — Vize Harcı alt statüsü süreç göstergesinde ve başvuru listesinde
+- **Date:** 2026-12-05 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** Personel süreç göstergesinde aktif "Vize Harcı" adımının dairesi alt statünün rengini alır (ulaşılamadı sarı, bekleniyor mavi, ödendi yeşil) ve adı altında küçük tek satırlık rozet ("Ulaşılamadı" / "Bekleniyor" / "Ödendi") gösterilir. Başvuru listesinde (tablo + mobil kart) aynı kısa rozet ana statü rozetinin yanında. Yalnızca personel arayüzü; müşteri paneli değişmedi.
+- **Doğrulama:** typecheck, lint, unit ✓; tarayıcıda denenmedi.
 
+### D-184 — Randevu Tarihi aşaması: danışanı arama + 3 uygun tarih
+- **Date:** 2026-12-05 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** `APPOINTMENT_DATE` çalışma alanı: Vize Harcı ile ortak arama bloğu (`CallPrompt`: telefon simgesi, `tel:` numara, talimat) + kapak çizimli düğme; modalda mevcut `DatePicker` ile 3 tarih (tercih sırası). Saklama `applications.preferred_appointment_dates date[]` (migration 0020; CHECK tam 3 eleman). `setPreferredAppointmentDatesAction`: `requireStaff` → Zod strict (gerçek gün, bugünden — Europe/Istanbul — önce değil, üçü farklı) → başvuru `FOR UPDATE` → yalnızca `APPOINTMENT_DATE` + `expectedVersion` → yazım, sürüm +1.
+- **Doğrulama:** typecheck, lint, `db:check`, unit ✓. Migration 0020 development veritabanına uygulandı (Product Owner talimatıyla). Tarayıcıda denenmedi.
+
+### D-185 — Randevu Alma aşaması; Randevu Tarihi'nde ileri/geri geçiş; personel belgesi türü
+- **Date:** 2026-12-05 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** (1) Yeni statü `APPOINTMENT_BOOKING` ("Randevu Alma"; iptal edilebilir); T18 `COMPLETE_APPOINTMENT_DATE` (guard `PREFERRED_DATES_MISSING`), T19 `REVERT_TO_VISA_FEE`, T20 `REVERT_TO_APPOINTMENT_DATE` (geri almalar veri silmez). (2) Çalışma alanı: randevu sistemi (`https://www.usvisascheduling.com/`) yönergesi, danışanın 3 uygun tarihi; modalda randevu günü (`DatePicker`) + saat (`HH:mm`), konsolosluk (1–200) ve randevu onay belgesi (PDF, mevcut doğrulamalı yükleme hattı). (3) `applications.appointment_at timestamptz` (Europe/Istanbul yerel gün+saat → `AT TIME ZONE`) + `appointment_consulate` (CHECK: ikisi birlikte). `setAppointmentBookingAction` yalnızca `APPOINTMENT_BOOKING`'te. (4) Personel belgesi türü `application_document_requirements.staff_kind` (`DS160_CONFIRMATION` / `APPOINTMENT_CONFIRMATION`; yalnızca STAFF satırlarında; başvuru başına tür başına tek — kısmi UNIQUE). Yükleme/kaldırma türün aşamasına bağlı (`STAFF_DOCUMENT_STAGE`; kurallar `DocumentSource` alır). Randevu onay belgesi satırı T18'de oluşturulur; müşteri portalında indirilebilir. (5) Migration 0021 (mevcut personel belgeleri `DS160_CONFIRMATION` olarak işaretlenir — kısıttan önce).
+- **Doğrulama:** typecheck, lint, `db:check`, unit ✓. Migration 0021 development veritabanına uygulandı. Tarayıcıda denenmedi.
+
+### D-186 — Randevu Tarihi sonrası yan panel: "Randevu bilgileri"
+- **Date:** 2026-12-05 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** Randevu Tarihi'nden sonraki aşamalarda (`APPOINTMENT_BOOKING`, `PREPARATION_PLANNING`) sağ yan paneldeki kartın adı "Randevu bilgileri"; modal bölümlü: randevu hesabı bilgileri (D-180 gibi maskeli), müşterinin tercih ettiği tarihler, girildiyse "Müşteri için alınan randevu" (tarih + saat, konsolosluk, onay belgesi indirme bağlantısı).
+- **Doğrulama:** typecheck, lint, unit ✓; tarayıcıda denenmedi.
+
+### D-187 — Randevu Alma: müşteriyi WhatsApp ile bilgilendirme + "Müşteri bilgilendirildi"
+- **Date:** 2026-12-05 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** Randevu bilgileri girildikten sonra WhatsApp düğmesi ("Müşteriyi Bilgilendirin", Bilgilendirildi/Bilgilendirilmedi rozeti) → modal: alıcı, öneri mesaj (`buildAppointmentMessage`; düzenlenebilir, "Önerilen mesajı geri yükle"), "WhatsApp ile gönder" (`wa.me`, otomatik gönderim yok), "Mesajı kopyala", "Müşteri bilgilendirildi" onay kutusu (WhatsApp'a gidilince kendiliğinden işaretlenir, elle kaldırılabilir). `applications.appointment_notified_at` (migration 0022); `setAppointmentNotifiedAction` yalnızca `APPOINTMENT_BOOKING`'te ve randevu kayıtlıyken. Randevu günü/saati/yeri değişirse işaret sıfırlanır. İleri geçiş şartı T21'e bağlandı (D-189).
+- **Doğrulama:** typecheck, lint, `db:check`, unit ✓. Migration 0022 uygulandı. Tarayıcıda denenmedi.
+
+### D-188 — Randevu Alma ekranı sadeleştirme
+- **Date:** 2026-12-05 · **Status:** **Accepted** (Product Owner talimatları)
+- **Decision:** "Müşteriyi Bilgilendirin" ve randevu düzenleme düğmeleri yan yana, eşit genişlik/yükseklik. Danışanın tercih tarihleri yönerge bloğunun solunda sade, numaralı alt alta liste. Alınan randevu ("Müşteri için alınan randevu" başlıklı) tek satırlık sade özet; onay belgesi adı tıklanınca iner. Modallar değişmedi.
+
+### D-189 — Hazırlık Planlaması aşaması (10 gün kuralı, mülakat provası zamanı)
+- **Date:** 2026-12-05 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** (1) Yeni statü `PREPARATION_PLANNING` ("Hazırlık Planlaması"; iptal edilebilir). T21 `COMPLETE_APPOINTMENT_BOOKING` guard: randevu kayıtlı (`APPOINTMENT_NOT_BOOKED`) **ve** müşteri bilgilendirildi (`CUSTOMER_NOT_NOTIFIED`). T22 `REVERT_TO_APPOINTMENT_BOOKING`. Süreç göstergesi 11 aşama. (2) Saf kurallar `applications/domain/preparation.ts` (Europe/Istanbul günü): randevuya > 10 gün varsa aşama aktif değil — ekranda yalnızca bilgilendirme ("Bu aşama randevu tarihine 10 gün kala aktif hale gelecektir", randevu, aktif olacağı gün, kalan gün); panelde yalnızca geri alma + İptal (Product Owner: İptal her aşamada görünür). ≤ 10 gün: danışanı arama bloğu + "Mülakat Provası Tarihini Sisteme Girin" modalı (gün min/max'lı `DatePicker` + saat; bugünden sonra, randevudan en az 5 gün önce — D-190; aralık yoksa uyarı). (3) `applications.mock_interview_at timestamptz` (migration 0023); `setMockInterviewAction` yalnızca `PREPARATION_PLANNING`, aşama aktif ve gün aralıkta (sunucuda yeniden hesaplanır). Sonraki "Mülakat Provası" aşaması henüz tanımlı değil.
+- **Doğrulama:** typecheck, lint, `db:check`, unit 616/616 ✓. Migration 0023 uygulandı. Tarayıcıda denenmedi.
+
+### D-190 — Mülakat provası: randevudan en az 5 gün önce
+- **Date:** 2026-12-05 · **Status:** **Accepted** (Product Owner talimatı) · D-189'u günceller
+- **Decision:** `MOCK_INTERVIEW_MIN_DAYS_BEFORE` 2 → 5: mülakat provası günü bugünden sonra ve randevu gününden en az 5 gün önce olmalı (arayüz tarih seçici sınırı, sunucu doğrulaması ve metinler aynı sabitten). Aşama hâlâ randevuya 10 gün kala aktif olur; dolayısıyla randevuya 6 günden az kaldığında seçilebilir gün kalmaz ve uyarı gösterilir.
+- **Doğrulama:** typecheck, lint, unit ✓.
+
+### Not — Karar kaydı onarımı (2026-12-05)
+D-182 eklenirken kullanılan düzenleme "## C. Faz Onayları" başlığını yanlışlıkla sildi; sonraki D-183…D-189 kayıtları bu başlığa göre eklendiği için yazılamadı (commit `edcbfef`'te de eksik). Başlık geri kondu ve kayıtlar yeniden yazıldı; içerik değişmedi.
+
+## C. Faz Onayları
 
 | Faz | Onay | Approved By | Tarih | Not |
 |---|---|---|---|---|

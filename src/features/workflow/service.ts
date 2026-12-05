@@ -649,7 +649,7 @@ export function setAppointmentNotified(
 /**
  * Danışanla telefonda belirlenen mülakat provası (gün + saat, Europe/Istanbul). Yalnızca personel, yalnızca
  * `PREPARATION_PLANNING` ve aşama aktifken (randevuya ≤ 10 gün); gün bugünden sonra ve randevudan en az
- * 2 gün önce (`isMockInterviewDayAllowed` — arayüzle aynı kural, burada kilit altında yeniden).
+ * 5 gün önce (`isMockInterviewDayAllowed` — arayüzle aynı kural, burada kilit altında yeniden).
  */
 export function setMockInterview(
   db: Database,

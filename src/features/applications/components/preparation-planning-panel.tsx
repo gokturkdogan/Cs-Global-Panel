@@ -46,7 +46,7 @@ const shortDay = (value: string) => {
  * Hazırlık Planlaması (D-189). Pencere (`planning`) sunucuda Europe/Istanbul gününe göre hesaplanır:
  * - Randevuya 10 günden fazla varsa: yalnızca bilgilendirme ("10 gün kala aktif hale gelecektir").
  * - Aktifse: danışanı arama bloğu + mülakat provası günü/saati modalı (bugünden sonra, randevudan en az
- *   2 gün önce — sunucu aynı kuralı kilit altında yeniden uygular).
+ *   5 gün önce — sunucu aynı kuralı kilit altında yeniden uygular).
  */
 export function PreparationPlanningPanel({
   applicationId,
@@ -131,7 +131,7 @@ export function PreparationPlanningPanel({
   return (
     <div className="grid gap-4" data-testid="preparation-planning">
       <CallPrompt phoneE164={phoneE164} phoneDisplay={phoneDisplay} testId="preparation-phone">
-        Danışanı arayın ve mülakat provası için randevu tarihinden en az 2 gün önce ve bugünden
+        Danışanı arayın ve mülakat provası için randevu tarihinden en az 5 gün önce ve bugünden
         sonra bir tarih ve saat belirleyin; belirlenen tarihi sisteme girin.
       </CallPrompt>
 
@@ -276,7 +276,7 @@ export function PreparationPlanningPanel({
           role="status"
           className="rounded-xl bg-warning-soft px-4 py-3 text-sm text-warning-strong"
         >
-          Randevu çok yakın: bugünden sonra ve randevudan en az 2 gün önce seçilebilecek bir gün
+          Randevu çok yakın: bugünden sonra ve randevudan en az 5 gün önce seçilebilecek bir gün
           kalmadı.
         </p>
       )}

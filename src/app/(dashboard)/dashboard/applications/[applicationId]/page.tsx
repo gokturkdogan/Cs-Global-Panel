@@ -175,11 +175,13 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
         })()
       : null;
   // İzinli aksiyonlar ve engeller aynı domain kurallarından (sunucu kilit altında yeniden doğrular).
-  // D-189: aşama henüz aktif değilken panelde yalnızca geri alma gösterilir (Product Owner talimatı).
+  // D-189: aşama henüz aktif değilken panelde yalnızca geri alma ve İptal gösterilir (İptal her aşamada).
   const allActions = staffActions(application.status, workflow.facts, workflow.context);
   const actions =
     preparation !== null && !preparation.planning.active
-      ? allActions.filter((action) => action.code === "REVERT_TO_APPOINTMENT_BOOKING")
+      ? allActions.filter(
+          (action) => action.code === "REVERT_TO_APPOINTMENT_BOOKING" || action.code === "CANCEL",
+        )
       : allActions;
   const approvedDocuments = workflow.facts
     .filter((fact) => fact.status === "APPROVED" && fact.activeFileId !== null)

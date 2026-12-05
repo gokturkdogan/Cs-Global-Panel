@@ -13,7 +13,7 @@ import {
  * - Mülakat provası: bugünden sonra ve randevu gününden en az `MOCK_INTERVIEW_MIN_DAYS_BEFORE` gün önce.
  */
 export const PREPARATION_ACTIVE_DAYS = 10;
-export const MOCK_INTERVIEW_MIN_DAYS_BEFORE = 2;
+export const MOCK_INTERVIEW_MIN_DAYS_BEFORE = 5;
 
 const ISTANBUL_DAY = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Istanbul",

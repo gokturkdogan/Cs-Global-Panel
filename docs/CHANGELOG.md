@@ -4,7 +4,7 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara
 
 ## [Hazırlık Planlaması — D-189; Randevu Alma sadeleştirme — D-188] — 2026-12-05
 - Randevu Alma'da "Hazırlık Planlaması Aşamasına Geç" (randevu kayıtlı + müşteri bilgilendirildi olmalı).
-- Yeni **Hazırlık Planlaması** aşaması: randevuya 10 günden fazla varsa bilgilendirme ve yalnızca geri alma; 10 gün kala danışanı arama + mülakat provası günü/saati (bugünden sonra, randevudan en az 2 gün önce). Süreç göstergesi 11 aşama. Migration 0023.
+- Yeni **Hazırlık Planlaması** aşaması: randevuya 10 günden fazla varsa bilgilendirme ve yalnızca geri alma; 10 gün kala danışanı arama + mülakat provası günü/saati (bugünden sonra, randevudan en az 5 gün önce). Süreç göstergesi 11 aşama. Migration 0023.
 
 ## [Randevu bilgilendirmesi — D-186 / D-187] — 2026-12-05
 - Randevu Alma'da sağ panel "Randevu bilgileri": hesap bilgileri, tercih edilen tarihler, alınan randevu.
