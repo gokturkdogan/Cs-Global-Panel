@@ -95,6 +95,8 @@ export async function getWorkflowDetail(
       mockInterviewAt: applications.mockInterviewAt,
       mockInterviewDoneAt: applications.mockInterviewDoneAt,
       reservationsNotifiedAt: applications.reservationsNotifiedAt,
+      appointmentDayNotifiedAt: applications.appointmentDayNotifiedAt,
+      followUpDoneAt: applications.followUpDoneAt,
     })
     .from(applications)
     .where(eq(applications.id, applicationId))
@@ -108,6 +110,8 @@ export async function getWorkflowDetail(
       reqRows.some((req) => req.staffKind === kind && activeByReq.has(req.id)),
     ),
     reservationsNotified: (app?.reservationsNotifiedAt ?? null) !== null,
+    appointmentDayNotified: (app?.appointmentDayNotifiedAt ?? null) !== null,
+    followUpDone: (app?.followUpDoneAt ?? null) !== null,
     visaFeePaid: app?.visaFeeStatus === "PAYMENT_COMPLETED",
     preferredDatesSaved: app?.preferredAppointmentDates?.length === 3,
     appointmentBooked: (app?.appointmentAt ?? null) !== null,

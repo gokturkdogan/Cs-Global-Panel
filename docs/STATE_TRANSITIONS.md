@@ -20,15 +20,16 @@
 | `PREPARATION_PLANNING` | Hazırlık Planlaması | Randevunuz alındı. Mülakat hazırlığınız danışmanlarımız tarafından planlanıyor. | Hayır |
 | `MOCK_INTERVIEW` | Prova | Mülakat provanız planlandı. Prova günü danışmanlarımız sizi arayacak. | Hayır |
 | `RESERVATIONS` | Rezervasyonlar | Mülakat provanız tamamlandı. Rezervasyon işlemleriniz danışmanlarımız tarafından yürütülüyor. | Hayır |
-| `APPOINTMENT_DAY` | Randevu Günü | Rezervasyon belgeleriniz hazır. Randevu gününüz yaklaşıyor. | Hayır (içeriği/ileri çıkışı henüz tanımlı değil; T28 geri alma, T7 iptal) |
-| `COMPLETED` | Süreç Tamamlandı | CS Global danışmanlık süreciniz tamamlandı. *(Resmî vize sonucu değildir.)* | Evet* |
+| `APPOINTMENT_DAY` | Randevu Günü | Rezervasyon belgeleriniz hazır. Randevu gününüz yaklaşıyor. | Hayır |
+| `FOLLOW_UP` | Geri Bildirim | Randevunuz gerçekleşti. Danışmanlarımız sizinle görüşecek. | Hayır |
+| `COMPLETED` | Tamamlandı | CS Global danışmanlık süreciniz tamamlandı. *(Resmî vize sonucu değildir.)* | Evet* |
 | `CANCELLED` | İptal Edildi | Bu başvuru iptal edilmiştir. | Evet* |
 
 \* "Terminal": normal akışta çıkışı olmayan, müşteri paneli salt okunur statü. Personel yalnızca yeniden açma geçişleriyle (T8, T9) çıkarabilir.
 
 Başlangıç statüsü: `AWAITING_DOCUMENTS` (OD-33: geçmiş satırı yazılmaz). **PHASE 06'da uygulandı:** başvuru oluşturma transaction'ında `NULL → AWAITING_DOCUMENTS` (`CREATE`, aktör personel) yazılır; snapshot evrakları `NOT_UPLOADED` başlar. T1–T12 geçişleri **PHASE 09'da uygulandı** (D-108…D-110). Arşiv statüsü **yoktur** (OD-23). **PHASE 07:** müşteri paneli yukarıdaki müşteri açıklamalarını birebir gösterir (`CUSTOMER_STATUS_MESSAGE`, unit testli); hiçbir statü geçişi yapmaz; yükleme yer tutucusu yalnızca `AWAITING_DOCUMENTS`/`REVISION_REQUIRED`'da görünür, diğer statüler salt okunurdur (D-092).
 
-> **D-197 (Product Owner, 2026-12-05):** "Başvuru İşlemleri / Başvuru İşlemde" (`IN_PROCESS`) statüsü ve ona bağlı T5 (`START_PROCESSING`), T6 (`COMPLETE`), T9 (`REOPEN_COMPLETED`), T10 (`REVERT_TO_DOCUMENTS_APPROVED`) kaldırıldı (migration 0027). `COMPLETED` ("Süreç Tamamlandı") süreç göstergesinin son adımı olarak durur; ona giden geçiş Randevu Günü'nün devamı tanımlanınca eklenecek.
+> **D-197 (Product Owner, 2026-12-05):** "Başvuru İşlemleri / Başvuru İşlemde" (`IN_PROCESS`) statüsü ve ona bağlı T5 (`START_PROCESSING`), T6 (`COMPLETE`), T9 (`REOPEN_COMPLETED`), T10 (`REVERT_TO_DOCUMENTS_APPROVED`) kaldırıldı (migration 0027). `COMPLETED` ("Tamamlandı") süreç göstergesinin son adımı olarak durur; D-201 ile Geri Bildirim'den (T31) ulaşılır.
 
 ### 1.1 Diyagram
 
@@ -59,6 +60,11 @@ stateDiagram-v2
     RESERVATIONS --> APPOINTMENT_DAY: T27 Randevu Günü'ne geç (4 belge + müşteri bilgilendirildi)
     APPOINTMENT_DAY --> RESERVATIONS: T28 Geri al
     APPOINTMENT_DAY --> CANCELLED: T7 İptal
+    APPOINTMENT_DAY --> FOLLOW_UP: T29 Geri Bildirim'e geç (randevu günü bilgilendirmesi yapıldı)
+    FOLLOW_UP --> APPOINTMENT_DAY: T30 Geri al
+    FOLLOW_UP --> COMPLETED: T31 Süreci tamamla (görüşüldü)
+    COMPLETED --> FOLLOW_UP: T32 Yeniden aç
+    FOLLOW_UP --> CANCELLED: T7 İptal
     DS160 --> UNDER_REVIEW: T11
     DS160 --> REVISION_REQUIRED: T12
     DS160 --> CANCELLED: T7 İptal
@@ -90,7 +96,7 @@ stateDiagram-v2
 | T4 | `REVISION_REQUIRED → UNDER_REVIEW` | `RESUBMIT` | CUSTOMER; Personel (müşteri adına) | — | BR-50 | `UPLOADED` → `PENDING_REVIEW` | `APPLICATION_RESUBMITTED` |
 | T5 | ~~`DOCUMENTS_APPROVED → IN_PROCESS`~~ | ~~`START_PROCESSING`~~ | — | — | — | **KALDIRILDI (D-197):** `IN_PROCESS` statüsü kaldırıldı | — |
 | T6 | ~~`IN_PROCESS → COMPLETED`~~ | ~~`COMPLETE`~~ | — | — | — | **KALDIRILDI (D-197):** `IN_PROCESS` statüsü kaldırıldı | — |
-| T7 | `{AWAITING_DOCUMENTS, UNDER_REVIEW, REVISION_REQUIRED, DOCUMENTS_APPROVED, DS160, APPOINTMENT_ACCOUNT, VISA_FEE, APPOINTMENT_DATE, APPOINTMENT_BOOKING, PREPARATION_PLANNING, MOCK_INTERVIEW, RESERVATIONS, APPOINTMENT_DAY} → CANCELLED` | `CANCEL` | Personel | **Zorunlu** | — | Panel salt okunur; devam eden yüklemeler iptal (`EXPIRED`); evrak statüleri **değişmez**; bağlantı açık kalır | `APPLICATION_STATUS_CHANGED` |
+| T7 | `{AWAITING_DOCUMENTS, UNDER_REVIEW, REVISION_REQUIRED, DOCUMENTS_APPROVED, DS160, APPOINTMENT_ACCOUNT, VISA_FEE, APPOINTMENT_DATE, APPOINTMENT_BOOKING, PREPARATION_PLANNING, MOCK_INTERVIEW, RESERVATIONS, APPOINTMENT_DAY, FOLLOW_UP} → CANCELLED` | `CANCEL` | Personel | **Zorunlu** | — | Panel salt okunur; devam eden yüklemeler iptal (`EXPIRED`); evrak statüleri **değişmez**; bağlantı açık kalır | `APPLICATION_STATUS_CHANGED` |
 | T8 | `CANCELLED → <iptal öncesi statü>` | `REOPEN_CANCELLED` | Personel | **Zorunlu** | Hedef = `applications.cancelled_from_status` (T7'de yazılır; OD-33 — eskiden son `→ CANCELLED` geçmiş kaydı; sunucu belirler; istemci hedef seçemez) | Evrak statüleri iptal öncesindeki gibi olduğundan tutarlılık korunur | `APPLICATION_STATUS_CHANGED` (`metadata.action = REOPEN_CANCELLED`) |
 | T9 | ~~`COMPLETED → IN_PROCESS`~~ | ~~`REOPEN_COMPLETED`~~ | — | — | — | **KALDIRILDI (D-197):** `IN_PROCESS` statüsü kaldırıldı | — |
 | T10 | ~~`IN_PROCESS → DOCUMENTS_APPROVED`~~ | ~~`REVERT_TO_DOCUMENTS_APPROVED`~~ | — | — | — | **KALDIRILDI (D-197):** `IN_PROCESS` statüsü kaldırıldı | — |
@@ -113,6 +119,10 @@ stateDiagram-v2
 | T26 | `RESERVATIONS → MOCK_INTERVIEW` | `REVERT_TO_MOCK_INTERVIEW` | Personel | — | — | Prova bilgileri ve işareti korunur | — |
 | T27 | `RESERVATIONS → APPOINTMENT_DAY` | `COMPLETE_RESERVATIONS` | Personel | — | Dört rezervasyon belgesi (otel, uçak bileti, seyahat sağlık sigortası, dilekçe) aktif (`RESERVATION_DOCUMENTS_MISSING`) + müşteri bilgilendirildi (`RESERVATIONS_NOT_NOTIFIED`) | — | — |
 | T28 | `APPOINTMENT_DAY → RESERVATIONS` | `REVERT_TO_RESERVATIONS` | Personel | — | — | Belgeler ve işaretler korunur | — |
+| T29 | `APPOINTMENT_DAY → FOLLOW_UP` | `COMPLETE_APPOINTMENT_DAY` | Personel | — | Randevu günü bilgilendirmesi işaretli (`APPOINTMENT_DAY_NOT_NOTIFIED`, D-199) | — | — |
+| T30 | `FOLLOW_UP → APPOINTMENT_DAY` | `REVERT_TO_APPOINTMENT_DAY` | Personel | — | — | İşaretler korunur | — |
+| T31 | `FOLLOW_UP → COMPLETED` | `COMPLETE_FOLLOW_UP` | Personel | — | "Görüşüldü" işaretli (`FOLLOW_UP_NOT_DONE`) | Panel salt okunur (bağlantı açık kalır); resmî vize sonucu değildir | — |
+| T32 | `COMPLETED → FOLLOW_UP` | `REOPEN_COMPLETED` | Personel | — | — | Veriler ve işaretler korunur (D-197'de kaldırılan T9'un yerine) | — |
 
 > **OD-36 / D-168 (Product Owner, 2026-12-04):** Evraklar onaylanınca başvuru otomatik **DS-160** aşamasına geçer (BR-61 için tek istisna). Personel resmî formu CEAC (`https://ceac.state.gov/genniv/`) üzerinde doldurur ve onay belgesini (yalnızca PDF; mevcut doğrulamalı yükleme hattı) yükler; ardından **Randevu Hesabı** (OD-37: personel müşteri adına usvisascheduling.com'da hesap oluşturur; migration 0017 `APPOINTMENT` → `APPOINTMENT_ACCOUNT`) ve **Vize Harcı**. Vize Harcı'ndan çıkış T16 (D-177). Personel belgeleri (`application_document_requirements.provided_by = 'STAFF'`) müşteri evrak guard'larına (BR-50, BR-59, BR-60), gönderim yan etkilerine ve ilerleme göstergelerine girmez; müşteri yalnızca indirir (yükleyemez/kaldıramaz).
 
@@ -131,7 +141,7 @@ stateDiagram-v2
 
 > **D-177 — Vize Harcı alt statüsü:** `applications.visa_fee_status` (`CUSTOMER_UNREACHABLE` "Danışana ulaşılamadı" · `PAYMENT_PENDING` "Ödeme bekleniyor" · `PAYMENT_COMPLETED` "Ödeme tamamlandı"; başlangıçta boş). Yalnızca personel ve yalnızca `VISA_FEE`'de değiştirir (statü değişmez, sürüm artar); müşteriye gösterilmez. T16 guard'ı kilit altında bu değeri okur.
 
-Personel bir başvuruyu yeniden açtığında/geri aldığında (T8–T12, T15, T17, T19, T20, T22, T24, T26, T28), hedef statünün satırındaki işlemler otomatik olarak yeniden açılır.
+Personel bir başvuruyu yeniden açtığında/geri aldığında (T8–T12, T15, T17, T19, T20, T22, T24, T26, T28, T30, T32), hedef statünün satırındaki işlemler otomatik olarak yeniden açılır.
 
 ### 1.4 Statü geçmişi
 

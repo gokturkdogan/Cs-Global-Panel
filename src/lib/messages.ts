@@ -178,6 +178,10 @@ export const messages = {
     outOfRange:
       "Mülakat provası bugün veya sonrası ve randevu tarihinden en az 5 gün önce olmalıdır.",
   },
+  followUp: {
+    marked: "Görüşüldü olarak işaretlendi.",
+    unmarked: "Görüşüldü işareti kaldırıldı.",
+  },
   appointmentDay: {
     listCopied: "Belge listesi panoya kopyalandı.",
   },
@@ -222,6 +226,10 @@ export const messages = {
         "Hazırlık Planlaması'na geçmek için alınan randevu bilgilerini kaydedin.",
       CUSTOMER_NOT_NOTIFIED:
         'Hazırlık Planlaması\'na geçmek için müşteriyi bilgilendirip "Müşteri bilgilendirildi" olarak işaretleyin.',
+      APPOINTMENT_DAY_NOT_NOTIFIED:
+        'Geri Bildirim aşamasına geçmek için müşteriyi bilgilendirip "Müşteri bilgilendirildi" olarak işaretleyin.',
+      FOLLOW_UP_NOT_DONE:
+        'Süreci tamamlamak için danışanla görüşüp "Görüşüldü" olarak işaretleyin.',
       RESERVATION_DOCUMENTS_MISSING:
         "Randevu Günü aşamasına geçmek için dört rezervasyon belgesinin hepsini ekleyin.",
       RESERVATIONS_NOT_NOTIFIED:

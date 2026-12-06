@@ -1,0 +1,8 @@
+-- D-201 (Product Owner, 2026-12-06): yeni "Geri Bildirim" (FOLLOW_UP) aşaması — randevu sonrası danışanla
+-- görüşme — ve "Görüşüldü" işareti. Statü CHECK'leri genişletildi (aynı migration'da yeniden eklenir).
+-- Mevcut tablo; tablo düzeyindeki runtime GRANT'ı yeni kolonu kapsar. Veri taşıma yok.
+ALTER TABLE "applications" DROP CONSTRAINT "applications_status_check";--> statement-breakpoint
+ALTER TABLE "applications" DROP CONSTRAINT "applications_cancelled_from_status_check";--> statement-breakpoint
+ALTER TABLE "applications" ADD COLUMN "follow_up_done_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "applications" ADD CONSTRAINT "applications_status_check" CHECK ("applications"."status" IN ('AWAITING_DOCUMENTS', 'UNDER_REVIEW', 'REVISION_REQUIRED', 'DOCUMENTS_APPROVED', 'DS160', 'APPOINTMENT_ACCOUNT', 'VISA_FEE', 'APPOINTMENT_DATE', 'APPOINTMENT_BOOKING', 'PREPARATION_PLANNING', 'MOCK_INTERVIEW', 'RESERVATIONS', 'APPOINTMENT_DAY', 'FOLLOW_UP', 'COMPLETED', 'CANCELLED'));--> statement-breakpoint
+ALTER TABLE "applications" ADD CONSTRAINT "applications_cancelled_from_status_check" CHECK ("applications"."cancelled_from_status" IS NULL OR ("applications"."status" = 'CANCELLED' AND "applications"."cancelled_from_status" IN ('AWAITING_DOCUMENTS', 'UNDER_REVIEW', 'REVISION_REQUIRED', 'DOCUMENTS_APPROVED', 'DS160', 'APPOINTMENT_ACCOUNT', 'VISA_FEE', 'APPOINTMENT_DATE', 'APPOINTMENT_BOOKING', 'PREPARATION_PLANNING', 'MOCK_INTERVIEW', 'RESERVATIONS', 'APPOINTMENT_DAY', 'FOLLOW_UP')));

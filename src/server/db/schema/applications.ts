@@ -79,6 +79,8 @@ export const applications = pgTable(
     reservationsNotifiedAt: timestamptz("reservations_notified_at"),
     /** D-199: müşteri randevu günü belge listesi hakkında bilgilendirildi (personel işaretler). */
     appointmentDayNotifiedAt: timestamptz("appointment_day_notified_at"),
+    /** D-201: randevu sonrası danışanla görüşüldü (personel işaretler). */
+    followUpDoneAt: timestamptz("follow_up_done_at"),
     submittedAt: timestamptz("submitted_at"),
     createdByUserId: text("created_by_user_id")
       .notNull()

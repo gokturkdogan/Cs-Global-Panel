@@ -107,6 +107,8 @@ type LockedApplication = {
   mockInterviewAt: Date | null;
   mockInterviewDone: boolean;
   reservationsNotified: boolean;
+  appointmentDayNotified: boolean;
+  followUpDone: boolean;
 };
 
 /** Başvuruyu kilitler; müşteri için kapsam oturumdaki başvuruyla sınırlıdır ve token yeniden doğrulanır. */
@@ -129,6 +131,8 @@ async function lockApplication(
       mockInterviewAt: applications.mockInterviewAt,
       mockInterviewDone: sql<boolean>`${applications.mockInterviewDoneAt} IS NOT NULL`,
       reservationsNotified: sql<boolean>`${applications.reservationsNotifiedAt} IS NOT NULL`,
+      appointmentDayNotified: sql<boolean>`${applications.appointmentDayNotifiedAt} IS NOT NULL`,
+      followUpDone: sql<boolean>`${applications.followUpDoneAt} IS NOT NULL`,
     })
     .from(applications)
     .where(and(eq(applications.id, applicationId), isNull(applications.deletionRequestedAt)))
@@ -470,6 +474,8 @@ export function transitionApplication(
           activeStaffKinds.has(kind),
         ),
         reservationsNotified: app.reservationsNotified,
+        appointmentDayNotified: app.appointmentDayNotified,
+        followUpDone: app.followUpDone,
       };
       const blockers = transitionBlockers(input.code, app.status, facts, context);
       if (blockers.length > 0) return blockerFailure(blockers);
@@ -751,6 +757,39 @@ export function setMockInterviewDone(
         .update(applications)
         .set({
           mockInterviewDoneAt: input.done ? sql`now()` : null,
+          version: sql`${applications.version} + 1`,
+          updatedByUserId: staff.userId,
+        })
+        .where(eq(applications.id, input.applicationId))
+        .returning({ version: applications.version });
+      return ok({ version: updated!.version, done: input.done });
+    }),
+  );
+}
+
+// ---------------------------------------------------------------- D-201 — randevu sonrası görüşme
+
+/** "Görüşüldü" işareti (randevu sonrası danışanla): yalnızca personel, yalnızca `FOLLOW_UP`. */
+export function setFollowUpDone(
+  db: Database,
+  staff: { readonly userId: string },
+  input: {
+    readonly applicationId: string;
+    readonly expectedVersion: number;
+    readonly done: boolean;
+  },
+): Promise<ActionResult<{ readonly version: number; readonly done: boolean }>> {
+  const actor: WorkflowActor = { kind: "STAFF", userId: staff.userId };
+  return guarded("randevu sonrası görüşme", () =>
+    db.transaction(async (tx) => {
+      const app = await lockApplication(tx, actor, input.applicationId);
+      if (app === "NOT_FOUND" || app === "ACCESS_ENDED") return notFound();
+      if (app.status !== "FOLLOW_UP") return notAllowed();
+      if (app.version !== input.expectedVersion) return stale();
+      const [updated] = await tx
+        .update(applications)
+        .set({
+          followUpDoneAt: input.done ? sql`now()` : null,
           version: sql`${applications.version} + 1`,
           updatedByUserId: staff.userId,
         })

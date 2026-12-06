@@ -47,6 +47,7 @@ const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: stri
       "MOCK_INTERVIEW",
       "RESERVATIONS",
       "APPOINTMENT_DAY",
+      "FOLLOW_UP",
     ],
     to: "CANCELLED",
   },
@@ -72,6 +73,10 @@ const EXPECTED: Record<WorkflowTransition, { from: ApplicationStatus[]; to: stri
   REVERT_TO_MOCK_INTERVIEW: { from: ["RESERVATIONS"], to: "MOCK_INTERVIEW" },
   COMPLETE_RESERVATIONS: { from: ["RESERVATIONS"], to: "APPOINTMENT_DAY" },
   REVERT_TO_RESERVATIONS: { from: ["APPOINTMENT_DAY"], to: "RESERVATIONS" },
+  COMPLETE_APPOINTMENT_DAY: { from: ["APPOINTMENT_DAY"], to: "FOLLOW_UP" },
+  REVERT_TO_APPOINTMENT_DAY: { from: ["FOLLOW_UP"], to: "APPOINTMENT_DAY" },
+  COMPLETE_FOLLOW_UP: { from: ["FOLLOW_UP"], to: "COMPLETED" },
+  REOPEN_COMPLETED: { from: ["COMPLETED"], to: "FOLLOW_UP" },
 };
 
 const doc = (overrides: Partial<DocumentFacts> = {}): DocumentFacts => ({
@@ -367,6 +372,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         mockInterviewDone: false,
         reservationDocumentsComplete: false,
         reservationsNotified: false,
+        appointmentDayNotified: false,
+        followUpDone: false,
       }),
     ).toEqual([]);
     expect(
@@ -381,6 +388,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         mockInterviewDone: false,
         reservationDocumentsComplete: false,
         reservationsNotified: false,
+        appointmentDayNotified: false,
+        followUpDone: false,
       }),
     ).toEqual(["WRONG_STATUS"]);
   });
@@ -397,6 +406,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
       mockInterviewDone: false,
       reservationDocumentsComplete: false,
       reservationsNotified: false,
+      appointmentDayNotified: false,
+      followUpDone: false,
     }).map((action) => [action.code, action.enabled]);
     expect(Object.fromEntries(codes)).toEqual({
       COMPLETE_DS160: true,
@@ -419,6 +430,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         mockInterviewDone: false,
         reservationDocumentsComplete: false,
         reservationsNotified: false,
+        appointmentDayNotified: false,
+        followUpDone: false,
       }),
     ).toEqual([]);
     expect(
@@ -455,6 +468,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
       mockInterviewDone: false,
       reservationDocumentsComplete: false,
       reservationsNotified: false,
+      appointmentDayNotified: false,
+      followUpDone: false,
     };
     const unpaid = {
       ds160ConfirmationUploaded: true,
@@ -467,6 +482,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
       mockInterviewDone: false,
       reservationDocumentsComplete: false,
       reservationsNotified: false,
+      appointmentDayNotified: false,
+      followUpDone: false,
     };
     expect(transitionBlockers("COMPLETE_VISA_FEE", "VISA_FEE", approved, unpaid)).toEqual([
       "VISA_FEE_NOT_PAID",
@@ -494,6 +511,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         mockInterviewDone: false,
         reservationDocumentsComplete: false,
         reservationsNotified: false,
+        appointmentDayNotified: false,
+        followUpDone: false,
       }),
     ).toEqual([]);
     expect(
@@ -519,6 +538,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         mockInterviewDone: false,
         reservationDocumentsComplete: false,
         reservationsNotified: false,
+        appointmentDayNotified: false,
+        followUpDone: false,
       }),
     ).toEqual(["CUSTOMER_NOT_NOTIFIED"]);
     expect(
@@ -530,6 +551,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         mockInterviewDone: false,
         reservationDocumentsComplete: false,
         reservationsNotified: false,
+        appointmentDayNotified: false,
+        followUpDone: false,
       }),
     ).toEqual([]);
     expect(
@@ -549,6 +572,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         mockInterviewDone: false,
         reservationDocumentsComplete: false,
         reservationsNotified: false,
+        appointmentDayNotified: false,
+        followUpDone: false,
       }),
     ).toEqual([]);
     expect(
@@ -560,6 +585,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         mockInterviewDone: false,
         reservationDocumentsComplete: false,
         reservationsNotified: false,
+        appointmentDayNotified: false,
+        followUpDone: false,
       }),
     ).toEqual(["MOCK_INTERVIEW_NOT_SET"]);
     expect(
@@ -582,6 +609,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         mockInterviewDone: false,
         reservationDocumentsComplete: false,
         reservationsNotified: false,
+        appointmentDayNotified: false,
+        followUpDone: false,
       }),
     ).toEqual(["MOCK_INTERVIEW_NOT_DONE"]);
     expect(
@@ -590,6 +619,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         mockInterviewDone: true,
         reservationDocumentsComplete: false,
         reservationsNotified: false,
+        appointmentDayNotified: false,
+        followUpDone: false,
       }),
     ).toEqual([]);
     expect(
@@ -606,6 +637,8 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         ...all,
         reservationDocumentsComplete: false,
         reservationsNotified: false,
+        appointmentDayNotified: false,
+        followUpDone: false,
       }),
     ).toEqual(["RESERVATION_DOCUMENTS_MISSING", "RESERVATIONS_NOT_NOTIFIED"]);
     expect(
@@ -613,11 +646,53 @@ describe("DS-160 → Randevu Hesabı → Vize Harcı (OD-36, OD-37)", () => {
         ...all,
         reservationDocumentsComplete: true,
         reservationsNotified: true,
+        appointmentDayNotified: false,
+        followUpDone: false,
       }),
     ).toEqual([]);
-    expect(staffActions("APPOINTMENT_DAY", approved).map((action) => action.code)).toEqual([
-      "CANCEL",
-      "REVERT_TO_RESERVATIONS",
+    expect(
+      staffActions("APPOINTMENT_DAY", approved).map((action) => [action.code, action.enabled]),
+    ).toEqual([
+      ["CANCEL", true],
+      ["REVERT_TO_RESERVATIONS", true],
+      ["COMPLETE_APPOINTMENT_DAY", false],
+    ]);
+    // D-201: randevu günü bilgilendirmesi → Geri Bildirim; "Görüşüldü" → Tamamlandı.
+    const done = {
+      ...all,
+      reservationDocumentsComplete: true,
+      reservationsNotified: true,
+    };
+    expect(
+      transitionBlockers("COMPLETE_APPOINTMENT_DAY", "APPOINTMENT_DAY", approved, {
+        ...done,
+        appointmentDayNotified: false,
+        followUpDone: false,
+      }),
+    ).toEqual(["APPOINTMENT_DAY_NOT_NOTIFIED"]);
+    expect(
+      transitionBlockers("COMPLETE_FOLLOW_UP", "FOLLOW_UP", approved, {
+        ...done,
+        appointmentDayNotified: true,
+        followUpDone: false,
+      }),
+    ).toEqual(["FOLLOW_UP_NOT_DONE"]);
+    expect(
+      transitionBlockers("COMPLETE_FOLLOW_UP", "FOLLOW_UP", approved, {
+        ...done,
+        appointmentDayNotified: true,
+        followUpDone: true,
+      }),
+    ).toEqual([]);
+    expect(
+      staffActions("FOLLOW_UP", approved).map((action) => [action.code, action.enabled]),
+    ).toEqual([
+      ["CANCEL", true],
+      ["REVERT_TO_APPOINTMENT_DAY", true],
+      ["COMPLETE_FOLLOW_UP", false],
+    ]);
+    expect(staffActions("COMPLETED", approved).map((action) => action.code)).toEqual([
+      "REOPEN_COMPLETED",
     ]);
   });
 });

@@ -11,6 +11,7 @@ import {
   isStageWorkspaceStatus,
   StageWorkspace,
 } from "@/features/applications/components/stage-workspace";
+import { CompletionCelebration } from "@/features/applications/components/completion-celebration";
 import { CustomerDocumentsDialog } from "@/features/applications/components/customer-documents-dialog";
 import { CustomerInfoCard } from "@/features/applications/components/customer-info-card";
 import { staffActions } from "@/features/applications/domain/application-status";
@@ -84,6 +85,7 @@ const POST_REVIEW_STATUSES = [
   "MOCK_INTERVIEW",
   "RESERVATIONS",
   "APPOINTMENT_DAY",
+  "FOLLOW_UP",
   "COMPLETED",
 ] as const satisfies readonly ApplicationStatus[];
 
@@ -109,6 +111,7 @@ const APPOINTMENT_ACCOUNT_STATUSES: readonly ApplicationStatus[] = [
   "MOCK_INTERVIEW",
   "RESERVATIONS",
   "APPOINTMENT_DAY",
+  "FOLLOW_UP",
 ];
 
 async function readAccessLink(applicationId: string): Promise<string | null> {
@@ -382,6 +385,8 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
               preparation={preparation}
               mockInterviewDaysUntil={mockInterviewDaysUntil}
             />
+          ) : application.status === "COMPLETED" ? (
+            <CompletionCelebration customerName={customerName} />
           ) : postReview ? null : (
             <section
               aria-labelledby="documents-title"
@@ -438,7 +443,8 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
                 application.status === "PREPARATION_PLANNING" ||
                 application.status === "MOCK_INTERVIEW" ||
                 application.status === "RESERVATIONS" ||
-                application.status === "APPOINTMENT_DAY"
+                application.status === "APPOINTMENT_DAY" ||
+                application.status === "FOLLOW_UP"
                   ? {
                       preferredDates: application.preferredAppointmentDates,
                       appointmentAt: application.appointmentAt,

@@ -172,6 +172,8 @@ export type ApplicationDetail = {
   readonly reservationsNotified: boolean;
   /** D-199: müşteri randevu günü belge listesi hakkında bilgilendirildi mi. */
   readonly appointmentDayNotified: boolean;
+  /** D-201: randevu sonrası danışanla görüşüldü mü. */
+  readonly followUpDone: boolean;
   readonly version: number;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -220,6 +222,7 @@ export async function getApplicationDetail(
       mockInterviewDoneAt: applications.mockInterviewDoneAt,
       reservationsNotifiedAt: applications.reservationsNotifiedAt,
       appointmentDayNotifiedAt: applications.appointmentDayNotifiedAt,
+      followUpDoneAt: applications.followUpDoneAt,
       version: applications.version,
       createdAt: applications.createdAt,
       updatedAt: applications.updatedAt,
@@ -263,6 +266,7 @@ export async function getApplicationDetail(
     mockInterviewDone: row.mockInterviewDoneAt !== null,
     reservationsNotified: row.reservationsNotifiedAt !== null,
     appointmentDayNotified: row.appointmentDayNotifiedAt !== null,
+    followUpDone: row.followUpDoneAt !== null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     activeLink: active ? { tokenId: active.id, createdAt: active.createdAt.toISOString() } : null,

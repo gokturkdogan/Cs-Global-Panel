@@ -204,6 +204,13 @@
       "when": 1796502361019,
       "tag": "0028_appointment_day_notified",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796554894127,
+      "tag": "0029_follow_up",
+      "breakpoints": true
     }
   ]
 }

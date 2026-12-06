@@ -23,6 +23,7 @@ import {
   mockInterviewDoneSchema,
   reservationsNotifiedSchema,
   appointmentDayNotifiedSchema,
+  followUpDoneSchema,
 } from "./schemas";
 import * as workflow from "./service";
 
@@ -148,6 +149,15 @@ export async function setAppointmentDayNotifiedAction(input: unknown) {
   const parsed = appointmentDayNotifiedSchema.safeParse(input);
   if (!parsed.success) return validationFailure(fieldErrorsOf(parsed.error));
   const result = await workflow.setAppointmentDayNotified(getDb(), staff, parsed.data);
+  if (result.ok) revalidate(parsed.data.applicationId);
+  return result;
+}
+
+export async function setFollowUpDoneAction(input: unknown) {
+  const staff = await requireStaff();
+  const parsed = followUpDoneSchema.safeParse(input);
+  if (!parsed.success) return validationFailure(fieldErrorsOf(parsed.error));
+  const result = await workflow.setFollowUpDone(getDb(), staff, parsed.data);
   if (result.ok) revalidate(parsed.data.applicationId);
   return result;
 }

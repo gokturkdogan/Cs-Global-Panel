@@ -2,6 +2,10 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [Geri Bildirim aşaması — D-201; süreç göstergesi sadeleşti — D-200] — 2026-12-06
+- Randevu Günü'nde "Geri Bildirim Aşamasına Geç" (müşteri bilgilendirildi olmalı). Yeni **Geri Bildirim** aşaması: danışanın numarası, randevu tarih/saat ve yer, "randevu nasıl geçti" talimatı ve "Görüşüldü"; işaretliyse "Süreci Tamamla". Tamamlanan başvuru "Yeniden Aç" ile Geri Bildirim'e döner. Süreç göstergesi 14 aşama. Migration 0029.
+- Başvuru detayında "N aşama tamamlandı" çubuğu kaldırıldı; aşama ikonları ve yazıları küçüldü.
+
 ## [Randevu Günü WhatsApp bilgilendirmesi — D-199] — 2026-12-05
 - Pasaport ve kimlik ayrı maddeler, numaralar kaldırıldı; altta düzenlenebilir hazır mesajlı WhatsApp modalı ve "Müşteri bilgilendirildi". Migration 0028.
 

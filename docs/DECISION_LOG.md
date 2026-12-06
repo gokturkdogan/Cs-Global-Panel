@@ -1346,6 +1346,19 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Date:** 2026-12-05 · **Status:** **Accepted** (Product Owner talimatı)
 - **Decision:** Başvuru detayındaki "N/13 aşama tamamlandı" sayaç + çubuğu kaldırıldı (`JourneyMeter` personel detayında kullanılmıyor; bileşen müşteri portalı için korunur). Personel adım göstergesi küçüldü: düğüm 36 → 28 px, ikon 16 → 14 px, etiket 12 → 11 px; bağlantı çizgileri yeni düğüm boyutuna göre hizalandı. Müşteri portalı görünümü değişmedi.
 
+### D-201 — "Geri Bildirim" aşaması (randevu sonrası görüşme) ve Süreç Tamamlandı'ya geçiş
+- **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı; aşama adı "Geri Bildirim" önerisi Product Owner onayına açık)
+- **Decision:** (1) Randevu Günü ile Süreç Tamamlandı arasına yeni statü `FOLLOW_UP` ("Geri Bildirim"; iptal edilebilir). T29 `COMPLETE_APPOINTMENT_DAY` (guard `APPOINTMENT_DAY_NOT_NOTIFIED` — D-199'da bekleyen şart), T30 `REVERT_TO_APPOINTMENT_DAY`, T31 `COMPLETE_FOLLOW_UP` (`FOLLOW_UP → COMPLETED`, guard `FOLLOW_UP_NOT_DONE`), T32 `REOPEN_COMPLETED` (`COMPLETED → FOLLOW_UP`; D-197'de kaldırılan yeniden açmanın yerine). Süreç göstergesi 14 aşama. (2) Ekran: arama bloğu (danışanın numarası, `tel:`), solda randevu tarih + saat ve yer, talimat "Danışanı arayın ve randevusunun nasıl geçtiğini sorun."; altta "Görüşüldü" onay kutusu (`applications.follow_up_done_at`, migration 0029; `setFollowUpDoneAction` yalnızca `FOLLOW_UP`'ta; kaldırılabilir; toast). Yan panelde "Randevu bilgileri" bu aşamada da görünür.
+- **Doğrulama:** typecheck, lint, `db:check`, unit ✓. Migration 0029 uygulandı. Tarayıcıda denenmedi.
+
+### D-202 — `COMPLETED` etiketi "Tamamlandı"
+- **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** `COMPLETED` statüsünün ve süreç göstergesinin son adımının adı "Süreç Tamamlandı" yerine "Tamamlandı" (rozet, filtre, gösterge, dokümanlar). Müşteri paneli açıklama metni değişmedi.
+
+### D-203 — Tamamlandı ekranı: kutlama kartı
+- **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** `COMPLETED` statüsünde personel başvuru detayının ana alanında kısa, motive edici kart: rozet + defne + konfeti çizimi (yerel satır içi SVG, marka renkleri; giriş animasyonu `cs-enter`), "Başarıyla tamamlandı!" başlığı ve tek satır tebrik (danışan adıyla). Salt görsel; aksiyon yok (yeniden açma panelde kalır).
+
 ### Not — Karar kaydı onarımı (2026-12-05)
 D-182 eklenirken kullanılan düzenleme "## C. Faz Onayları" başlığını yanlışlıkla sildi; sonraki D-183…D-189 kayıtları bu başlığa göre eklendiği için yazılamadı (commit `edcbfef`'te de eksik). Başlık geri kondu ve kayıtlar yeniden yazıldı; içerik değişmedi.
 

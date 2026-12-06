@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  BadgeCheck,
+  PhoneCall,
   CalendarHeart,
   TicketsPlane,
   Presentation,
@@ -68,6 +70,10 @@ const ACTION_VISUAL = {
   REVERT_TO_MOCK_INTERVIEW: { icon: Undo2, variant: "outline" },
   COMPLETE_RESERVATIONS: { icon: CalendarHeart, variant: "default" },
   REVERT_TO_RESERVATIONS: { icon: Undo2, variant: "outline" },
+  COMPLETE_APPOINTMENT_DAY: { icon: PhoneCall, variant: "default" },
+  REVERT_TO_APPOINTMENT_DAY: { icon: Undo2, variant: "outline" },
+  COMPLETE_FOLLOW_UP: { icon: BadgeCheck, variant: "default" },
+  REOPEN_COMPLETED: { icon: RotateCcw, variant: "outline" },
 } as const satisfies Record<
   AvailableAction["code"],
   { icon: LucideIcon; variant: "default" | "outline" }
@@ -94,6 +100,8 @@ const BACKWARD_ACTIONS = new Set<AvailableAction["code"]>([
   "REVERT_TO_PREPARATION_PLANNING",
   "REVERT_TO_MOCK_INTERVIEW",
   "REVERT_TO_RESERVATIONS",
+  "REVERT_TO_APPOINTMENT_DAY",
+  "REOPEN_COMPLETED",
 ]);
 
 /** Dar ekranda uzun etiketler (ör. "… (müşteri adına)") sarılır; düğme yatay taşma yaratmaz. Compact. */

@@ -93,6 +93,12 @@ export const TRANSITIONS: Record<WorkflowTransition, TransitionRule> = {
   // D-195: 4 rezervasyon belgesi eklenip müşteri bilgilendirilince Randevu Günü; oradan geri alma.
   COMPLETE_RESERVATIONS: { from: ["RESERVATIONS"], to: "APPOINTMENT_DAY", customer: false },
   REVERT_TO_RESERVATIONS: { from: ["APPOINTMENT_DAY"], to: "RESERVATIONS", customer: false },
+  // D-201: randevu günü bilgilendirmesinden sonra Geri Bildirim; danışanla görüşülünce Tamamlandı.
+  COMPLETE_APPOINTMENT_DAY: { from: ["APPOINTMENT_DAY"], to: "FOLLOW_UP", customer: false },
+  REVERT_TO_APPOINTMENT_DAY: { from: ["FOLLOW_UP"], to: "APPOINTMENT_DAY", customer: false },
+  COMPLETE_FOLLOW_UP: { from: ["FOLLOW_UP"], to: "COMPLETED", customer: false },
+  // Tamamlanan başvuru yeniden açılabilir (Geri Bildirim'e döner; veriler korunur).
+  REOPEN_COMPLETED: { from: ["COMPLETED"], to: "FOLLOW_UP", customer: false },
 };
 
 /** Müşteri evrakları dışındaki guard girdisi (personel belgeleri). */
@@ -115,6 +121,9 @@ export type WorkflowContext = {
   /** D-195: 4 rezervasyon belgesinin hepsi yüklü mü / müşteri bilgilendirildi mi. */
   readonly reservationDocumentsComplete: boolean;
   readonly reservationsNotified: boolean;
+  /** D-201: randevu günü bilgilendirmesi yapıldı mı / randevu sonrası danışanla görüşüldü mü. */
+  readonly appointmentDayNotified: boolean;
+  readonly followUpDone: boolean;
 };
 
 const NO_CONTEXT: WorkflowContext = {
@@ -128,6 +137,8 @@ const NO_CONTEXT: WorkflowContext = {
   mockInterviewDone: false,
   reservationDocumentsComplete: false,
   reservationsNotified: false,
+  appointmentDayNotified: false,
+  followUpDone: false,
 };
 
 /** Guard'ların değerlendirdiği evrak görünümü (kilit altında gerçek kayıtlardan üretilir). */
@@ -157,7 +168,9 @@ export type Blocker =
   | "MOCK_INTERVIEW_NOT_SET"
   | "MOCK_INTERVIEW_NOT_DONE"
   | "RESERVATION_DOCUMENTS_MISSING"
-  | "RESERVATIONS_NOT_NOTIFIED";
+  | "RESERVATIONS_NOT_NOTIFIED"
+  | "APPOINTMENT_DAY_NOT_NOTIFIED"
+  | "FOLLOW_UP_NOT_DONE";
 
 /** Gönderim aksiyonu (T1/T4): statüye göre. Gönderilemiyorsa `null`. */
 export function submissionTransition(status: ApplicationStatus): "SUBMIT" | "RESUBMIT" | null {
@@ -219,6 +232,10 @@ export function transitionBlockers(
     return context.ds160ConfirmationUploaded ? [] : ["DS160_CONFIRMATION_MISSING"];
   }
   if (code === "COMPLETE_VISA_FEE") return context.visaFeePaid ? [] : ["VISA_FEE_NOT_PAID"];
+  if (code === "COMPLETE_APPOINTMENT_DAY") {
+    return context.appointmentDayNotified ? [] : ["APPOINTMENT_DAY_NOT_NOTIFIED"];
+  }
+  if (code === "COMPLETE_FOLLOW_UP") return context.followUpDone ? [] : ["FOLLOW_UP_NOT_DONE"];
   if (code === "COMPLETE_RESERVATIONS") {
     const blockers: Blocker[] = [];
     if (!context.reservationDocumentsComplete) blockers.push("RESERVATION_DOCUMENTS_MISSING");

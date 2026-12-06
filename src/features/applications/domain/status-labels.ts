@@ -24,7 +24,8 @@ export const APPLICATION_STATUS_PRESENTATION = {
   MOCK_INTERVIEW: { label: "Prova", tone: "processing" },
   RESERVATIONS: { label: "Rezervasyonlar", tone: "info" },
   APPOINTMENT_DAY: { label: "Randevu Günü", tone: "processing" },
-  COMPLETED: { label: "Süreç Tamamlandı", tone: "success" },
+  FOLLOW_UP: { label: "Geri Bildirim", tone: "info" },
+  COMPLETED: { label: "Tamamlandı", tone: "success" },
   CANCELLED: { label: "İptal Edildi", tone: "destructive" },
 } as const satisfies Record<ApplicationStatus, StatusPresentation>;
 
@@ -57,6 +58,8 @@ export const APPLICATION_STATUS_STAFF_HINT = {
   RESERVATIONS:
     "Otel, uçak bileti, seyahat sağlık sigortası ve dilekçeyi hazırlayıp PDF olarak ekleyin; ardından müşteriyi bilgilendirin.",
   APPOINTMENT_DAY: "Rezervasyonlar tamamlandı; başvuru randevu günü aşamasında.",
+  FOLLOW_UP:
+    'Randevu sonrası danışanı arayıp nasıl geçtiğini sorun; ardından "Görüşüldü" olarak işaretleyin.',
   COMPLETED: "Danışmanlık süreci tamamlandı; panel salt okunur.",
   CANCELLED: "Başvuru iptal edildi; panel salt okunur. Gerekirse gerekçeyle yeniden açılabilir.",
 } as const satisfies Record<ApplicationStatus, string>;

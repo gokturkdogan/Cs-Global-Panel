@@ -1,4 +1,5 @@
 import {
+  PhoneCall,
   CalendarHeart,
   TicketsPlane,
   Presentation,
@@ -43,6 +44,7 @@ export const APPLICATION_STATUS_ICON = {
   MOCK_INTERVIEW: Presentation,
   RESERVATIONS: TicketsPlane,
   APPOINTMENT_DAY: CalendarHeart,
+  FOLLOW_UP: PhoneCall,
   COMPLETED: BadgeCheck,
   CANCELLED: Ban,
 } as const satisfies Record<ApplicationStatus, LucideIcon>;

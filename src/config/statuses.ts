@@ -19,6 +19,7 @@ export const APPLICATION_STATUSES = [
   "MOCK_INTERVIEW",
   "RESERVATIONS",
   "APPOINTMENT_DAY",
+  "FOLLOW_UP",
   "COMPLETED",
   "CANCELLED",
 ] as const;
@@ -102,7 +103,7 @@ export const FILE_REJECTION_REASONS = [
   "VALIDATION_ERROR",
 ] as const;
 
-/** Statü geçmişi kodları: oluşturma + T1–T28 (STATE_TRANSITIONS §1.2). */
+/** Statü geçmişi kodları: oluşturma + T1–T32 (STATE_TRANSITIONS §1.2). */
 export const TRANSITION_CODES = [
   "CREATE",
   "SUBMIT",
@@ -129,6 +130,10 @@ export const TRANSITION_CODES = [
   "REVERT_TO_MOCK_INTERVIEW",
   "COMPLETE_RESERVATIONS",
   "REVERT_TO_RESERVATIONS",
+  "COMPLETE_APPOINTMENT_DAY",
+  "REVERT_TO_APPOINTMENT_DAY",
+  "COMPLETE_FOLLOW_UP",
+  "REOPEN_COMPLETED",
 ] as const;
 export type TransitionCode = (typeof TRANSITION_CODES)[number];
 
@@ -147,6 +152,7 @@ export const CANCELLABLE_STATUSES = [
   "MOCK_INTERVIEW",
   "RESERVATIONS",
   "APPOINTMENT_DAY",
+  "FOLLOW_UP",
 ] as const;
 
 export const REVIEW_DECISIONS = ["APPROVED", "REVISION_REQUIRED"] as const;

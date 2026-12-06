@@ -26,6 +26,10 @@ export const TRANSITION_ACTION_LABELS: Record<Exclude<TransitionCode, "CREATE">,
   REVERT_TO_MOCK_INTERVIEW: "Prova Aşamasına Geri Al",
   COMPLETE_RESERVATIONS: "Randevu Günü Aşamasına Geç",
   REVERT_TO_RESERVATIONS: "Rezervasyonlar Aşamasına Geri Al",
+  COMPLETE_APPOINTMENT_DAY: "Geri Bildirim Aşamasına Geç",
+  REVERT_TO_APPOINTMENT_DAY: "Randevu Günü Aşamasına Geri Al",
+  COMPLETE_FOLLOW_UP: "Süreci Tamamla",
+  REOPEN_COMPLETED: "Başvuruyu Yeniden Aç",
 };
 
 /** Onay penceresi açıklamaları. */
@@ -72,4 +76,10 @@ export const TRANSITION_CONFIRM: Record<Exclude<TransitionCode, "CREATE">, strin
     "Rezervasyon belgeleri eklendi ve müşteri bilgilendirildi. Başvuru 'Randevu Günü' aşamasına geçer.",
   REVERT_TO_RESERVATIONS:
     "Başvuru 'Rezervasyonlar' aşamasına geri alınır. Belgeler ve işaretler korunur.",
+  COMPLETE_APPOINTMENT_DAY:
+    "Müşteri randevu günü için bilgilendirildi. Başvuru 'Geri Bildirim' aşamasına geçer.",
+  REVERT_TO_APPOINTMENT_DAY: "Başvuru 'Randevu Günü' aşamasına geri alınır. İşaretler korunur.",
+  COMPLETE_FOLLOW_UP:
+    "Danışanla randevu sonrası görüşüldü. Danışmanlık süreci tamamlandı olarak işaretlenir. Bu resmî vize sonucu değildir.",
+  REOPEN_COMPLETED: "Başvuru 'Geri Bildirim' aşamasına döner. Veriler ve işaretler korunur.",
 };

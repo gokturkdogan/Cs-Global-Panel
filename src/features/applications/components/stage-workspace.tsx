@@ -1,4 +1,5 @@
 import {
+  PhoneCall,
   CalendarHeart,
   TicketsPlane,
   Presentation,
@@ -14,6 +15,7 @@ import {
 
 import type { ApplicationStatus, StaffDocumentKind, VisaFeeStatus } from "@/config/statuses";
 import { Ds160ConfirmationUpload } from "@/features/applications/components/ds160-confirmation-upload";
+import { FollowUpPanel } from "@/features/applications/components/follow-up-panel";
 import { AppointmentDayPanel } from "@/features/applications/components/appointment-day-panel";
 import { buildAppointmentDayChecklist } from "@/features/applications/domain/appointment-day";
 import {
@@ -58,6 +60,7 @@ export const STAGE_WORKSPACE_STATUSES = [
   "MOCK_INTERVIEW",
   "RESERVATIONS",
   "APPOINTMENT_DAY",
+  "FOLLOW_UP",
 ] as const satisfies readonly ApplicationStatus[];
 type WorkspaceStatus = (typeof STAGE_WORKSPACE_STATUSES)[number];
 
@@ -75,6 +78,7 @@ const STAGE: Record<WorkspaceStatus, { readonly title: string; readonly icon: Lu
   MOCK_INTERVIEW: { title: "Prova", icon: Presentation },
   RESERVATIONS: { title: "Rezervasyonlar", icon: TicketsPlane },
   APPOINTMENT_DAY: { title: "Randevu Günü", icon: CalendarHeart },
+  FOLLOW_UP: { title: "Geri Bildirim", icon: PhoneCall },
 };
 
 /**
@@ -124,6 +128,7 @@ export function StageWorkspace({
     readonly mockInterviewDone: boolean;
     readonly reservationsNotified: boolean;
     readonly appointmentDayNotified: boolean;
+    readonly followUpDone: boolean;
     readonly staffDocuments: readonly { readonly id: string; readonly kind: StaffDocumentKind }[];
     readonly firstName: string;
     readonly lastName: string;
@@ -208,6 +213,18 @@ export function StageWorkspace({
           notified={application.reservationsNotified}
           customer={application}
           documents={reservationDocuments}
+        />
+      ) : null}
+
+      {status === "FOLLOW_UP" ? (
+        <FollowUpPanel
+          applicationId={application.id}
+          version={application.version}
+          done={application.followUpDone}
+          appointmentAt={application.appointmentAt}
+          consulate={application.appointmentConsulate}
+          phoneE164={application.phoneE164}
+          phoneDisplay={application.phoneDisplay}
         />
       ) : null}
 

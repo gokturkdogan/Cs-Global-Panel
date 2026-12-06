@@ -18,7 +18,8 @@ export const PROCESS_STEPS = [
   "Prova",
   "Rezervasyonlar",
   "Randevu Günü",
-  "Süreç Tamamlandı",
+  "Geri Bildirim",
+  "Tamamlandı",
 ] as const;
 
 export type StepState = "done" | "current" | "upcoming";
@@ -47,7 +48,8 @@ const STEP_MAP = {
   MOCK_INTERVIEW: { done: 9, current: 10 },
   RESERVATIONS: { done: 10, current: 11 },
   APPOINTMENT_DAY: { done: 11, current: 12 },
-  COMPLETED: { done: 13, current: null },
+  FOLLOW_UP: { done: 12, current: 13 },
+  COMPLETED: { done: 14, current: null },
   CANCELLED: null,
 } as const satisfies Record<ApplicationStatus, { done: number; current: number | null } | null>;
 
@@ -84,6 +86,7 @@ export const CUSTOMER_STATUS_MESSAGE = {
   RESERVATIONS:
     "Mülakat provanız tamamlandı. Rezervasyon işlemleriniz danışmanlarımız tarafından yürütülüyor.",
   APPOINTMENT_DAY: "Rezervasyon belgeleriniz hazır. Randevu gününüz yaklaşıyor.",
+  FOLLOW_UP: "Randevunuz gerçekleşti. Danışmanlarımız sizinle görüşecek.",
   COMPLETED: "CS Global danışmanlık süreciniz tamamlandı.",
   CANCELLED: "Bu başvuru iptal edilmiştir.",
 } as const satisfies Record<ApplicationStatus, string>;

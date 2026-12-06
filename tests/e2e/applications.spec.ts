@@ -602,7 +602,7 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
         if (name !== "serviceKey") expect(value, name).not.toMatch(/444|şükrü|example\.invalid/i);
       }
     }
-    await chooseOption(page, page.locator("#filter-status"), "Süreç Tamamlandı");
+    await chooseOption(page, page.locator("#filter-status"), "Tamamlandı");
     await expect(
       page.getByText(/Aramanıza veya filtrelere uygun başvuru bulunamadı\./),
     ).toBeVisible();
