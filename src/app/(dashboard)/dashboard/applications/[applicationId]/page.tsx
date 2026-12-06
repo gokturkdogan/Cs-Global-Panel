@@ -11,6 +11,7 @@ import {
   isStageWorkspaceStatus,
   StageWorkspace,
 } from "@/features/applications/components/stage-workspace";
+import { CancelledNotice } from "@/features/applications/components/cancelled-notice";
 import { CompletionCelebration } from "@/features/applications/components/completion-celebration";
 import { CustomerDocumentsDialog } from "@/features/applications/components/customer-documents-dialog";
 import { CustomerInfoCard } from "@/features/applications/components/customer-info-card";
@@ -29,10 +30,7 @@ import {
   UploadQueueSummary,
 } from "@/features/documents/components/upload-queue";
 import { StaffDocumentProgress } from "@/features/applications/components/requirement-summary";
-import {
-  JourneyCancelled,
-  JourneyTrack,
-} from "@/features/applications/components/application-journey";
+import { JourneyTrack } from "@/features/applications/components/application-journey";
 import { getActiveFiles } from "@/features/documents/queries";
 // InternalNotesSection şimdilik bu sayfada yok — bileşen, action ve sorgular korunur (ileride uygun alana eklenecek).
 import { WorkflowPanel } from "@/features/workflow/components/workflow-panel";
@@ -275,11 +273,8 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
               </div>
               <ApplicationStatusBadge status={application.status} />
             </div>
-            {application.status === "CANCELLED" ? (
-              <JourneyCancelled>
-                <p className="font-medium">Başvuru iptal edildi.</p>
-              </JourneyCancelled>
-            ) : (
+            {/* D-208: iptalde özet kartında ayrı not yok — bilgilendirme ana alanda (CancelledNotice). */}
+            {application.status === "CANCELLED" ? null : (
               <JourneyTrack
                 status={application.status}
                 layout="staff"
@@ -305,6 +300,8 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             ) : null}
           </section>
 
+          {application.status === "CANCELLED" ? <CancelledNotice /> : null}
+
           {isStageWorkspaceStatus(application.status) ? (
             <StageWorkspace
               status={application.status}
@@ -320,7 +317,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             />
           ) : application.status === "COMPLETED" ? (
             <CompletionCelebration customerName={customerName} />
-          ) : postReview ? null : (
+          ) : postReview || application.status === "CANCELLED" ? null : (
             <section
               aria-labelledby="documents-title"
               className="@container grid gap-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"

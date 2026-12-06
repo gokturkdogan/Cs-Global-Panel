@@ -1367,6 +1367,18 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı) · D-204'ü günceller
 - **Decision:** Ad soyad başvuru numarasının altında; oluşturulma tarihi ve hizmet ikonlu küçük kutular (önceki tasarımdaki kutucuk görünümü) olarak numara/ad bloğunun yanında aynı satırda; statü rozeti sağ üstte.
 
+### D-206 — Özet kartı: arka plansız öğeler, dikey ayraçlar
+- **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** Tarih ve hizmet öğelerinin arka planı kaldırıldı; öğeler arasında ince dikey ayraç; ikonlar büyütüldü (40 px kutucuk, 20 px ikon).
+
+### D-207 — Personel panelinde müşteri evrakı "Kaldır" düğmesi kaldırıldı
+- **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı) · yalnızca UI
+- **Decision:** Personel evrak kartından (`StaffDocumentCard`, evrak yükleme/inceleme aşamaları) müşteri evrakını kaldırma düğmesi kaldırıldı. `removeFileAction`, `removeDocumentFile` servisi ve `canRemoveFile` kuralları değişmedi (müşteri portalında müşterinin kaldırması ve personel belgelerinin — DS-160/randevu onayı, rezervasyon belgeleri — kendi aşamalarında kaldırılması aynen çalışır).
+
+### D-208 — İptal edilen başvuru ekranı
+- **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** Özet kartındaki "Başvuru iptal edildi." notu kaldırıldı (iptalde süreç göstergesi de gösterilmez). Ana alanın başında görselli bilgilendirme (`CancelledNotice`: çarpı rozetli belge çizimi, "Başvuru iptal edildi", "Bu başvuru ekip tarafından iptal edilmiştir…"). Aksiyon yok; "Başvuruyu Yeniden Aç" panelde. İptal edilen başvuruda asıl statüden kalan içerik (evrak listesi, çalışma alanı) gösterilmez; yeniden açılınca kaldığı aşamanın ekranı geri gelir. Müşteri portalındaki iptal görünümü değişmedi.
+
 ### Not — Karar kaydı onarımı (2026-12-05)
 D-182 eklenirken kullanılan düzenleme "## C. Faz Onayları" başlığını yanlışlıkla sildi; sonraki D-183…D-189 kayıtları bu başlığa göre eklendiği için yazılamadı (commit `edcbfef`'te de eksik). Başlık geri kondu ve kayıtlar yeniden yazıldı; içerik değişmedi.
 

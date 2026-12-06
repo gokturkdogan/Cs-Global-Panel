@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 import { ReviewActions } from "@/features/workflow/components/review-actions";
 
-import { canRemoveFile, reviewTarget } from "../domain/document-status";
+import { reviewTarget } from "../domain/document-status";
 import type { StaffActiveFile } from "../queries";
 import {
   ReviewMarkIcon,
@@ -117,7 +117,9 @@ export function StaffDocumentCard({
             canRequestRevision={
               reviewTarget(applicationStatus, requirement.status, "REVISION_REQUIRED") !== null
             }
-            canRemove={canRemoveFile("STAFF", applicationStatus, requirement.status, "CUSTOMER")}
+            // D-207: personel müşteri evrakını panelden kaldıramaz — yalnızca UI; `removeFileAction`,
+            // servis ve `canRemoveFile` kuralları korunur.
+            canRemove={false}
           />
           <div className="ml-auto">
             <ReviewStatusText status={requirement.status} />
