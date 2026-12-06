@@ -1342,6 +1342,10 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Decision:** Kontrol listesi 11 madde (pasaport ve kimlik ayrı maddeler, ikisi de "Aslı"); numaralar kaldırıldı. Altta diğer aşamalarla aynı WhatsApp modalı (`CustomerNotifyDialog`): düzenlenebilir hazır mesaj (`buildAppointmentDayMessage` — ad soyad, kayıtlıysa randevu tarih/saat + yer, tüm maddeler, panelden indirme notu), kopyala / WhatsApp ile gönder, "Müşteri bilgilendirildi" (WhatsApp'a gidilince otomatik, kaldırılabilir). `applications.appointment_day_notified_at` (migration 0028); `setAppointmentDayNotifiedAction` yalnızca `APPOINTMENT_DAY`'de. Randevu Günü'nden sonraki aşama tanımlanınca ileri geçişin şartı bu işarete bağlanacak.
 - **Doğrulama:** typecheck, lint, `db:check`, unit 647/647 ✓. Migration 0028 uygulandı. Tarayıcıda denenmedi.
 
+### D-200 — Personel süreç göstergesi sadeleşti
+- **Date:** 2026-12-05 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** Başvuru detayındaki "N/13 aşama tamamlandı" sayaç + çubuğu kaldırıldı (`JourneyMeter` personel detayında kullanılmıyor; bileşen müşteri portalı için korunur). Personel adım göstergesi küçüldü: düğüm 36 → 28 px, ikon 16 → 14 px, etiket 12 → 11 px; bağlantı çizgileri yeni düğüm boyutuna göre hizalandı. Müşteri portalı görünümü değişmedi.
+
 ### Not — Karar kaydı onarımı (2026-12-05)
 D-182 eklenirken kullanılan düzenleme "## C. Faz Onayları" başlığını yanlışlıkla sildi; sonraki D-183…D-189 kayıtları bu başlığa göre eklendiği için yazılamadı (commit `edcbfef`'te de eksik). Başlık geri kondu ve kayıtlar yeniden yazıldı; içerik değişmedi.
 

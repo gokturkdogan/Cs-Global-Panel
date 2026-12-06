@@ -61,7 +61,7 @@ const HORIZONTAL = {
   },
   staff: {
     list: "md:grid-cols-13 md:gap-1",
-    item: "md:flex-col md:items-center md:gap-2.5 md:pb-0 md:text-center",
+    item: "md:flex-col md:items-center md:gap-1.5 md:pb-0 md:text-center",
     vertical: "md:hidden",
     horizontal: "hidden md:block",
   },
@@ -81,13 +81,14 @@ const SIZE = {
     label: "text-[0.9375rem] leading-snug font-semibold",
     stateText: true,
   },
+  // D-200: personel detayı daha kompakt — küçük düğüm/ikon, küçük etiket (oranlar korunur).
   staff: {
-    node: "size-9",
-    icon: "size-4",
-    vLine: "top-10 left-[1.125rem]",
-    hLine: "top-[1.125rem] right-[calc(50%+1.5rem)] left-[calc(-50%+1.5rem)]",
-    text: "gap-0 pt-1",
-    label: "text-xs leading-snug font-medium",
+    node: "size-7",
+    icon: "size-3.5",
+    vLine: "top-8 left-[0.875rem]",
+    hLine: "top-3.5 right-[calc(50%+1.25rem)] left-[calc(-50%+1.25rem)]",
+    text: "gap-0 pt-0.5",
+    label: "text-[0.6875rem] leading-tight font-medium",
     stateText: false,
   },
 } as const;

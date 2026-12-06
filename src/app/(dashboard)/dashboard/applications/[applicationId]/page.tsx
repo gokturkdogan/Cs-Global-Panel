@@ -33,7 +33,6 @@ import {
 import { StaffDocumentProgress } from "@/features/applications/components/requirement-summary";
 import {
   JourneyCancelled,
-  JourneyMeter,
   JourneyTrack,
 } from "@/features/applications/components/application-journey";
 import {
@@ -344,7 +343,6 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
               </JourneyCancelled>
             ) : (
               <>
-                <JourneyMeter status={application.status} compact />
                 <JourneyTrack
                   status={application.status}
                   layout="staff"
