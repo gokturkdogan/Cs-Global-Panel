@@ -4,7 +4,6 @@ import {
   ChevronLeft,
   ChevronRight,
   LayoutGrid,
-  ListFilter,
   LoaderCircle,
   Plane,
   Plus,
@@ -43,8 +42,12 @@ import type { ApplicationList } from "../queries";
 import {
   APPLICATION_PAGE_SIZES,
   applicationListFiltersSchema,
+  normalizeStatusList,
+  statusListParam,
   type ApplicationListFilters,
 } from "../schemas";
+import { MultiSelectField } from "@/components/ui/multi-select";
+
 import { ApplicationTable } from "./application-table";
 import { APPLICATION_STATUS_ICON } from "./status-visuals";
 
@@ -56,22 +59,16 @@ type Props = {
 /** Yazmayı bitirince arama kendiliğinden çalışır (Enter beklemeden hemen). */
 const SEARCH_DEBOUNCE_MS = 300;
 
-const STATUS_OPTIONS: readonly SelectOption[] = [
-  {
-    value: "ALL",
-    label: "Tüm durumlar",
-    icon: <ListFilter aria-hidden="true" className="size-4 shrink-0 text-subtle-foreground" />,
-  },
-  ...APPLICATION_STATUSES.map((status) => {
-    const Icon = APPLICATION_STATUS_ICON[status];
-    const { label, tone } = APPLICATION_STATUS_PRESENTATION[status];
-    return {
-      value: status,
-      label,
-      icon: <Icon aria-hidden="true" className={cn("size-4 shrink-0", TONE[tone].text)} />,
-    };
-  }),
-];
+/** D-214: durum filtresi çoklu seçim; "Tüm durumlar" seçimsiz hâldir (menüde ayrı öğe). */
+const STATUS_OPTIONS: readonly SelectOption[] = APPLICATION_STATUSES.map((status) => {
+  const Icon = APPLICATION_STATUS_ICON[status];
+  const { label, tone } = APPLICATION_STATUS_PRESENTATION[status];
+  return {
+    value: status,
+    label,
+    icon: <Icon aria-hidden="true" className={cn("size-4 shrink-0", TONE[tone].text)} />,
+  };
+});
 const SERVICE_ICON = <Plane aria-hidden="true" className="size-4 shrink-0 text-primary" />;
 const SERVICE_OPTIONS: readonly SelectOption[] = [
   {
@@ -90,11 +87,13 @@ const PAGE_SIZE_OPTIONS = APPLICATION_PAGE_SIZES.map((size) => ({
   label: `${size} / sayfa`,
 }));
 
-const ACTIVE_TRIGGER = "border-primary/40 bg-primary-light/50 hover:border-primary/60";
+/** D-215: filtre seçiliyken kutu marka mavisi, içindeki metin ve ikonlar beyaz. */
+const ACTIVE_TRIGGER =
+  "border-primary bg-primary text-primary-foreground hover:border-primary-hover hover:bg-primary-hover [&_span]:text-primary-foreground [&_svg]:text-primary-foreground";
 
 function urlFor(next: ApplicationListFilters) {
   const params = new URLSearchParams();
-  if (next.status !== "ALL") params.set("status", next.status);
+  if (next.status.length > 0) params.set("status", statusListParam(next.status));
   if (next.serviceKey !== "") params.set("serviceKey", next.serviceKey);
   if (next.createdFrom) params.set("from", next.createdFrom);
   if (next.createdTo) params.set("to", next.createdTo);
@@ -204,7 +203,9 @@ export function ApplicationsBrowser({ initial, filters }: Props) {
     load({ ...current, page: 1 }, "");
   }
 
-  const statusOption = STATUS_OPTIONS.find((option) => option.value === current.status);
+  const statusLabels = STATUS_OPTIONS.filter((option) =>
+    (current.status as readonly string[]).includes(option.value),
+  ).map((option) => option.label);
   const serviceOptions =
     current.serviceKey === "" || SERVICE_OPTIONS.some((o) => o.value === current.serviceKey)
       ? SERVICE_OPTIONS
@@ -230,13 +231,13 @@ export function ApplicationsBrowser({ initial, filters }: Props) {
       ),
     });
   }
-  if (current.status !== "ALL") {
+  if (current.status.length > 0) {
     chips.push({
       key: "status",
       name: "Durum filtresini kaldır",
       label: (
         <>
-          Durum: <span className="font-medium">{statusOption?.label}</span>
+          Durum: <span className="max-w-64 truncate font-medium">{statusLabels.join(", ")}</span>
         </>
       ),
     });
@@ -267,7 +268,7 @@ export function ApplicationsBrowser({ initial, filters }: Props) {
 
   function removeChip(key: ChipKey) {
     if (key === "q") clearSearch();
-    else if (key === "status") load({ ...current, status: "ALL", page: 1 });
+    else if (key === "status") load({ ...current, status: [], page: 1 });
     else if (key === "service") load({ ...current, serviceKey: "", page: 1 });
     else load({ ...current, createdFrom: undefined, createdTo: undefined, page: 1 });
   }
@@ -277,7 +278,7 @@ export function ApplicationsBrowser({ initial, filters }: Props) {
     load(
       {
         ...current,
-        status: "ALL",
+        status: [],
         serviceKey: "",
         createdFrom: undefined,
         createdTo: undefined,
@@ -319,7 +320,7 @@ export function ApplicationsBrowser({ initial, filters }: Props) {
               placeholder="No, ad soyad, telefon, e-posta…"
               autoComplete="off"
               enterKeyHint="search"
-              className="h-10 w-full min-w-0 rounded-lg border border-input bg-card pr-10 pl-9 text-base shadow-xs transition-[border-color,box-shadow] duration-(--duration-fast) outline-none placeholder:text-subtle-foreground hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 md:text-sm [&::-webkit-search-cancel-button]:hidden"
+              className="h-10 w-full min-w-0 rounded-lg border border-input bg-card pr-10 pl-9 text-base shadow-xs transition-[border-color,box-shadow] duration-(--duration-fast) outline-none placeholder:text-subtle-foreground hover:border-border-strong focus-visible:border-ring md:text-sm [&::-webkit-search-cancel-button]:hidden"
             />
             {query !== "" ? (
               <button
@@ -333,16 +334,18 @@ export function ApplicationsBrowser({ initial, filters }: Props) {
             ) : null}
           </form>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex lg:shrink-0">
-            <SelectField
+            <MultiSelectField
               id="filter-status"
               options={STATUS_OPTIONS}
               value={current.status}
+              allLabel="Tüm durumlar"
+              manyLabel={(count) => `${count} durum`}
               leading={
                 <span className="sr-only shrink-0 text-muted-foreground lg:not-sr-only">Durum</span>
               }
-              className={cn("lg:w-62", current.status !== "ALL" && ACTIVE_TRIGGER)}
-              onValueChange={(value) =>
-                load({ ...current, status: value as ApplicationListFilters["status"], page: 1 })
+              className={cn("lg:w-62", current.status.length > 0 && ACTIVE_TRIGGER)}
+              onValueChange={(values) =>
+                load({ ...current, status: normalizeStatusList(values), page: 1 })
               }
             />
             <SelectField

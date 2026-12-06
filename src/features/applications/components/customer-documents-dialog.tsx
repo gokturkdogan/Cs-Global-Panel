@@ -6,6 +6,8 @@ import { Dialog } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { messages } from "@/lib/messages";
 
+import { DocumentKindIcon } from "./document-kind-icon";
+
 export type CustomerDocumentRow = {
   readonly id: string;
   readonly title: string;
@@ -75,6 +77,7 @@ export function CustomerDocumentsDialog({
                       title={`${document.filename} — ${messages.files.download}`}
                       className="group/row flex min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
                     >
+                      <DocumentKindIcon title={document.title} className="size-9 rounded-lg" />
                       <span className="grid min-w-0 flex-1">
                         <span className="truncate text-sm font-medium">{document.title}</span>
                         <span className="truncate text-xs text-subtle-foreground">

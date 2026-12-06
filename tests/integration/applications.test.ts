@@ -329,7 +329,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
     ).rows[0]!;
     try {
       const list = (serviceKey: string, q: string) =>
-        listApplications(db, { q, status: "ALL", serviceKey, page: 1, pageSize: 20 });
+        listApplications(db, { q, status: [], serviceKey, page: 1, pageSize: 20 });
       const numbers = async (serviceKey: string, q: string) =>
         (await list(serviceKey, q)).items.map((item) => item.applicationNumber);
       expect(await numbers(TEST_SERVICE_KEY, created.data.applicationNumber)).toEqual([
@@ -344,19 +344,24 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
     }
   });
 
-  it("müşteri düzenleme: yalnızca bu başvuru, version/çakışma, yalnızca değişen alan yazılır", async () => {
+  it("müşteri düzenleme: yalnızca bu başvuru, version/çakışma, yalnızca değişen alan yazılır; iletişim değişince bağlantı yenilenir (D-218)", async () => {
     const first = await create();
     const other = await create();
     if (!first.ok || !other.ok) throw new Error("setup");
     const update = (expectedVersion: number, phoneInput: string, firstName = "Çağla") =>
-      applications.updateCustomerInfo(db, actor, {
-        applicationId: first.data.applicationId,
-        expectedVersion,
-        firstName,
-        lastName: "Işıkoğlu",
-        phone: phone(phoneInput),
-        email: "cagla.test@example.invalid",
-      });
+      applications.updateCustomerInfo(
+        db,
+        actor,
+        {
+          applicationId: first.data.applicationId,
+          expectedVersion,
+          firstName,
+          lastName: "Işıkoğlu",
+          phone: phone(phoneInput),
+          email: "cagla.test@example.invalid",
+        },
+        env,
+      );
     expect(await update(1, "+49 1512 3456789")).toEqual({
       ok: true,
       data: { version: 2, changed: true, contactChanged: true },
@@ -369,6 +374,22 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
       ok: true,
       data: { version: 2, changed: false, contactChanged: false },
     });
+    // D-218: telefon değişti → eski token ROTATED, tek yeni aktif token; diğer başvurunun bağlantısı aynı.
+    const tokenRows = await owner.query(
+      "SELECT id, application_id, revoke_reason FROM application_access_tokens WHERE application_id = ANY($1::uuid[]) ORDER BY created_at",
+      [[first.data.applicationId, other.data.applicationId]],
+    );
+    const firstTokens = tokenRows.rows.filter(
+      (row) => row.application_id === first.data.applicationId,
+    );
+    expect(firstTokens).toHaveLength(2);
+    expect(firstTokens.find((row) => row.id === first.data.accessTokenId)?.revoke_reason).toBe(
+      "ROTATED",
+    );
+    expect(firstTokens.filter((row) => row.revoke_reason === null)).toHaveLength(1);
+    expect(tokenRows.rows.filter((row) => row.application_id === other.data.applicationId)).toEqual(
+      [expect.objectContaining({ id: other.data.accessTokenId, revoke_reason: null })],
+    );
     const rows = await owner.query(
       "SELECT id, customer_phone_e164, search_text FROM applications WHERE id = ANY($1::uuid[])",
       [[first.data.applicationId, other.data.applicationId]],
@@ -402,11 +423,11 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
     }
     const search = (
       q: string,
-      extra: Partial<{ page: number; pageSize: 10 | 20 | 50; status: "ALL" | "UNDER_REVIEW" }> = {},
+      extra: Partial<{ page: number; pageSize: 10 | 20 | 50; status: "UNDER_REVIEW"[] }> = {},
     ) =>
       listApplications(db, {
         q,
-        status: extra.status ?? "ALL",
+        status: extra.status ?? [],
         serviceKey: TEST_SERVICE_KEY,
         page: extra.page ?? 1,
         pageSize: extra.pageSize ?? 20,
@@ -429,7 +450,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
       ).toEqual([made[0]]);
     }
     expect((await search("%")).total).toBe(0);
-    expect((await search(unique, { status: "UNDER_REVIEW" })).total).toBe(0);
+    expect((await search(unique, { status: ["UNDER_REVIEW"] })).total).toBe(0);
 
     const page1 = await search(unique, { pageSize: 10 });
     const page2 = await search(unique, { pageSize: 10, page: 2 });
@@ -486,7 +507,7 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
       (
         await listApplications(db, {
           q: `Tarih${unique}`,
-          status: "ALL",
+          status: [],
           serviceKey: TEST_SERVICE_KEY,
           page: 1,
           pageSize: 20,
@@ -676,20 +697,25 @@ describe.runIf(isIsolatedTestDatabase())(`başvuru yönetimi — ${ISOLATION_SKI
       ),
     ).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     expect(
-      await applications.updateCustomerInfo(db, actor, {
-        applicationId,
-        expectedVersion: 1,
-        firstName: "A",
-        lastName: "B",
-        phone: phone("05321112233"),
-        email: "a@example.invalid",
-      }),
+      await applications.updateCustomerInfo(
+        db,
+        actor,
+        {
+          applicationId,
+          expectedVersion: 1,
+          firstName: "A",
+          lastName: "B",
+          phone: phone("05321112233"),
+          email: "a@example.invalid",
+        },
+        env,
+      ),
     ).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     expect(
       (
         await listApplications(db, {
           q: created.data.applicationNumber,
-          status: "ALL",
+          status: [],
           serviceKey: "",
           page: 1,
           pageSize: 20,

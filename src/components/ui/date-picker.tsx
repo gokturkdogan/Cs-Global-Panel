@@ -162,7 +162,7 @@ export function DatePicker({
             className={cn(
               fieldBase,
               fieldControl,
-              "flex items-center gap-2 text-left data-invalid:border-destructive data-[state=open]:border-ring data-[state=open]:ring-3 data-[state=open]:ring-ring/20",
+              "flex items-center gap-2 text-left data-invalid:border-destructive data-[state=open]:border-ring",
               selected ? "pr-10" : "",
             )}
           >

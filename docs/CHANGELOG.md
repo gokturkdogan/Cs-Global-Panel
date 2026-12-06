@@ -2,6 +2,13 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [İletişim değişikliğinde bağlantı yenileme — D-218] — 2026-12-06
+- Müşterinin telefonu veya e-postası değişince eski müşteri bağlantısı geçersiz olur ve otomatik yeni bağlantı oluşturulur; düzenleme modalı ve kayıt sonrası uyarı, yeni bağlantının müşteriyle tekrar paylaşılması gerektiğini söyler.
+
+## [Çoklu statü filtresi — D-214; statü dağılımı renkleri — D-211…D-213] — 2026-12-06
+- Başvuru listesinde durum filtresi birden çok statü seçilebilir (URL `status=A,B`); "Evrak Bekleyen" sayacı evrak + düzeltme bekleyenleri listeler.
+- Statü dağılımı donut'ı tüm statüleri kapsar, rozet renkleriyle; dilimde tooltip; inceleme bekleyenlerle yan yana. Sayaçlarda "Listele" yalnızca değer > 0 iken.
+
 ## [Genel Bakış süreç akışı — D-209; başvuru detayı ve iptal ekranı — D-202…D-208] — 2026-12-06
 - Genel Bakış: üstte 4 ana sayaç; altında "Statü dağılımı" donut grafiği (süreç evreleri, lejantta her statünün sayısı, listeye bağlantı; D-210 — önceki akış şemasının yerine); durum dağılım çubuğu kaldırıldı; son başvurular ve inceleme bekleyenler eşit iki kart.
 - Başvuru detayı: özet ve süreç tek kartta; "Tamamlandı" kutlama kartı; iptal edilen başvuruda görselli bilgilendirme ve asıl statü içeriğinin gizlenmesi; personel panelinde müşteri evrakı "Kaldır" düğmesi kaldırıldı.

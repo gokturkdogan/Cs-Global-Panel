@@ -22,6 +22,7 @@ import {
   accessLinkMutationSchema,
   applicationListFiltersSchema,
   applicationSearchSchema,
+  statusListParam,
   createApplicationSchema,
   updateCustomerSchema,
 } from "@/features/applications/schemas";
@@ -465,7 +466,7 @@ describe("başvuru şemaları", () => {
         page: "-3",
         pageSize: "1000",
       }),
-    ).toEqual({ status: "ALL", serviceKey: "", page: 1, pageSize: 20 });
+    ).toEqual({ status: [], serviceKey: "", page: 1, pageSize: 20 });
     // Filtre geçerli biçimdeki anahtarı kabul eder (katalogdan kaldırılmış hizmetin eski kayıtları dahil).
     for (const [serviceKey, expected] of [
       ["vize-danismanlik/amerika-vizesi/emekli", "vize-danismanlik/amerika-vizesi/emekli"],
@@ -477,7 +478,25 @@ describe("başvuru şemaları", () => {
     }
     expect(
       applicationListFiltersSchema.parse({ status: "UNDER_REVIEW", page: "3", pageSize: "50" }),
-    ).toMatchObject({ status: "UNDER_REVIEW", page: 3, pageSize: 50 });
+    ).toMatchObject({ status: ["UNDER_REVIEW"], page: 3, pageSize: 50 });
+    // D-214: çoklu statü — geçersizler atlanır, tekrar tekilleşir, sıra süreç sırasına göre.
+    expect(
+      applicationListFiltersSchema.parse({
+        status: "REVISION_REQUIRED,HACK,AWAITING_DOCUMENTS,REVISION_REQUIRED",
+      }).status,
+    ).toEqual(["AWAITING_DOCUMENTS", "REVISION_REQUIRED"]);
+    expect(statusListParam(["REVISION_REQUIRED", "AWAITING_DOCUMENTS"])).toBe(
+      "AWAITING_DOCUMENTS,REVISION_REQUIRED",
+    );
+    expect(
+      applicationSearchSchema.safeParse({
+        q: "",
+        status: ["AWAITING_DOCUMENTS", "HACK"],
+        serviceKey: "",
+        page: 1,
+        pageSize: 20,
+      }).success,
+    ).toBe(false);
     // Oluşturulma tarihi aralığı (URL `from`/`to`): yalnızca gerçek takvim günü kabul edilir.
     expect(
       applicationListFiltersSchema.parse({ createdFrom: "2026-11-01", createdTo: "2026-11-30" }),
@@ -497,7 +516,7 @@ describe("başvuru şemaları", () => {
     expect(
       applicationSearchSchema.safeParse({
         q: "",
-        status: "ALL",
+        status: [],
         serviceKey: "",
         page: 1,
         pageSize: 20,
@@ -508,7 +527,7 @@ describe("başvuru şemaları", () => {
     expect(
       applicationSearchSchema.safeParse({
         q: "",
-        status: "ALL",
+        status: [],
         serviceKey: "",
         page: 1,
         pageSize: 20,
@@ -518,7 +537,7 @@ describe("başvuru şemaları", () => {
     expect(
       applicationSearchSchema.safeParse({
         q: "x".repeat(101),
-        status: "ALL",
+        status: [],
         serviceKey: "",
         page: 1,
         pageSize: 20,
@@ -527,7 +546,7 @@ describe("başvuru şemaları", () => {
     expect(
       applicationSearchSchema.safeParse({
         q: "a",
-        status: "ALL",
+        status: [],
         serviceKey: "",
         page: 1,
         pageSize: 1000,

@@ -1,4 +1,8 @@
 import {
+  BadgeCheck,
+  BedDouble,
+  ClipboardPen,
+  FileSignature,
   Briefcase,
   Camera,
   FileText,
@@ -36,6 +40,10 @@ const ICONS = {
   insurance: ShieldPlus,
   travel: Plane,
   photo: Camera,
+  confirmation: BadgeCheck,
+  form: ClipboardPen,
+  petition: FileSignature,
+  hotel: BedDouble,
   generic: FileText,
 } as const satisfies Record<DocumentKind, ComponentType<SVGProps<SVGSVGElement>>>;
 

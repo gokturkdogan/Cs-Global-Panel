@@ -760,7 +760,7 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Doğrulama:** izole integration (sıralı ve eşzamanlı tekrar → tek başvuru; bilinçli ikinci başvuru serbest); izole E2E (çift tıklama → tek kayıt).
 
 ### D-083 — Müşteri bilgisi düzenleme ve iletişim değişikliği politikası
-- **Date:** 2026-11-24 (PHASE 06) · **Status:** **Accepted** · **Approved By:** Product Owner · **Approval Date:** 2026-11-25 (PHASE 06 sonu)
+- **Date:** 2026-11-24 (PHASE 06) · **Status:** **Accepted** — iletişim değişikliğinde bağlantı politikası **Superseded by D-218** · **Approved By:** Product Owner · **Approval Date:** 2026-11-25 (PHASE 06 sonu)
 - **Decision:** `updateCustomerInfoAction({ applicationId, expectedVersion, firstName, lastName, phone, email })` — `applications FOR UPDATE`, version kontrolü (`CONFLICT`), değişiklik yoksa no-op, `search_text` yeniden üretilir, audit `APPLICATION_UPDATED {changedFields}` (eski/yeni değer yok). Yalnızca bu başvuru değişir (BR-03). Tüm statülerde düzenlenebilir (BR'de kısıt yok); silme talepli başvuru `NOT_FOUND`. Telefon/e-posta değişince bağlantı **kendiliğinden yenilenmez** (ürün kararı yok); arayüz "mevcut bağlantı önceki alıcıda kalmış olabilir" uyarısı ve bağlantı yönetimine geçiş gösterir.
 
 ### D-084 — Bağlantı yönetimi: istek üzerine açığa çıkarma, iptal/yenileme eşzamanlılığı, WhatsApp hazırlığı ve PHASE 07 oturum sözleşmesi
@@ -1397,6 +1397,32 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 ### D-212 — Statü dağılımı renkleri statü rozetleriyle aynı
 - **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı: "renkleri statülere daha uygun şekilde değiştir") · D-211'in renk/lejant kısmını günceller
 - **Decision:** Donut dilimleri evre renkleri yerine her statünün uygulamadaki rozet tonunu kullanır (`APPLICATION_STATUS_PRESENTATION` — Evrak Bekleniyor gri, İncelemede/aşamalar mavi-mor dönüşümlü, Düzeltme Bekleniyor sarı, Tamamlandı yeşil, İptal Edildi kırmızı); tasarım sisteminin `stroke-*`/`fill-*` token'ları (ayrı hex palet yok). Dilim sırası süreç sırası (`APPLICATION_STATUSES`). Lejant evreler yerine başvurusu olan statüler (renk + ad + sayı + oran, iki sütun); hiç başvuru yoksa "Henüz başvuru yok". Aynı tondaki komşu dilimler 2 px boşlukla ve tooltip/lejantla ayırt edilir. Evre tanımı (`DASHBOARD_STATUS_GROUPS`) kaldırıldı.
+
+### D-213 — Sayaçlarda "Listele" yalnızca değer > 0 iken
+- **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** Genel Bakış sayaç kartında (`StatCard`) değer 0 ise liste bağlantısı ve köşe oku gösterilmez; kart tıklanabilir olmaz.
+
+### D-214 — Başvuru listesi: çoklu statü filtresi; "Evrak Bekleyen" bağlantısı
+- **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı) · D-165'i genişletir (arama metni kuralı değişmez)
+- **Decision:** Durum filtresi birden çok statü alır: filtre modeli `status: ApplicationStatus[]` (boş = tüm durumlar); URL `status=A,B` (kişisel veri değil; tek statülü eski bağlantılar aynen çalışır); geçersiz değerler atlanır, tekrarlar tekilleşir, sıra süreç sırası (kararlı URL — `normalizeStatusList`/`statusListParam`). Sorgu `status IN (...)` (parametreli). Server Action şeması `.strict()` dizi (yalnızca geçerli statüler). Arayüz: yeni `MultiSelectField` (Radix DropdownMenu `CheckboxItem`; menü açık kalır, "Tüm durumlar" seçimi temizler; tetikleyici tek seçimde statü ikon+adı, çoklu seçimde "N durum"); etkin filtre çipi seçilen statüleri listeler. Genel Bakış'taki "Evrak Bekleyen" sayacı `?status=AWAITING_DOCUMENTS,REVISION_REQUIRED` ile sayaçla birebir aynı listeye bağlanır.
+- **Doğrulama:** typecheck (tüm test dosyaları dahil), lint, unit 664/664 ✓ (çoklu statü ayrıştırma/normalizasyon, strict şema). Integration/E2E/perf testlerindeki filtre kullanımları güncellendi ancak çalıştırılmadı. Tarayıcıda denenmedi.
+
+### D-215 — Seçim görünümü: marka mavisi; form alanlarında odak halesi yok
+- **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatları)
+- **Decision:** (1) Açılır menülerde seçili seçenek marka mavisi zemin + beyaz metin/ikon (tekli `SelectField` ve çoklu `MultiSelectField`). (2) Form alanlarında (metin, seçim, tarih, arama) odak/açık hâldeki yumuşak mavi hale (`ring-3 ring-ring/20`) kaldırıldı; yalnızca mavi kenarlık (hatalı alanda kırmızı kenarlık) kalır. Buton/bağlantıların klavye odak çerçevesi (erişilebilirlik) değişmedi. (3) Başvuru listesinde değeri seçili filtre kutuları (durum, hizmet, tarih aralığı) mavi zemin + beyaz metin/ikon; tarih temizleme düğmesi beyaz.
+
+### D-216 — Müşteri bilgileri düzenleme modalda
+- **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** Müşteri bilgileri kartındaki "Düzenle" satır içi form yerine modal açar: başlıkta kimlik kartı + kalem çizimi (yerel SVG), iki sütunlu form (Ad | Soyad, Telefon | E-posta; alan başında ikon), bağlantı uyarısı bilgi kutusunda, Vazgeç/Kaydet. Doğrulama ve sunucu kuralları (BR-03, `expectedVersion`, D-083) değişmedi; alan hataları alan altında, sonuç bildirimi toast; sürüm çakışmasında modalda "Sayfayı yenile". Kaydedilmemiş değişiklik uyarısı korunur; telefon/e-posta değiştiyse kartta bağlantı uyarısı aynen gösterilir. Modal açılınca odak "Ad" alanına.
+
+### D-217 — Müşteriye ait evraklar modalında evrak ikonları
+- **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** Modaldaki her satırda evrak türü ikon karosu (`DocumentKindIcon` — başlıktan tür; yalnızca görsel). Tür kuralları genişletildi: onay belgeleri (rozet), DS-160 / formlar (pano + kalem), dilekçe (imzalı belge), otel (yatak); uçak bileti, sigorta, pasaport vb. önceki gibi. Personel evrak kartları da aynı ikonları kullanır.
+
+### D-218 — İletişim değişikliğinde müşteri bağlantısının otomatik yenilenmesi (D-083'ün bağlantı politikasının yerine)
+- **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** Telefon veya e-posta (başvuru kimliğini doğrulayan alanlar) değişirse `updateCustomerInfo` aynı transaction'da bağlantıyı yeniler: `applications FOR UPDATE` → aktif token `FOR UPDATE` → `ROTATED` ile iptal + o token'ın açık parçalı yüklemeleri `ACCESS_REVOKED` ile sonlanır → yeni token üretilir (aktif token yoksa da yeni bağlantı üretilir). Eski bağlantı ve ona bağlı müşteri oturumları bir sonraki istekte geçersizdir (BR-104). Yalnızca ad/soyad değişikliği bağlantıyı etkilemez. Token anahtarları yapılandırılmamışsa güncelleme hiç yapılmaz (fail-closed, `tokenConfigMissing`). Arayüz: düzenleme modalındaki bilgi kutusu "eski bağlantı geçersiz olur, otomatik yeni bağlantı oluşturulur, yeni bağlantıyı müşteriyle tekrar paylaşın" der; kayıt sonrası toast ve kartta kalıcı uyarı + "Yeni bağlantıya git". Bağlantı kartı yeniden doğrulanan sayfayla yeni bağlantıyı gösterir. Yanıt sözleşmesi değişmedi (`{ version, changed, contactChanged }`).
+- **Doğrulama:** typecheck/lint/unit; integration testi güncellendi (eski token `ROTATED`, tek aktif token, diğer başvurunun bağlantısı aynı) — çalıştırılmadı (kullanıcı talimatı).
 
 ### Not — Karar kaydı onarımı (2026-12-05)
 D-182 eklenirken kullanılan düzenleme "## C. Faz Onayları" başlığını yanlışlıkla sildi; sonraki D-183…D-189 kayıtları bu başlığa göre eklendiği için yazılamadı (commit `edcbfef`'te de eksik). Başlık geri kondu ve kayıtlar yeniden yazıldı; içerik değişmedi.

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { SEARCH_QUERY_MAX_LENGTH } from "@/config/constants";
 import { SERVICE_KEY_MAX_LENGTH, SERVICE_KEY_PATTERN } from "@/config/service-catalog";
-import { APPLICATION_STATUSES } from "@/config/statuses";
+import { APPLICATION_STATUSES, type ApplicationStatus } from "@/config/statuses";
 import { messages } from "@/lib/messages";
 
 /**
@@ -112,11 +112,28 @@ const dayFilter = z
   });
 
 export const APPLICATION_PAGE_SIZES = [10, 20, 50] as const;
-export const APPLICATION_STATUS_FILTERS = ["ALL", ...APPLICATION_STATUSES] as const;
+/**
+ * D-214: durum filtresi birden çok statü alır (boş = tüm durumlar). URL'de `status=A,B` (kişisel veri
+ * değil); geçersiz değerler atlanır, tekrarlar tekilleşir, sıra süreç sırasına göre (kararlı URL).
+ */
+export function normalizeStatusList(values: readonly string[]): ApplicationStatus[] {
+  const picked = new Set(values);
+  return APPLICATION_STATUSES.filter((status) => picked.has(status));
+}
+
+export function statusListParam(statuses: readonly ApplicationStatus[]): string {
+  return normalizeStatusList(statuses).join(",");
+}
+
+const statusListFilter = z
+  .string()
+  .optional()
+  .transform((value) => normalizeStatusList(value ? value.split(",") : []))
+  .catch([]);
 
 /** URL'de tutulan, kişisel veri içermeyen filtreler. Geçersiz değerler varsayılana döner. */
 export const applicationListFiltersSchema = z.object({
-  status: z.enum(APPLICATION_STATUS_FILTERS).catch("ALL"),
+  status: statusListFilter,
   serviceKey: serviceKeyFilter.catch(""),
   page: z.coerce.number().int().min(1).max(100_000).catch(1),
   pageSize: z.coerce
@@ -137,7 +154,10 @@ export const applicationSearchSchema = z
       .string()
       .transform((value) => value.trim())
       .pipe(z.string().max(SEARCH_QUERY_MAX_LENGTH)),
-    status: z.enum(APPLICATION_STATUS_FILTERS),
+    status: z
+      .array(z.enum(APPLICATION_STATUSES))
+      .max(APPLICATION_STATUSES.length)
+      .transform((values) => normalizeStatusList(values)),
     serviceKey: serviceKeyFilter,
     page: z.number().int().min(1).max(100_000),
     pageSize: z.union([z.literal(10), z.literal(20), z.literal(50)]),

@@ -17,9 +17,18 @@ export type DocumentKind =
   | "insurance"
   | "travel"
   | "photo"
+  | "confirmation"
+  | "form"
+  | "petition"
+  | "hotel"
   | "generic";
 
 const RULES: readonly (readonly [DocumentKind, RegExp])[] = [
+  // D-217: personel belgeleri ve formlar (önce — "randevu onay belgesi" vb. genel kurallara düşmesin).
+  ["confirmation", /onay belgesi/],
+  ["form", /ds-160|form/],
+  ["petition", /dilekçe/],
+  ["hotel", /otel/],
   ["passport", /pasaport/],
   ["visa", /vize|damga/],
   ["identity", /kimlik|nüfus cüzdan/],

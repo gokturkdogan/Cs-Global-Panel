@@ -17,7 +17,7 @@ import { fieldBase, fieldControl } from "./field-styles";
  */
 
 const TRIGGER_LAYOUT =
-  "flex cursor-pointer items-center justify-between gap-2 text-left data-placeholder:text-subtle-foreground data-[state=open]:border-ring data-[state=open]:ring-3 data-[state=open]:ring-ring/20 [&>span]:min-w-0 [&>span]:truncate";
+  "flex cursor-pointer items-center justify-between gap-2 text-left data-placeholder:text-subtle-foreground data-[state=open]:border-ring [&>span]:min-w-0 [&>span]:truncate";
 
 function SelectTrigger({
   className,
@@ -84,13 +84,13 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-9 cursor-pointer items-center rounded-lg py-2 pr-9 pl-2.5 text-sm outline-none select-none transition-colors duration-(--duration-fast) data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted data-[state=checked]:bg-primary-light/70 data-[state=checked]:font-medium data-[state=checked]:text-primary-dark",
+        "relative flex min-h-9 cursor-pointer items-center rounded-lg py-2 pr-9 pl-2.5 text-sm outline-none select-none transition-colors duration-(--duration-fast) data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted data-[state=checked]:bg-primary data-[state=checked]:font-medium data-[state=checked]:text-primary-foreground data-[state=checked]:data-highlighted:bg-primary-hover data-[state=checked]:[&_svg]:text-primary-foreground",
         className,
       )}
       {...props}
     >
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-      <SelectPrimitive.ItemIndicator className="absolute right-2.5 inline-flex items-center text-primary">
+      <SelectPrimitive.ItemIndicator className="absolute right-2.5 inline-flex items-center text-primary-foreground">
         <Check aria-hidden="true" className="size-4" />
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>

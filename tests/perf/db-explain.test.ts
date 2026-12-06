@@ -5,7 +5,11 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { listApplications, getApplicationDetail } from "@/features/applications/queries";
+import {
+  getApplicationDetail,
+  listApplications,
+  type ApplicationQuery,
+} from "@/features/applications/queries";
 import { getCustomerPortalView } from "@/features/customer-portal/queries";
 import { queryDashboardOverview } from "@/features/dashboard/queries";
 import * as schema from "@/server/db/schema";
@@ -144,12 +148,12 @@ describe.runIf(isIsolatedTestDatabase())("PHASE 11 sorgu planları (sentetik, iz
       );
       const appId = sample.rows[0]!.id;
       const portal = await seedApplication(owner, userId);
-      const base = { status: "ALL", serviceKey: "", page: 1, pageSize: 20, q: "" } as const;
+      const base: ApplicationQuery = { status: [], serviceKey: "", page: 1, pageSize: 20, q: "" };
       const reports = [
         await explain("dashboard", () => queryDashboardOverview(db)),
         await explain("applications:list", () => listApplications(db, base)),
         await explain("applications:status", () =>
-          listApplications(db, { ...base, status: "UNDER_REVIEW" }),
+          listApplications(db, { ...base, status: ["UNDER_REVIEW"] }),
         ),
         await explain("applications:service", () =>
           listApplications(db, { ...base, serviceKey: sample.rows[0]!.service_key }),

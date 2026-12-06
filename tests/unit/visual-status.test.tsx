@@ -270,6 +270,14 @@ describe("evrak türü ikonu ve avatar (yalnızca görsel)", () => {
     expect(documentKindOf("Banka Dökümü")).toBe("bank");
     expect(documentKindOf("Varsa eski vizeler ve giriş-çıkış damgaları")).toBe("visa");
     expect(documentKindOf("Ek Belge")).toBe("generic");
+    // D-217: personel belgeleri ve formlar.
+    expect(documentKindOf("DS-160 Ön Bilgi Formu")).toBe("form");
+    expect(documentKindOf("DS-160 Onay Belgesi")).toBe("confirmation");
+    expect(documentKindOf("Randevu Onay Belgesi")).toBe("confirmation");
+    expect(documentKindOf("Dilekçe")).toBe("petition");
+    expect(documentKindOf("Otel Rezervasyonu")).toBe("hotel");
+    expect(documentKindOf("Uçak Bileti Rezervasyonu")).toBe("travel");
+    expect(documentKindOf("Seyahat Sağlık Sigortası")).toBe("insurance");
   });
 
   it("baş harfler Türkçe kurala uyar; avatar dekoratif ve yerel", () => {

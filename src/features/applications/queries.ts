@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 
 import type {
   ApplicationStatus,
@@ -84,7 +84,8 @@ export async function listApplications(
   query: ApplicationQuery,
 ): Promise<ApplicationList> {
   const conditions: (SQL | undefined)[] = [visible, searchCondition(query.q)];
-  if (query.status !== "ALL") conditions.push(eq(applications.status, query.status));
+  // D-214: birden çok statü (boş = tümü).
+  if (query.status.length > 0) conditions.push(inArray(applications.status, [...query.status]));
   if (query.serviceKey !== "") conditions.push(eq(applications.serviceKey, query.serviceKey));
   // Oluşturulma aralığı: Europe/Istanbul takvim günleri, uçlar dahil (parametreli; `created_at` indeksli).
   if (query.createdFrom) {

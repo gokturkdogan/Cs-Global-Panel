@@ -96,10 +96,14 @@ export async function updateCustomerInfoAction(input: unknown) {
   if (phone === null) {
     return validationFailure({ phone: messages.applications.validation.phoneInvalid });
   }
+  // D-218: iletişim değişikliği bağlantıyı yeniler; anahtarlar yoksa güncelleme hiç yapılmaz (fail-closed).
+  const env = tokenEnv();
+  if (env === null) return tokenConfigFailure();
   const result = await service.updateCustomerInfo(
     getDb(),
     { userId: staff.userId },
     { ...parsed.data, phone },
+    env,
   );
   if (result.ok) revalidateApplication(parsed.data.applicationId);
   return result;

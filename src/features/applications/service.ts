@@ -258,68 +258,89 @@ export type UpdateCustomerData = {
   readonly email: string;
 };
 
-/** Yalnızca bu başvuruyu günceller (BR-03); bağlantı kendiliğinden yenilenmez (D-083). */
+export type UpdateCustomerResult = {
+  readonly version: number;
+  readonly changed: boolean;
+  readonly contactChanged: boolean;
+};
+
+/**
+ * Yalnızca bu başvuruyu günceller (BR-03). D-218 (D-083'ün yerine): telefon veya e-posta değişirse müşteri
+ * bağlantısı AYNI transaction'da yenilenir — eski token `ROTATED` ile iptal (açık parçalı yüklemeleri
+ * sonlanır), yeni token üretilir; yeni bağlantının müşteriyle yeniden paylaşılması gerekir.
+ */
 export function updateCustomerInfo(
   db: Runner,
   actor: Actor,
   input: UpdateCustomerData,
-): Promise<ActionResult<{ version: number; changed: boolean; contactChanged: boolean }>> {
-  return guarded<{ version: number; changed: boolean; contactChanged: boolean }>(
-    "müşteri bilgisi güncelleme",
-    () =>
-      db.transaction(async (tx) => {
-        const [current] = await tx
-          .select({
-            version: applications.version,
-            firstName: applications.customerFirstName,
-            lastName: applications.customerLastName,
-            phone: applications.customerPhoneE164,
-            email: applications.customerEmail,
-          })
-          .from(applications)
-          .where(
-            and(eq(applications.id, input.applicationId), isNull(applications.deletionRequestedAt)),
-          )
-          .for("update");
-        if (current === undefined) return notFound();
-        if (current.version !== input.expectedVersion) return conflict();
+  env: AccessTokenEnv,
+): Promise<ActionResult<UpdateCustomerResult>> {
+  return guarded<UpdateCustomerResult>("müşteri bilgisi güncelleme", () =>
+    db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({
+          version: applications.version,
+          firstName: applications.customerFirstName,
+          lastName: applications.customerLastName,
+          phone: applications.customerPhoneE164,
+          email: applications.customerEmail,
+        })
+        .from(applications)
+        .where(
+          and(eq(applications.id, input.applicationId), isNull(applications.deletionRequestedAt)),
+        )
+        .for("update");
+      if (current === undefined) return notFound();
+      if (current.version !== input.expectedVersion) return conflict();
 
-        const next = {
-          firstName: input.firstName,
-          lastName: input.lastName,
-          phone: input.phone.e164,
-          email: input.email,
-        };
-        const changedFields = (Object.keys(next) as (keyof typeof next)[]).filter(
-          (key) => current[key] !== next[key],
-        );
-        if (changedFields.length === 0) {
-          return ok({ version: current.version, changed: false, contactChanged: false });
-        }
-        const version = current.version + 1;
-        await tx
-          .update(applications)
-          .set({
-            customerFirstName: next.firstName,
-            customerLastName: next.lastName,
-            customerPhoneE164: next.phone,
-            customerEmail: next.email,
-            searchText: buildApplicationSearchText({
-              firstName: next.firstName,
-              lastName: next.lastName,
-              email: next.email,
-              phoneSearchForms: input.phone.searchForms,
-            }),
-            version,
-            updatedByUserId: actor.userId,
-          })
-          .where(eq(applications.id, input.applicationId));
-        return ok({
+      const next = {
+        firstName: input.firstName,
+        lastName: input.lastName,
+        phone: input.phone.e164,
+        email: input.email,
+      };
+      const changedFields = (Object.keys(next) as (keyof typeof next)[]).filter(
+        (key) => current[key] !== next[key],
+      );
+      if (changedFields.length === 0) {
+        return ok({ version: current.version, changed: false, contactChanged: false });
+      }
+      const version = current.version + 1;
+      await tx
+        .update(applications)
+        .set({
+          customerFirstName: next.firstName,
+          customerLastName: next.lastName,
+          customerPhoneE164: next.phone,
+          customerEmail: next.email,
+          searchText: buildApplicationSearchText({
+            firstName: next.firstName,
+            lastName: next.lastName,
+            email: next.email,
+            phoneSearchForms: input.phone.searchForms,
+          }),
           version,
-          changed: true,
-          contactChanged: changedFields.includes("phone") || changedFields.includes("email"),
-        });
-      }),
+          updatedByUserId: actor.userId,
+        })
+        .where(eq(applications.id, input.applicationId));
+      const contactChanged = changedFields.includes("phone") || changedFields.includes("email");
+      if (contactChanged) {
+        const token = await activeToken(tx, input.applicationId, true);
+        if (token !== undefined) {
+          await tx
+            .update(tokens)
+            .set({ revokedAt: sql`now()`, revokeReason: "ROTATED", revokedByUserId: actor.userId })
+            .where(eq(tokens.id, token.id));
+          await cancelOpenUploadSessions(
+            tx,
+            { applicationId: input.applicationId, accessTokenId: token.id },
+            "ACCESS_REVOKED",
+          );
+        }
+        await issueToken(tx, env, input.applicationId, actor);
+      }
+      return ok({ version, changed: true, contactChanged });
+    }),
   );
 }
 

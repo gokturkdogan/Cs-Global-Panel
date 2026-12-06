@@ -129,7 +129,7 @@
 - **BR-106** İki şirket hesabı bağlantı yönetiminde eşit yetkilidir (OD-19, OD-24): görüntüle, kopyala, WhatsApp ile paylaş, iptal et, yenile, iptal edilmişin yerine yeni oluştur. İptal ve yenileme onay penceresi gerektirir; iptal kaydı (zaman, iptal eden hesap, gerekçe kodu) bağlantı satırında tutulur (OD-32: ayrı audit yok; token hiçbir kayda yazılmaz).
 - **BR-107** Bağlantı URL'si yalnızca sunucu yapılandırmasındaki `APP_URL` ile üretilir; request `Host` header'ı kullanılmaz (OD-20).
 - *Uygulama notları (PHASE 07 — ürün kuralı eklemez):* Aynı tarayıcıda yalnızca bir başvuru paneli etkin olabilir: başka başvurunun bağlantısı açılınca önceki sekme "Bu sayfa artık güncel değil" gösterir ve kendi bağlantısı yeniden açılarak devam edilir; aynı bağlantıyı tekrar açmak önceki sekmeyi etkilemez (D-090). Oturum süresi kullanımla uzamaz (D-089).
-- *Uygulama notları (PHASE 06 — ürün kuralı eklemez):* Bağlantı personele yalnızca açık aksiyonla (Göster/Kopyala/Paylaş) sunucuda çözülerek gösterilir (OD-32: gösterme/paylaşma kaydedilmez); iptal/yenileme istemcinin gördüğü aktif bağlantı kimliğiyle yapılır. Müşteri telefon/e-posta düzeltmesi bağlantıyı kendiliğinden yenilemez; personele uyarı gösterilir (D-083, D-084).
+- *Uygulama notları (PHASE 06 — ürün kuralı eklemez):* Bağlantı personele yalnızca açık aksiyonla (Göster/Kopyala/Paylaş) sunucuda çözülerek gösterilir (OD-32: gösterme/paylaşma kaydedilmez); iptal/yenileme istemcinin gördüğü aktif bağlantı kimliğiyle yapılır. Müşteri telefon/e-posta değişikliği bağlantıyı otomatik yeniler — eski bağlantı geçersiz olur, yeni bağlantının müşteriyle tekrar paylaşılması gerektiği personele gösterilir (D-218; D-083'ün yerine).
 
 ## 11. İlerleme Göstergeleri
 

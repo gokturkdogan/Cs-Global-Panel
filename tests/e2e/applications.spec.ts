@@ -96,6 +96,13 @@ async function interceptWhatsApp(context: BrowserContext) {
   return opened;
 }
 
+/** D-214: durum filtresi çoklu seçim menüsü — tek statüyü işaretleyip menüyü kapatır. */
+async function chooseStatus(page: Page, label: string) {
+  await page.locator("#filter-status").click();
+  await page.getByRole("menuitemcheckbox", { name: label }).click();
+  await page.keyboard.press("Escape");
+}
+
 test.describe("başvurular — salt okunur", () => {
   test("liste: başlık, açıklama, Yeni Başvuru, arama, filtreler, sayfalama; no-store; konsol hatası yok", async ({
     page,
@@ -139,7 +146,7 @@ test.describe("başvurular — salt okunur", () => {
     expect(page.url()).not.toContain(encodeURIComponent(secret.split(" ")[0]!));
     expect(page.url()).not.toContain("Gizli");
     // Arama sürerken filtre değişimi aynı istekte uygulanır; URL'de yalnızca filtre var.
-    await chooseOption(page, page.locator("#filter-status"), "İncelemede");
+    await chooseStatus(page, "İncelemede");
     await expect(page).toHaveURL(/status=UNDER_REVIEW/);
     expect(page.url()).not.toContain("Gizli");
     await page.getByRole("button", { name: "Aramayı temizle" }).click();
@@ -602,7 +609,7 @@ test.describe("başvurular — mutasyonlar (izole veritabanı)", () => {
         if (name !== "serviceKey") expect(value, name).not.toMatch(/444|şükrü|example\.invalid/i);
       }
     }
-    await chooseOption(page, page.locator("#filter-status"), "Tamamlandı");
+    await chooseStatus(page, "Tamamlandı");
     await expect(
       page.getByText(/Aramanıza veya filtrelere uygun başvuru bulunamadı\./),
     ).toBeVisible();

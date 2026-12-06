@@ -1,14 +1,15 @@
 "use client";
 
-import { Pencil, UserRound } from "lucide-react";
-import { useLayoutEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import { Info, Mail, Pencil, Phone, UserRound, X, type LucideIcon } from "lucide-react";
+import { Dialog } from "radix-ui";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 
 import { describedBy, FormField } from "@/components/dashboard/form-field";
 import { useUnsavedChangesWarning } from "@/components/dashboard/use-unsaved-changes";
+import { useToast } from "@/components/shared/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { ActionResult } from "@/lib/action-result";
 import { fieldErrorsOf } from "@/lib/field-errors";
 import { messages } from "@/lib/messages";
 
@@ -21,56 +22,80 @@ type Props = {
   readonly version: number;
   readonly customer: Customer;
 };
-const FIELDS: [keyof Customer, string, React.ComponentProps<typeof Input>][] = [
-  ["firstName", "Ad", { autoComplete: "off", maxLength: 120 }],
-  ["lastName", "Soyad", { autoComplete: "off", maxLength: 120 }],
+const FIELDS: [keyof Customer, string, LucideIcon, React.ComponentProps<typeof Input>][] = [
+  ["firstName", "Ad", UserRound, { autoComplete: "off", maxLength: 120 }],
+  ["lastName", "Soyad", UserRound, { autoComplete: "off", maxLength: 120 }],
   [
     "phone",
     "Telefon numarası",
+    Phone,
     { type: "tel", inputMode: "tel", autoComplete: "off", maxLength: 32 },
   ],
   [
     "email",
     "E-posta adresi",
+    Mail,
     { type: "email", inputMode: "email", autoComplete: "off", maxLength: 254 },
   ],
 ];
 
+/** Kimlik kartı + kalem çizimi — modal başlığı (yerel satır içi SVG, marka renkleri). */
+function EditCustomerArt({ className }: { readonly className?: string }) {
+  return (
+    <svg viewBox="0 0 64 48" fill="none" aria-hidden="true" className={className}>
+      <rect
+        x="3"
+        y="6"
+        width="46"
+        height="34"
+        rx="6"
+        className="fill-card stroke-primary"
+        strokeWidth="2"
+      />
+      <rect x="3" y="6" width="46" height="9" rx="6" className="fill-primary/15" />
+      <circle cx="16" cy="25" r="5" className="fill-primary/25 stroke-primary" strokeWidth="2" />
+      <path
+        d="M9 36c1-4 4-6 7-6s6 2 7 6"
+        className="stroke-primary"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <rect x="28" y="22" width="15" height="3" rx="1.5" className="fill-primary/45" />
+      <rect x="28" y="29" width="10" height="3" rx="1.5" className="fill-primary/25" />
+      <path
+        d="M56.5 21.5l4 4-15 15-5.5 1.5 1.5-5.5z"
+        className="fill-processing-soft stroke-processing"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M53 25l4 4" className="stroke-processing" strokeWidth="2" />
+    </svg>
+  );
+}
+
 /**
  * Müşteri bilgileri (BR-03): değişiklik yalnızca bu başvuruyu etkiler; `expectedVersion` ile eski form
- * reddedilir. Telefon/e-posta değişince bağlantı KENDİLİĞİNDEN yenilenmez — önceki alıcı erişebilir
- * uyarısı ve bağlantı kartına geçiş gösterilir (D-083).
+ * reddedilir. D-218: telefon/e-posta değişince bağlantı sunucuda otomatik yenilenir; kartta yeni bağlantının
+ * müşteriyle tekrar paylaşılması gerektiği uyarısı ve bağlantı kartına geçiş gösterilir. D-216: modal + toast.
  */
 export function CustomerInfoCard({ applicationId, version, customer }: Props) {
-  const [editing, setEditing] = useState(false);
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
   const [values, setValues] = useState(customer);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [feedback, setFeedback] = useState<{
-    kind: "status" | "alert" | "conflict";
-    text: string;
-  } | null>(null);
+  const [conflict, setConflict] = useState(false);
   const [contactWarning, setContactWarning] = useState(false);
   const [pending, startTransition] = useTransition();
   const submitting = useRef(false);
   const firstRef = useRef<HTMLInputElement>(null);
-  const formRef = useRef<HTMLFormElement>(null);
 
-  // Form açılınca odak ilk alana — açıldığı commit'te eşzamanlı ve YALNIZCA odak henüz formun içinde
-  // değilse (PHASE 10.2, D-133). Önceki ertelenmiş (requestAnimationFrame) odak, kullanıcı başka alana
-  // geçip yazmaya başladıktan sonra çalışıp odağı/metni "Ad" alanına taşıyabiliyordu.
-  useLayoutEffect(() => {
-    if (!editing) return;
-    if (formRef.current?.contains(document.activeElement)) return;
-    firstRef.current?.focus();
-  }, [editing]);
-
-  const dirty = editing && JSON.stringify(values) !== JSON.stringify(customer);
+  const dirty = open && JSON.stringify(values) !== JSON.stringify(customer);
   useUnsavedChangesWarning(dirty && !pending);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || submitting.current) return;
-    setFeedback(null);
+    setConflict(false);
     const check = customerFieldsSchema.safeParse(values);
     if (!check.success) {
       setErrors(fieldErrorsOf(check.error));
@@ -80,7 +105,7 @@ export function CustomerInfoCard({ applicationId, version, customer }: Props) {
     setErrors({});
     submitting.current = true;
     startTransition(async () => {
-      let result: ActionResult<{ version: number; changed: boolean; contactChanged: boolean }>;
+      let result: Awaited<ReturnType<typeof updateCustomerInfoAction>>;
       try {
         result = await updateCustomerInfoAction({
           applicationId,
@@ -92,16 +117,19 @@ export function CustomerInfoCard({ applicationId, version, customer }: Props) {
       }
       submitting.current = false;
       if (result.ok) {
-        setEditing(false);
+        setOpen(false);
         setContactWarning(result.data.contactChanged);
-        setFeedback({ kind: "status", text: messages.common.saved });
+        toast(
+          "success",
+          result.data.contactChanged
+            ? messages.applications.contactChangedWarning
+            : messages.common.saved,
+        );
         return;
       }
       setErrors(result.error.fieldErrors ?? {});
-      setFeedback({
-        kind: result.error.code === "CONFLICT" ? "conflict" : "alert",
-        text: result.error.message,
-      });
+      setConflict(result.error.code === "CONFLICT");
+      toast("danger", result.error.message);
     });
   }
 
@@ -110,37 +138,39 @@ export function CustomerInfoCard({ applicationId, version, customer }: Props) {
       aria-labelledby="customer-title"
       className="grid content-start gap-4 rounded-2xl border bg-card p-5 shadow-sm"
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2
-          id="customer-title"
-          className="flex min-w-0 items-center gap-2.5 text-base leading-6 font-semibold"
-        >
-          <span
-            aria-hidden="true"
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-light text-primary"
+      <Dialog.Root
+        open={open}
+        onOpenChange={(next) => {
+          if (pending) return;
+          setOpen(next);
+          if (next) {
+            setValues(customer);
+            setErrors({});
+            setConflict(false);
+          }
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h2
+            id="customer-title"
+            className="flex min-w-0 items-center gap-2.5 text-base leading-6 font-semibold"
           >
-            <UserRound className="size-4" />
-          </span>
-          Müşteri bilgileri
-        </h2>
-        {!editing ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 shrink-0 px-2 text-xs"
-            onClick={() => {
-              setValues(customer);
-              setEditing(true);
-              setFeedback(null);
-            }}
-          >
-            <Pencil aria-hidden="true" className="size-3" />
-            Düzenle
-          </Button>
-        ) : null}
-      </div>
+            <span
+              aria-hidden="true"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-light text-primary"
+            >
+              <UserRound className="size-4" />
+            </span>
+            Müşteri bilgileri
+          </h2>
+          <Dialog.Trigger asChild>
+            <Button variant="ghost" size="sm" className="h-7 shrink-0 px-2 text-xs">
+              <Pencil aria-hidden="true" className="size-3" />
+              Düzenle
+            </Button>
+          </Dialog.Trigger>
+        </div>
 
-      {!editing ? (
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3" data-testid="customer-info">
           {FIELDS.map(([name, label]) => (
             <div
@@ -155,96 +185,115 @@ export function CustomerInfoCard({ applicationId, version, customer }: Props) {
             </div>
           ))}
         </dl>
-      ) : (
-        <form
-          ref={formRef}
-          onSubmit={onSubmit}
-          noValidate
-          aria-busy={pending}
-          aria-label="Müşteri bilgilerini düzenle"
-          className="grid gap-4"
-        >
-          <p className="text-sm text-muted-foreground">
-            Değişiklik yalnızca bu başvuruyu etkiler; aynı kişinin diğer başvuruları değişmez.
-          </p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {FIELDS.map(([name, label, props], index) => (
-              <FormField
-                key={name}
-                id={`customer-${name}`}
-                label={label}
-                required
-                error={errors[name]}
-              >
-                <Input
-                  ref={index === 0 ? firstRef : undefined}
-                  id={`customer-${name}`}
-                  value={values[name]}
-                  onChange={(event) =>
-                    setValues((current) => ({ ...current, [name]: event.target.value }))
-                  }
-                  aria-invalid={errors[name] ? true : undefined}
-                  aria-describedby={describedBy(`customer-${name}`, { error: errors[name] })}
-                  {...props}
-                />
-              </FormField>
-            ))}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Telefon veya e-posta değişirse mevcut müşteri bağlantısı önceki alıcıda kalmış olabilir;
-            bağlantı kendiliğinden yenilenmez.
-          </p>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              disabled={pending}
-              onClick={() => {
-                setEditing(false);
-                setErrors({});
-                setFeedback(null);
-              }}
-            >
-              Vazgeç
-            </Button>
-            <Button type="submit" size="lg" disabled={pending}>
-              {pending ? "Kaydediliyor…" : "Kaydet"}
-            </Button>
-          </div>
-        </form>
-      )}
 
-      {feedback ? (
-        <div role={feedback.kind === "status" ? "status" : "alert"} className="grid gap-2">
-          <p
-            className={
-              feedback.kind === "status"
-                ? "text-sm text-primary-dark"
-                : "text-sm text-destructive-strong"
-            }
+        <Dialog.Portal>
+          <Dialog.Overlay className="dialog-overlay fixed inset-0 z-50 bg-ink/60" />
+          <Dialog.Content
+            className="dialog-panel fixed top-1/2 left-1/2 z-50 grid max-h-[94dvh] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-2xl border bg-card p-5 shadow-lg focus:outline-none sm:p-6"
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              firstRef.current?.focus();
+            }}
+            data-testid="customer-edit-dialog"
           >
-            {feedback.text}
-          </p>
-          {feedback.kind === "conflict" ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-fit"
-              onClick={() => window.location.reload()}
+            <div className="flex items-center gap-3 pr-8">
+              <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary-light">
+                <EditCustomerArt className="h-10 w-auto" />
+              </span>
+              <div className="grid gap-0.5">
+                <Dialog.Title className="text-lg leading-7 font-semibold">
+                  Müşteri bilgilerini düzenle
+                </Dialog.Title>
+                <Dialog.Description className="text-sm text-muted-foreground">
+                  Değişiklik yalnızca bu başvuruyu etkiler.
+                </Dialog.Description>
+              </div>
+            </div>
+
+            <form
+              onSubmit={onSubmit}
+              noValidate
+              aria-busy={pending}
+              aria-label="Müşteri bilgilerini düzenle"
+              className="grid gap-5"
             >
-              Sayfayı yenile
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+              <div className="grid gap-4 sm:grid-cols-2">
+                {FIELDS.map(([name, label, Icon, props], index) => (
+                  <FormField
+                    key={name}
+                    id={`customer-${name}`}
+                    label={label}
+                    required
+                    error={errors[name]}
+                  >
+                    <div className="relative">
+                      <Icon
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle-foreground"
+                      />
+                      <Input
+                        ref={index === 0 ? firstRef : undefined}
+                        id={`customer-${name}`}
+                        value={values[name]}
+                        className="pl-9"
+                        onChange={(event) =>
+                          setValues((current) => ({ ...current, [name]: event.target.value }))
+                        }
+                        aria-invalid={errors[name] ? true : undefined}
+                        aria-describedby={describedBy(`customer-${name}`, { error: errors[name] })}
+                        {...props}
+                      />
+                    </div>
+                  </FormField>
+                ))}
+              </div>
+              <p className="flex gap-2.5 rounded-xl bg-warning-soft/60 px-3 py-2.5 text-xs text-warning-strong">
+                <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                {messages.applications.contactChangeNotice}
+              </p>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+                {conflict ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="sm:mr-auto"
+                    onClick={() => window.location.reload()}
+                  >
+                    Sayfayı yenile
+                  </Button>
+                ) : null}
+                <Dialog.Close asChild>
+                  <Button type="button" variant="outline" disabled={pending}>
+                    Vazgeç
+                  </Button>
+                </Dialog.Close>
+                <Button type="submit" disabled={pending}>
+                  {pending ? "Kaydediliyor…" : "Kaydet"}
+                </Button>
+              </div>
+            </form>
+
+            <Dialog.Close asChild>
+              <Button
+                variant="ghost"
+                size="icon-lg"
+                className="absolute top-2.5 right-2"
+                aria-label="Kapat"
+                disabled={pending}
+              >
+                <X aria-hidden="true" className="size-5" />
+              </Button>
+            </Dialog.Close>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
       {contactWarning ? (
         <Alert variant="destructive" role="note">
           <AlertDescription>
             {messages.applications.contactChangedWarning}{" "}
             <a href="#access-link-title" className="font-medium underline">
-              Bağlantı yönetimine git
+              Yeni bağlantıya git
             </a>
           </AlertDescription>
         </Alert>

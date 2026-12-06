@@ -32,6 +32,7 @@ export function DashboardStats({ stats }: { readonly stats: Stats }) {
           description="Evrak veya düzeltme bekleniyor"
           icon={Hourglass}
           tone="warning"
+          href="/dashboard/applications?status=AWAITING_DOCUMENTS,REVISION_REQUIRED"
         />
         <StatCard
           label="İncelemede"

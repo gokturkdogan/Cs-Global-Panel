@@ -207,7 +207,7 @@ export function DateRangePicker({
             aria-haspopup="dialog"
             data-active={shown !== null || undefined}
             className={cn(
-              "inline-flex h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-input bg-card px-3 text-left text-sm shadow-xs transition-[color,background-color,border-color,box-shadow] duration-(--duration-fast) outline-none hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50 data-active:border-primary/40 data-active:bg-primary-light/50 data-[state=open]:border-ring data-[state=open]:ring-3 data-[state=open]:ring-ring/20",
+              "inline-flex h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-input bg-card px-3 text-left text-sm shadow-xs transition-[color,background-color,border-color,box-shadow] duration-(--duration-fast) outline-none hover:border-border-strong focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50 data-active:border-primary data-active:bg-primary data-active:text-primary-foreground data-active:hover:border-primary-hover data-active:hover:bg-primary-hover data-active:[&_span]:text-primary-foreground data-active:[&_svg]:text-primary-foreground data-[state=open]:border-ring",
               shown !== null && !disabled ? "pr-9" : "",
             )}
           >
@@ -351,7 +351,7 @@ export function DateRangePicker({
           type="button"
           aria-label="Tarih filtresini temizle"
           onClick={() => onValueChange({ from: "", to: "" })}
-          className="absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-subtle-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-primary-foreground/80 hover:bg-white/15 hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <X aria-hidden="true" className="size-4" />
         </button>

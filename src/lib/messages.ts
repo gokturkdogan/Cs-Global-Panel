@@ -37,8 +37,10 @@ export const messages = {
     linkCopied: "Bağlantı panoya kopyalandı.",
     messageCopied: "Mesaj panoya kopyalandı.",
     copyFailed: "Panoya kopyalanamadı. Metni seçip elle kopyalayın.",
+    contactChangeNotice:
+      "Telefon veya e-posta değişirse müşterinin eski bağlantısı geçersiz olur ve otomatik olarak yeni bağlantı oluşturulur. Yeni bağlantıyı müşteriyle tekrar paylaşmayı unutmayın.",
     contactChangedWarning:
-      "İletişim bilgisi değişti. Mevcut bağlantı önceki alıcıda kalmış olabilir ve hâlâ geçerlidir; gerekirse bağlantıyı yenileyin.",
+      "İletişim bilgisi değiştiği için müşterinin eski bağlantısı geçersiz oldu ve yeni bağlantı oluşturuldu. Yeni bağlantıyı müşteriyle tekrar paylaşın.",
     emptyTitle: "Henüz başvuru bulunmuyor.",
     emptyDescription: "Yeni Başvuru ile ilk başvuruyu oluşturabilirsiniz.",
     noResults: "Aramanıza veya filtrelere uygun başvuru bulunamadı.",
