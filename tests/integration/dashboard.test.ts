@@ -95,6 +95,12 @@ describe("dashboard genel bakış sorguları", () => {
     expect(after.stats.awaitingDocuments - before.stats.awaitingDocuments).toBe(2);
     expect(after.stats.underReview - before.stats.underReview).toBe(1);
     expect(after.stats.completed - before.stats.completed).toBe(1);
+    // D-209: statü dağılımı aynı tanımla (silme sürecindeki hariç).
+    expect(after.statusCounts.APPOINTMENT_DAY - before.statusCounts.APPOINTMENT_DAY).toBe(1);
+    expect(after.statusCounts.CANCELLED - before.statusCounts.CANCELLED).toBe(1);
+    expect(Object.values(after.statusCounts).reduce((sum, value) => sum + value, 0)).toBe(
+      after.stats.total,
+    );
   });
 
   it("son başvurular: en fazla 5, oluşturma zamanına göre azalan, eşitlikte numaraya göre", () => {

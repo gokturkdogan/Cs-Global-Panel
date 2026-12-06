@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 
+import { APPLICATION_STATUSES, type ApplicationStatus } from "@/config/statuses";
 import type { Database } from "@/server/db/client";
 import { applications } from "@/server/db/schema";
 
@@ -34,6 +35,16 @@ export async function queryDashboardOverview(db: Executor): Promise<DashboardOve
     .from(applications)
     .where(visible);
 
+  const grouped = await db
+    .select({ status: applications.status, count: sql<number>`count(*)::int` })
+    .from(applications)
+    .where(visible)
+    .groupBy(applications.status);
+  const statusCounts = Object.fromEntries(
+    APPLICATION_STATUSES.map((status) => [status, 0]),
+  ) as Record<ApplicationStatus, number>;
+  for (const item of grouped) statusCounts[item.status] = item.count;
+
   const row = {
     id: applications.id,
     applicationNumber: applications.applicationNumber,
@@ -63,6 +74,7 @@ export async function queryDashboardOverview(db: Executor): Promise<DashboardOve
 
   return {
     stats: stats ?? { total: 0, awaitingDocuments: 0, underReview: 0, completed: 0 },
+    statusCounts,
     recentApplications: recent.map((item) => ({
       id: item.id,
       applicationNumber: item.applicationNumber,

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DashboardStats } from "@/features/dashboard/components/dashboard-stats";
 import { RecentApplications } from "@/features/dashboard/components/recent-applications";
 import { ReviewQueue } from "@/features/dashboard/components/review-queue";
+import { StatusDonut } from "@/features/dashboard/components/status-donut";
 import { StorageCapacityCard } from "@/features/documents/components/storage-capacity-card";
 import { getStorageCapacity } from "@/features/documents/queries";
 import { getDashboardOverview } from "@/features/dashboard/queries";
@@ -45,10 +46,12 @@ export default async function DashboardOverviewPage() {
       {result.ok ? (
         <>
           <DashboardStats stats={result.data.stats} />
-          <div className="grid gap-6 xl:grid-cols-3">
-            <RecentApplications rows={result.data.recentApplications} />
+          {/* D-211: statü dağılımı ve inceleme bekleyenler yarı yarıya; son başvurular altta. */}
+          <div className="grid gap-6 xl:grid-cols-2">
+            <StatusDonut counts={result.data.statusCounts} />
             <ReviewQueue rows={result.data.reviewQueue} />
           </div>
+          <RecentApplications rows={result.data.recentApplications} />
           <StorageCapacityCard capacity={capacity} />
         </>
       ) : (

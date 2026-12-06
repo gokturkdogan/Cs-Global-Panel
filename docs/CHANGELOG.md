@@ -2,6 +2,10 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [Genel Bakış süreç akışı — D-209; başvuru detayı ve iptal ekranı — D-202…D-208] — 2026-12-06
+- Genel Bakış: üstte 4 ana sayaç; altında "Statü dağılımı" donut grafiği (süreç evreleri, lejantta her statünün sayısı, listeye bağlantı; D-210 — önceki akış şemasının yerine); durum dağılım çubuğu kaldırıldı; son başvurular ve inceleme bekleyenler eşit iki kart.
+- Başvuru detayı: özet ve süreç tek kartta; "Tamamlandı" kutlama kartı; iptal edilen başvuruda görselli bilgilendirme ve asıl statü içeriğinin gizlenmesi; personel panelinde müşteri evrakı "Kaldır" düğmesi kaldırıldı.
+
 ## [Geri Bildirim aşaması — D-201; süreç göstergesi sadeleşti — D-200] — 2026-12-06
 - Randevu Günü'nde "Geri Bildirim Aşamasına Geç" (müşteri bilgilendirildi olmalı). Yeni **Geri Bildirim** aşaması: danışanın numarası, randevu tarih/saat ve yer, "randevu nasıl geçti" talimatı ve "Görüşüldü"; işaretliyse "Süreci Tamamla". Tamamlanan başvuru "Yeniden Aç" ile Geri Bildirim'e döner. Süreç göstergesi 14 aşama. Migration 0029.
 - Başvuru detayında "N aşama tamamlandı" çubuğu kaldırıldı; aşama ikonları ve yazıları küçüldü.

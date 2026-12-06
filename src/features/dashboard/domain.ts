@@ -39,6 +39,8 @@ export type DashboardReviewRow = Omit<DashboardApplicationRow, "status" | "creat
 
 export type DashboardOverview = {
   readonly stats: DashboardStats;
+  /** D-209: statü başına başvuru sayısı (silme sürecindekiler hariç); olmayan statü 0. */
+  readonly statusCounts: Readonly<Record<ApplicationStatus, number>>;
   readonly recentApplications: readonly DashboardApplicationRow[];
   readonly reviewQueue: readonly DashboardReviewRow[];
 };

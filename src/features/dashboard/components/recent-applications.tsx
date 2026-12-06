@@ -29,7 +29,6 @@ export function RecentApplications({
     <SectionCard
       id="recent-applications-title"
       title="Son Başvurular"
-      className="xl:col-span-2"
       link={{ href: "/dashboard/applications", label: "Tümünü Gör" }}
     >
       {rows.length === 0 ? (
