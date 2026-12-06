@@ -45,3 +45,13 @@ export function formatCount(value: number): string {
 export function initialOf(name: string): string {
   return name.trim().charAt(0).toLocaleUpperCase("tr-TR") || "?";
 }
+
+/** "AHMET yılmaz" → "Ahmet Yılmaz" (Türkçe büyük/küçük harf kurallarıyla; boşluk ve tire korunur). */
+export function toTitleCaseTr(value: string): string {
+  return value
+    .toLocaleLowerCase("tr-TR")
+    .replace(
+      /(^|[\s-])(\p{L})/gu,
+      (_, gap: string, letter: string) => gap + letter.toLocaleUpperCase("tr-TR"),
+    );
+}

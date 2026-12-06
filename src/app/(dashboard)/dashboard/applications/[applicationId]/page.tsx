@@ -1,4 +1,4 @@
-import { FolderCheck, Route, Star } from "lucide-react";
+import { CalendarDays, FolderCheck, Plane, Star, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -15,10 +15,7 @@ import { CompletionCelebration } from "@/features/applications/components/comple
 import { CustomerDocumentsDialog } from "@/features/applications/components/customer-documents-dialog";
 import { CustomerInfoCard } from "@/features/applications/components/customer-info-card";
 import { staffActions } from "@/features/applications/domain/application-status";
-import {
-  APPLICATION_STATUS_PRESENTATION,
-  VISA_FEE_STATUS_PRESENTATION,
-} from "@/features/applications/domain/status-labels";
+import { VISA_FEE_STATUS_PRESENTATION } from "@/features/applications/domain/status-labels";
 import { getApplicationDetail, type ApplicationDetail } from "@/features/applications/queries";
 import { revealAccessLink } from "@/features/applications/service";
 import type { ApplicationStatus } from "@/config/statuses";
@@ -36,11 +33,6 @@ import {
   JourneyCancelled,
   JourneyTrack,
 } from "@/features/applications/components/application-journey";
-import {
-  APPLICATION_STATUS_ICON,
-  StatusTile,
-} from "@/features/applications/components/status-visuals";
-import { TONE } from "@/components/ui/tone";
 import { getActiveFiles } from "@/features/documents/queries";
 // InternalNotesSection şimdilik bu sayfada yok — bileşen, action ve sorgular korunur (ileride uygun alana eklenecek).
 import { WorkflowPanel } from "@/features/workflow/components/workflow-panel";
@@ -53,7 +45,7 @@ import {
   preparationWindow,
 } from "@/features/applications/domain/preparation";
 import { messages } from "@/lib/messages";
-import { formatDate } from "@/lib/format";
+import { formatDate, toTitleCaseTr } from "@/lib/format";
 import { requireStaff } from "@/server/auth/staff";
 import { getDb } from "@/server/db/client";
 import { pgErrorCode } from "@/server/db/errors";
@@ -205,7 +197,6 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
       fileId: fact.activeFileId!,
     }));
 
-  const statusPresentation = APPLICATION_STATUS_PRESENTATION[application.status];
   const customerName = `${application.firstName} ${application.lastName}`;
   const postReview = isPostReviewStatus(application.status);
   // D-175/D-185: personel belgeleri, kendi aşamaları dışında (çalışma alanında düzenlenmedikleri her
@@ -248,95 +239,39 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
       {/* Masaüstü: solda içerik, sağda başlığın altında sabit kalan yan panel (kendi içinde kayar). */}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
         <div className="grid min-w-0 gap-6">
+          {/* D-204: başvuru özeti + süreç göstergesi + işlemler tek kartta. */}
           <section
             aria-labelledby="application-title"
             className="cs-tint-surface cs-enter grid gap-5 rounded-2xl border p-5 shadow-sm sm:p-6"
+            data-testid="application-summary"
           >
-            <div className="flex min-w-0 flex-wrap items-start gap-4">
-              <StatusTile
-                icon={APPLICATION_STATUS_ICON[application.status]}
-                tone={statusPresentation.tone}
-                className="size-14 rounded-2xl [&>svg]:size-7"
-              />
-              <div className="grid min-w-0 flex-1 gap-1">
-                <p className="text-xs font-semibold tracking-[0.08em] text-subtle-foreground uppercase">
-                  Başvuru
-                </p>
-                <h1
-                  id="application-title"
-                  className="text-lg leading-7 font-semibold tracking-tight wrap-anywhere text-foreground tabular-nums sm:text-[1.75rem] sm:leading-9 sm:whitespace-nowrap"
-                >
-                  {application.applicationNumber}
-                </h1>
-                <p className="text-base wrap-anywhere text-muted-foreground">
-                  <span className="font-medium text-foreground">{customerName}</span> ·{" "}
-                  {application.serviceName}
-                </p>
-              </div>
-              <span className="hidden sm:inline-flex">
-                <ApplicationStatusBadge status={application.status} />
-              </span>
-            </div>
-            <dl
-              className="grid grid-cols-2 gap-2 border-t pt-4 sm:grid-cols-4"
-              data-testid="application-summary"
-            >
-              <div className="grid gap-1 rounded-xl bg-muted/50 px-4 py-3">
-                <dt className="text-[0.6875rem] font-medium tracking-wide text-subtle-foreground uppercase">
-                  Durum
-                </dt>
-                <dd className={`text-sm font-semibold ${TONE[statusPresentation.tone].text}`}>
-                  {statusPresentation.label}
-                </dd>
-              </div>
-              <div className="grid gap-1 rounded-xl bg-muted/50 px-4 py-3 sm:col-span-1">
-                <dt className="text-[0.6875rem] font-medium tracking-wide text-subtle-foreground uppercase">
-                  Hizmet
-                </dt>
-                <dd
-                  className="min-w-0 truncate text-sm font-medium"
-                  title={application.serviceName}
-                >
-                  {application.serviceName}
-                </dd>
-              </div>
-              <div className="grid gap-1 rounded-xl bg-muted/50 px-4 py-3">
-                <dt className="text-[0.6875rem] font-medium tracking-wide text-subtle-foreground uppercase">
-                  Oluşturulma
-                </dt>
-                <dd className="text-sm tabular-nums">
-                  <time dateTime={application.createdAt}>{formatDate(application.createdAt)}</time>
-                </dd>
-              </div>
-              <div className="grid gap-1 rounded-xl bg-muted/50 px-4 py-3">
-                <dt className="text-[0.6875rem] font-medium tracking-wide text-subtle-foreground uppercase">
-                  Güncelleme
-                </dt>
-                <dd className="text-sm tabular-nums">
-                  <time dateTime={application.updatedAt}>{formatDate(application.updatedAt)}</time>
-                </dd>
-              </div>
-            </dl>
-          </section>
-
-          <section
-            aria-labelledby="workflow-title"
-            className="grid gap-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span
-                  aria-hidden="true"
-                  className="inline-flex size-9 items-center justify-center rounded-xl bg-primary-light text-primary"
-                >
-                  <Route className="size-[1.125rem]" />
-                </span>
-                <h2
-                  id="workflow-title"
-                  className="text-base leading-6 font-semibold tracking-tight"
-                >
-                  Başvuru süreci ve işlemler
-                </h2>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              {/* D-205: numara + ad soyad alt alta; yanında aynı satırda tarih ve hizmet kutuları. */}
+              <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3">
+                <div className="grid min-w-0 gap-0.5">
+                  <h1
+                    id="application-title"
+                    className="text-lg leading-7 font-semibold tracking-tight wrap-anywhere text-foreground tabular-nums sm:text-[1.75rem] sm:leading-9 sm:whitespace-nowrap"
+                  >
+                    {application.applicationNumber}
+                  </h1>
+                  <span
+                    className="text-base font-medium text-muted-foreground"
+                    data-testid="customer-name"
+                  >
+                    {toTitleCaseTr(customerName)}
+                  </span>
+                </div>
+                <dl className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3">
+                  <SummaryItem icon={CalendarDays} label="Oluşturulma">
+                    <time dateTime={application.createdAt}>
+                      {formatDate(application.createdAt)}
+                    </time>
+                  </SummaryItem>
+                  <SummaryItem icon={Plane} label="Hizmet" title={application.serviceName}>
+                    {application.serviceName}
+                  </SummaryItem>
+                </dl>
               </div>
               <ApplicationStatusBadge status={application.status} />
             </div>
@@ -345,20 +280,18 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
                 <p className="font-medium">Başvuru iptal edildi.</p>
               </JourneyCancelled>
             ) : (
-              <>
-                <JourneyTrack
-                  status={application.status}
-                  layout="staff"
-                  subStatus={
-                    application.status === "VISA_FEE" && application.visaFeeStatus !== null
-                      ? {
-                          label: VISA_FEE_STATUS_PRESENTATION[application.visaFeeStatus].short,
-                          tone: VISA_FEE_STATUS_PRESENTATION[application.visaFeeStatus].tone,
-                        }
-                      : null
-                  }
-                />
-              </>
+              <JourneyTrack
+                status={application.status}
+                layout="staff"
+                subStatus={
+                  application.status === "VISA_FEE" && application.visaFeeStatus !== null
+                    ? {
+                        label: VISA_FEE_STATUS_PRESENTATION[application.visaFeeStatus].short,
+                        tone: VISA_FEE_STATUS_PRESENTATION[application.visaFeeStatus].tone,
+                      }
+                    : null
+                }
+              />
             )}
             {actions.length > 0 ? (
               <div className="border-t pt-4">
@@ -477,6 +410,37 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
           />
           {/* InternalNotesSection şimdilik panelde yok — ileride uygun alana eklenecek. */}
         </aside>
+      </div>
+    </div>
+  );
+}
+
+/** D-205: özet kartındaki küçük bilgi kutusu (ikon + etiket + değer). */
+function SummaryItem({
+  icon: Icon,
+  label,
+  title,
+  children,
+}: {
+  readonly icon: LucideIcon;
+  readonly label: string;
+  readonly title?: string;
+  readonly children: React.ReactNode;
+}) {
+  return (
+    // D-206: arka plansız; solda ince dikey ayraç (|).
+    <div className="flex min-w-0 items-center gap-3 border-l pl-5" title={title}>
+      <span
+        aria-hidden="true"
+        className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary"
+      >
+        <Icon className="size-5" />
+      </span>
+      <div className="grid min-w-0 gap-0.5">
+        <dt className="text-[0.625rem] leading-3 font-medium tracking-wide text-subtle-foreground uppercase">
+          {label}
+        </dt>
+        <dd className="max-w-56 truncate text-sm font-medium tabular-nums">{children}</dd>
       </div>
     </div>
   );

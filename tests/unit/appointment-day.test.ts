@@ -7,6 +7,7 @@ import {
   buildAppointmentDayChecklist,
 } from "@/features/applications/domain/appointment-day";
 import { buildAppointmentDayMessage } from "@/features/applications/domain/whatsapp";
+import { toTitleCaseTr } from "@/lib/format";
 
 describe("Randevu Günü kontrol listesi (D-198, D-199)", () => {
   const files = new Map([
@@ -77,5 +78,13 @@ describe("Randevu Günü kontrol listesi (D-198, D-199)", () => {
         items: [],
       }),
     ).not.toContain("Tarih ve saat");
+  });
+});
+
+describe("toTitleCaseTr (D-204)", () => {
+  it("Türkçe harf kurallarıyla her kelimenin ilk harfi büyük", () => {
+    expect(toTitleCaseTr("AHMET YILMAZ")).toBe("Ahmet Yılmaz");
+    expect(toTitleCaseTr("ismail ışık")).toBe("İsmail Işık");
+    expect(toTitleCaseTr("ayşe-nur çelik")).toBe("Ayşe-Nur Çelik");
   });
 });

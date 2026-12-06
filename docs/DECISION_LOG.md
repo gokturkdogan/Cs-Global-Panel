@@ -1359,6 +1359,14 @@ Tümü için: **Status: ACCEPTED · Approved By: Product Owner · Approval Date:
 - **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı)
 - **Decision:** `COMPLETED` statüsünde personel başvuru detayının ana alanında kısa, motive edici kart: rozet + defne + konfeti çizimi (yerel satır içi SVG, marka renkleri; giriş animasyonu `cs-enter`), "Başarıyla tamamlandı!" başlığı ve tek satır tebrik (danışan adıyla). Salt görsel; aksiyon yok (yeniden açma panelde kalır).
 
+### D-204 — Başvuru detayı: özet ve süreç tek kartta
+- **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı)
+- **Decision:** Başvuru detayında üstteki özet kartı ile "Başvuru süreci ve işlemler" kartı birleşti. Tek satırda başvuru numarası (aynı boyut), danışanın adı soyadı (Türkçe kurallarıyla baş harfler büyük — `toTitleCaseTr`), oluşturulma tarihi ve hizmet; sağ üstte statü rozeti; hemen altında süreç göstergesi ve işlem butonları. "Başvuru" üst başlığı, statü karosu, "Durum" ve "Güncelleme" alanları ile adın yanındaki hizmet adı tekrarı kaldırıldı. `data-testid="application-summary"` birleşik kartta (E2E'deki statü metni kontrolleri rozetten karşılanır).
+
+### D-205 — Özet kartı düzeni
+- **Date:** 2026-12-06 · **Status:** **Accepted** (Product Owner talimatı) · D-204'ü günceller
+- **Decision:** Ad soyad başvuru numarasının altında; oluşturulma tarihi ve hizmet ikonlu küçük kutular (önceki tasarımdaki kutucuk görünümü) olarak numara/ad bloğunun yanında aynı satırda; statü rozeti sağ üstte.
+
 ### Not — Karar kaydı onarımı (2026-12-05)
 D-182 eklenirken kullanılan düzenleme "## C. Faz Onayları" başlığını yanlışlıkla sildi; sonraki D-183…D-189 kayıtları bu başlığa göre eklendiği için yazılamadı (commit `edcbfef`'te de eksik). Başlık geri kondu ve kayıtlar yeniden yazıldı; içerik değişmedi.
 
