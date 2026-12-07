@@ -1,12 +1,12 @@
 "use client";
 
 import { Check, CheckCircle2, FileText, RotateCw, TriangleAlert, Upload, X } from "lucide-react";
-import { useId, useRef, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
+import { useToast } from "@/components/shared/toast";
 import { UploadIllustration } from "@/components/illustrations/illustrations";
 import { Button } from "@/components/ui/button";
-import { MAX_PDF_SIZE_BYTES } from "@/config/constants";
 import { messages } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
@@ -36,11 +36,25 @@ type PdfUploadProps = {
   readonly confirm?: { readonly title: string; readonly description: string };
   readonly size?: "sm" | "default" | "lg";
   /**
-   * `panel` (PHASE 13.2): dosyası olmayan evrakta kesik kenarlı yükleme alanı + illüstrasyon + kurallar.
-   * Yalnızca görünüm; seçim yine aynı düğme ve gizli dosya alanıyla yapılır (sürükle-bırak eklenmedi).
+   * `panel` (PHASE 13.2; D-222 sadeleşti): dosyası olmayan evrakta kesik kenarlı yükleme alanı +
+   * illüstrasyon + tam genişlik düğme (metin/kural satırı yok — dar kartta taşmaz). Yalnızca görünüm; seçim yine aynı düğme ve gizli dosya alanıyla yapılır (sürükle-bırak eklenmedi).
    */
   readonly presentation?: "inline" | "panel";
+  /**
+   * D-223: düğmenin yanına yarı yarıya yerleşecek eş aksiyon (ör. "Formu indir"). Kesik kenarlı panel ve
+   * illüstrasyon aynen kalır; yalnızca panelin düğme satırı iki eşit sütun olur. Durum satırı altta tam genişlik.
+   */
+  readonly companion?: ReactNode;
+  /** Eş aksiyonun yeri: `start` (solda, ör. "Formu indir") veya `end` (sağda, ör. "Kaldır"). */
+  readonly companionSide?: "start" | "end";
 };
+
+/** Sonuç bildirimi kimliği (aynı sonuç iki kez toast edilmez; yeni yükleme yeni `batch`). */
+function resultMarker(item: { readonly batch: number; readonly phase: UploadPhase } | null) {
+  if (item === null) return null;
+  const { phase } = item;
+  return `${item.batch}:${phase.kind}:${phase.kind === "failed" ? phase.message : ""}`;
+}
 
 const noopSubscribe = () => () => undefined;
 
@@ -51,11 +65,29 @@ export function PdfUpload({
   confirm,
   size = "lg",
   presentation = "inline",
+  companion,
+  companionSide = "start",
 }: PdfUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const statusId = useId();
   const { item, start, cancel, recheck } = useUpload(documentEndpoint);
   const phase: UploadPhase | null = item?.phase ?? null;
+  const toast = useToast();
+  // D-225: sonuç (başarı/hata) personeldeki gibi yalnızca toast'ta — kalıcı "Yükleme tamamlandı" kutusu yok.
+  // Bileşen sonuç hâlinde bağlanırsa (ör. dosya gelince kart yeniden çizildi) aynı sonuç tekrar bildirilmez.
+  const notified = useRef<string | null>(resultMarker(item));
+  useEffect(() => {
+    if (item === null) return;
+    const marker = resultMarker(item);
+    if (notified.current === marker) return;
+    notified.current = marker;
+    const { phase: current } = item;
+    if (current.kind === "done") toast("success", messages.files.uploadedToast);
+    else if (current.kind === "failed") toast("danger", current.message);
+    else if (current.kind === "expired") toast("danger", messages.files.uploadExpired);
+    else if (current.kind === "cancelled") toast("danger", messages.files.uploadCancelled);
+    else if (current.kind === "uncertain") toast("danger", messages.files.uploadUncertain);
+  }, [item, toast]);
   // Hydration tamamlanmadan seçilen dosya olayı kaybolmasın: buton yalnızca istemci hazırken etkin.
   const hydrated = useSyncExternalStore(
     noopSubscribe,
@@ -114,15 +146,22 @@ export function PdfUpload({
         }}
       />
       {presentation === "panel" && item === null ? (
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 rounded-2xl border-2 border-dashed border-primary/25 bg-primary-light/50 p-3 transition-colors duration-(--duration-base) has-[button:hover]:border-primary/50 has-[button:focus-visible]:border-primary sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:p-4">
-          <UploadIllustration className="w-14 sm:w-16" />
-          <div className="grid gap-0.5">
-            <p className="text-base font-medium text-foreground">PDF dosyanızı seçin</p>
-            <p className="text-sm text-muted-foreground">
-              Yalnızca PDF · en fazla {MAX_PDF_SIZE_BYTES / (1024 * 1024)} MB
-            </p>
-          </div>
-          <div className="col-span-2 sm:col-span-1 [&_button]:w-full">{picker}</div>
+        <div className="grid min-w-0 justify-items-center gap-3 rounded-xl border-2 border-dashed border-primary/25 bg-primary-light/50 p-3 transition-colors duration-(--duration-base) has-[a:hover]:border-primary/50 has-[button:hover]:border-primary/50 has-[button:focus-visible]:border-primary">
+          <UploadIllustration className="w-12" />
+          {companion ? (
+            <div className="grid w-full grid-cols-2 gap-2 *:min-w-0 [&_button]:w-full [&_button]:px-3">
+              {companion}
+              {picker}
+            </div>
+          ) : (
+            <div className="w-full [&_button]:w-full">{picker}</div>
+          )}
+        </div>
+      ) : companion ? (
+        <div className="grid grid-cols-2 gap-2 *:min-w-0 [&_button]:w-full [&_button]:px-3">
+          {companionSide === "start" ? companion : null}
+          {picker}
+          {companionSide === "end" ? companion : null}
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">{picker}</div>
@@ -134,7 +173,7 @@ export function PdfUpload({
         className="empty:hidden"
         data-testid="pdf-upload-status"
       >
-        {item !== null && phase !== null ? (
+        {item !== null && phase !== null && working && phase.kind !== "uncertain" ? (
           <div
             className={cn(
               "cs-enter flex items-start gap-3 rounded-xl border p-3 text-sm",

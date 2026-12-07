@@ -30,7 +30,7 @@ export default async function LinkEntryPage({ params }: PageProps<"/b/[token]">)
   return (
     <section
       aria-labelledby="link-entry-title"
-      className="cs-enter grid justify-items-center gap-4 rounded-3xl border bg-card px-5 py-10 text-center shadow-sm sm:px-8"
+      className="cs-enter mx-auto grid w-full max-w-3xl justify-items-center gap-4 rounded-3xl border bg-card px-5 py-10 text-center shadow-sm sm:px-8"
       data-portal-state="entry"
     >
       <SecureLinkIllustration className="w-36" />

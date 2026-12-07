@@ -76,7 +76,7 @@ describe("başvuru yolculuğu (stepper)", () => {
     const html = renderToStaticMarkup(<JourneyTrack status="REVISION_REQUIRED" layout="portal" />);
     expect(count(html, 'data-state="done"')).toBe(1);
     expect(html).toContain("Düzeltme bekleniyor");
-    expect(count(html, 'data-state="upcoming"')).toBe(12);
+    expect(count(html, 'data-state="upcoming"')).toBe(9); // portal: 11 müşteri aşaması (D-219)
   });
 
   it("personel düzeni kompakt: adım altı durum metni yok; düzeltme amber düğüm + aria-current ile", () => {
@@ -116,6 +116,25 @@ describe("başvuru yolculuğu (stepper)", () => {
     });
   });
 
+  it("portal (D-219): Randevu Hesabı, Randevu Alma ve Geri Bildirim müşteriye görünmez", () => {
+    const html = renderToStaticMarkup(
+      <JourneyTrack status="APPOINTMENT_ACCOUNT" layout="portal" />,
+    );
+    expect(count(html, "<li")).toBe(11);
+    expect(html).not.toContain("Randevu Hesabı");
+    expect(html).not.toContain("Randevu Alma");
+    expect(html).not.toContain("Geri Bildirim");
+    expect(journeySummary("APPOINTMENT_ACCOUNT", "customer")).toMatchObject({
+      done: 4,
+      focus: "Vize Harcı",
+      total: 11,
+    });
+    expect(journeySummary("APPOINTMENT_BOOKING", "customer")).toMatchObject({
+      focus: "Randevu Tarihi",
+    });
+    expect(journeySummary("FOLLOW_UP", "customer")).toMatchObject({ focus: "Randevu Günü" });
+  });
+
   it("iptal: adım göstergesi ve sayaç çizilmez (tamamlandı gibi görünmez)", () => {
     expect(renderToStaticMarkup(<JourneyTrack status="CANCELLED" layout="staff" />)).toBe("");
     expect(renderToStaticMarkup(<JourneyMeter status="CANCELLED" />)).toBe("");
@@ -136,8 +155,8 @@ describe("başvuru yolculuğu (stepper)", () => {
 
   it("sayaç metni ve çubuk yalnızca tamamlanan aşama sayısını taşır; progressbar rolü yok", () => {
     const html = renderToStaticMarkup(<JourneyMeter status="AWAITING_DOCUMENTS" />);
-    expect(html).toContain("14 aşamadan 1 tamamlandı");
-    expect(html).toMatch(/width="7\.142\d*%"/);
+    expect(html).toContain("11 aşamadan 1 tamamlandı"); // portal sayacı müşteri aşamaları (D-219)
+    expect(html).toMatch(/width="9\.09\d*%"/);
     expect(html).not.toContain("progressbar");
     expect(renderToStaticMarkup(<JourneyMeter status="COMPLETED" />)).toContain(
       "Tüm aşamalar tamamlandı",

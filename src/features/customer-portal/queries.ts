@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 
-import type { ApplicationStatus, DocumentStatus } from "@/config/statuses";
+import type { DocumentStatus } from "@/config/statuses";
 import type { Database } from "@/server/db/client";
 import type { ActiveAccess } from "@/server/customer-session/access";
 import {
@@ -12,6 +12,8 @@ import {
   documentComments as comments,
   documentReviews as reviews,
 } from "@/server/db/schema";
+
+import { customerStatus, type CustomerStatus } from "./domain/progress";
 
 /**
  * Müşteri portalı okuma sorgusu (PHASE 07, D-091). YALNIZCA doğrulanmış erişimin başvurusu
@@ -59,7 +61,8 @@ export type CustomerPortalView = {
     readonly number: string;
     readonly serviceName: string;
     readonly createdAt: string;
-    readonly status: ApplicationStatus;
+    /** D-219: müşteriye görünen (eşlenmiş) statü — gizli iç aşama gönderilmez. */
+    readonly status: CustomerStatus;
     /** Optimistic lock — gönderimde `expectedVersion` (PHASE 09). */
     readonly version: number;
   };
@@ -181,7 +184,7 @@ export async function getCustomerPortalView(
       number: application.number,
       serviceName: application.serviceName,
       createdAt: application.createdAt.toISOString(),
-      status: application.status,
+      status: customerStatus(application.status),
       version: application.version,
     },
     comments: commentRows.map((row) => ({

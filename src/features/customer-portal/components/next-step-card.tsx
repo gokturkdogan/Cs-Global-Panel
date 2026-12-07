@@ -1,4 +1,4 @@
-import { ArrowDown, FilePen, FileUp, Send } from "lucide-react";
+import { FilePen, FileUp, Send } from "lucide-react";
 
 import { CompletedIllustration } from "@/components/illustrations/illustrations";
 import { TONE, type Tone } from "@/components/ui/tone";
@@ -8,10 +8,11 @@ import { cn } from "@/lib/utils";
 import type { DocumentCompletion } from "../domain/progress";
 
 /**
- * "Şimdi ne yapmalıyım?" (PHASE 13.2): müşterinin yapacağı mevcut işlemi tek cümleyle gösterir ve ilgili
- * bölüme sayfa içi bağlantı verir. Yalnızca mevcut veriden türetilir (statü, sunucunun hesapladığı gönderim
- * engelleri, evrak sayıları); yeni kural, işlem veya statü değişikliği yoktur. Gösterilecek işlem yoksa
- * (incelemede/işlemde/iptal) hiçbir şey çizmez — o durumların bilgisi zaten durum mesajındadır.
+ * "Şimdi ne yapmalıyım?" (PHASE 13.2): müşterinin yapacağı mevcut işlemi tek cümleyle gösterir. D-221:
+ * sayfa içi bağlantı kaldırıldı — evraklar ve gönderim zaten hemen altta/sabit alt barda. Yalnızca mevcut
+ * veriden türetilir (statü, sunucunun hesapladığı gönderim engelleri, evrak sayıları); yeni kural, işlem
+ * veya statü değişikliği yoktur. Gösterilecek işlem yoksa (incelemede/işlemde/iptal) hiçbir şey çizmez — o
+ * durumların bilgisi zaten durum mesajındadır.
  */
 export function NextStepCard({
   status,
@@ -46,8 +47,6 @@ export function NextStepCard({
   let Icon = FileUp;
   let title: string;
   let text: string;
-  let target = "#documents-title";
-  let linkLabel = "Evraklarıma git";
   if (completion.revisionCount > 0) {
     tone = "warning";
     Icon = FilePen;
@@ -65,8 +64,6 @@ export function NextStepCard({
     Icon = Send;
     title = "Evraklarınız gönderime hazır";
     text = "Zorunlu evraklarınız tamam. İncelemeye gönderdiğinizde danışmanlarımız inceleyecektir.";
-    target = "#submit-title";
-    linkLabel = "Gönderim adımına git";
   }
   return (
     <section
@@ -88,13 +85,6 @@ export function NextStepCard({
           <p className="text-base text-foreground">{text}</p>
         </div>
       </div>
-      <a
-        href={target}
-        className="inline-flex min-h-11 w-fit items-center gap-2 rounded-xl bg-card px-4 text-base font-medium text-foreground shadow-xs ring-1 ring-foreground/10 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      >
-        {linkLabel}
-        <ArrowDown aria-hidden="true" className="size-4" />
-      </a>
     </section>
   );
 }

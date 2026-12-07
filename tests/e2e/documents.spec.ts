@@ -60,9 +60,6 @@ test.describe("PDF yükleme (izole veritabanı)", () => {
   }, testInfo) => {
     const app = await seedApplication(runtimeDb, userId, { documents: twoDocs });
     await openCustomerLink(page, app.token);
-    await expect(page.getByTestId("document-progress")).toContainText(
-      "0 / 2 zorunlu evrak yüklendi · %0",
-    );
     const card = page.getByTestId("portal-document").first();
     const seen: string[] = [];
     const status = card.getByTestId("pdf-upload-status");
@@ -78,9 +75,6 @@ test.describe("PDF yükleme (izole veritabanı)", () => {
     });
     clearInterval(observer);
     expect(seen.join("|")).toMatch(/Yükleniyor|Dosya doğrulanıyor|Yükleme tamamlandı/);
-    await expect(page.getByTestId("document-progress")).toContainText(
-      "1 / 2 zorunlu evrak yüklendi · %50",
-    );
     await expect(card.getByRole("button", { name: "Değiştir" })).toBeVisible();
     await expect(page.getByRole("button", { name: "İncelemeye Gönder" })).toBeDisabled();
     await shot(page, testInfo, "customer-uploaded");

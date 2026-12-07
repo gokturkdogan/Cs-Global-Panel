@@ -10,9 +10,11 @@ import { cn } from "@/lib/utils";
 export function TemplateLink({
   title,
   size,
+  className,
 }: {
   readonly title: string;
   readonly size: "compact" | "large";
+  readonly className?: string;
 }) {
   const template = findDocumentTemplate(title);
   if (template === null) return null;
@@ -22,13 +24,14 @@ export function TemplateLink({
       href={template.href}
       download=""
       className={cn(
-        "inline-flex w-fit items-center gap-2 rounded-lg border border-primary/30 bg-primary-light/60 font-medium text-primary-dark transition-colors duration-(--duration-fast) hover:border-primary/60 hover:bg-primary-light focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "inline-flex w-fit max-w-full items-center gap-2 rounded-lg border border-primary/30 bg-primary-light/60 font-medium text-primary-dark transition-colors duration-(--duration-fast) hover:border-primary/60 hover:bg-primary-light focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         large ? "min-h-11 px-4 text-base" : "min-h-8 px-2.5 text-[0.8125rem]",
+        className,
       )}
       data-testid="document-template-link"
     >
       <FileDown aria-hidden="true" className="size-4 shrink-0" />
-      {template.label}
+      <span className="min-w-0 wrap-anywhere">{template.label}</span>
     </a>
   );
 }

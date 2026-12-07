@@ -29,7 +29,7 @@ const DS160_PRE_FORM: CatalogDocument = {
   isRequired: true,
   template: {
     href: "/forms/cs-global-ds160-on-bilgi-formu.pdf",
-    label: "Boş formu indir",
+    label: "Formu indir",
   },
 };
 

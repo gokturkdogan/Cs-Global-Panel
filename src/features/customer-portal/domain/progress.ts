@@ -5,6 +5,7 @@ import type { ApplicationStatus, DocumentStatus } from "@/config/statuses";
  * Süreç göstergesi iş akışı aşamasını gösterir; vize sonucu, olasılık veya süre bildirmez.
  */
 
+/** Personel süreç göstergesi: iş akışının 14 aşaması. */
 export const PROCESS_STEPS = [
   "Kayıt Oluşturuldu",
   "Evrak Yükleme",
@@ -22,18 +23,66 @@ export const PROCESS_STEPS = [
   "Tamamlandı",
 ] as const;
 
+export type ProcessStepLabel = (typeof PROCESS_STEPS)[number];
+
+/**
+ * D-219: müşterinin gördüğü aşamalar (11). Randevu Hesabı gösterilmez (Vize Harcı'nın içinde sayılır);
+ * Randevu Tarihi + Randevu Alma tek "Randevu Tarihi" aşamasıdır; Geri Bildirim hiç gösterilmez (Randevu
+ * Günü sürer).
+ */
+export const CUSTOMER_PROCESS_STEPS = [
+  "Kayıt Oluşturuldu",
+  "Evrak Yükleme",
+  "Evrak İnceleme",
+  "DS-160",
+  "Vize Harcı",
+  "Randevu Tarihi",
+  "Hazırlık Planlaması",
+  "Prova",
+  "Rezervasyonlar",
+  "Randevu Günü",
+  "Tamamlandı",
+] as const satisfies readonly ProcessStepLabel[];
+
+/** Müşteriye gösterilen (eşlenmiş) statüler — gizli iç aşamalar bu kümede yoktur. */
+export type CustomerStatus = Exclude<
+  ApplicationStatus,
+  "APPOINTMENT_ACCOUNT" | "APPOINTMENT_BOOKING" | "FOLLOW_UP"
+>;
+
+/**
+ * D-219: iç statünün müşteriye görünen karşılığı. Müşteri DTO'su yalnızca bu değeri taşır (gerçek iç aşama
+ * müşteriye gönderilmez); rozet, açıklama ve süreç göstergesi bu değerden çizilir.
+ */
+export function customerStatus(status: ApplicationStatus): CustomerStatus {
+  switch (status) {
+    case "APPOINTMENT_ACCOUNT":
+      return "VISA_FEE";
+    case "APPOINTMENT_BOOKING":
+      return "APPOINTMENT_DATE";
+    case "FOLLOW_UP":
+      return "APPOINTMENT_DAY";
+    default:
+      return status;
+  }
+}
+
+export type JourneyAudience = "staff" | "customer";
+
 export type StepState = "done" | "current" | "upcoming";
 
 export type ProcessProgress =
   | {
       readonly kind: "steps";
-      readonly steps: readonly { readonly label: string; readonly state: StepState }[];
+      readonly steps: readonly { readonly label: ProcessStepLabel; readonly state: StepState }[];
       readonly revision: boolean;
     }
   /** İptal: adım göstergesi yerine nötr bilgi (sahte ilerleme yok). */
   | { readonly kind: "cancelled" };
 
-/** BR §11.1 tablosu: tamamlanan adım sayısı ve aktif adım (aktif yoksa null). */
+type StepPosition = { readonly done: number; readonly current: number | null } | null;
+
+/** Personel: tamamlanan adım sayısı ve aktif adım (aktif yoksa null). */
 const STEP_MAP = {
   AWAITING_DOCUMENTS: { done: 1, current: 2 },
   UNDER_REVIEW: { done: 2, current: 3 },
@@ -51,15 +100,40 @@ const STEP_MAP = {
   FOLLOW_UP: { done: 12, current: 13 },
   COMPLETED: { done: 14, current: null },
   CANCELLED: null,
-} as const satisfies Record<ApplicationStatus, { done: number; current: number | null } | null>;
+} as const satisfies Record<ApplicationStatus, StepPosition>;
 
-export function processProgress(status: ApplicationStatus): ProcessProgress {
-  const map = STEP_MAP[status];
+/** Müşteri (BR §11.1, D-219): `CUSTOMER_PROCESS_STEPS` üzerinde, eşlenmiş statüye göre. */
+const CUSTOMER_STEP_MAP = {
+  AWAITING_DOCUMENTS: { done: 1, current: 2 },
+  UNDER_REVIEW: { done: 2, current: 3 },
+  REVISION_REQUIRED: { done: 1, current: 2 },
+  DOCUMENTS_APPROVED: { done: 3, current: null },
+  DS160: { done: 3, current: 4 },
+  VISA_FEE: { done: 4, current: 5 },
+  APPOINTMENT_DATE: { done: 5, current: 6 },
+  PREPARATION_PLANNING: { done: 6, current: 7 },
+  MOCK_INTERVIEW: { done: 7, current: 8 },
+  RESERVATIONS: { done: 8, current: 9 },
+  APPOINTMENT_DAY: { done: 9, current: 10 },
+  COMPLETED: { done: 11, current: null },
+  CANCELLED: null,
+} as const satisfies Record<CustomerStatus, StepPosition>;
+
+export function processSteps(audience: JourneyAudience): readonly ProcessStepLabel[] {
+  return audience === "customer" ? CUSTOMER_PROCESS_STEPS : PROCESS_STEPS;
+}
+
+export function processProgress(
+  status: ApplicationStatus,
+  audience: JourneyAudience = "staff",
+): ProcessProgress {
+  const map: StepPosition =
+    audience === "customer" ? CUSTOMER_STEP_MAP[customerStatus(status)] : STEP_MAP[status];
   if (map === null) return { kind: "cancelled" };
   return {
     kind: "steps",
     revision: status === "REVISION_REQUIRED",
-    steps: PROCESS_STEPS.map((label, index) => {
+    steps: processSteps(audience).map((label, index) => {
       const step = index + 1;
       const state: StepState =
         step <= map.done ? "done" : step === map.current ? "current" : "upcoming";
@@ -68,25 +142,30 @@ export function processProgress(status: ApplicationStatus): ProcessProgress {
   };
 }
 
-/** Müşteriye statü açıklaması (STATE_TRANSITIONS §1 "Açıklama (müşteriye)" sütunu). */
+/**
+ * Müşteriye statü açıklaması (STATE_TRANSITIONS §1 "Açıklama (müşteriye)" sütunu). D-219: gizli iç aşamalar
+ * müşteriye görünen karşılıklarının metnini taşır (Randevu Hesabı = Vize Harcı, Randevu Alma = Randevu Tarihi,
+ * Geri Bildirim = Randevu Günü); portal metni eşlenmiş statüden okur.
+ */
 export const CUSTOMER_STATUS_MESSAGE = {
   AWAITING_DOCUMENTS: "Gerekli evraklarınızı yükleyip incelemeye gönderin.",
   UNDER_REVIEW: "Evraklarınız ekibimiz tarafından inceleniyor.",
   REVISION_REQUIRED: "Bazı evraklarınızın düzeltilmesi gerekiyor.",
   DOCUMENTS_APPROVED: "Evraklarınız onaylandı. Başvuru işlemlerine geçilecek.",
   DS160: "Evraklarınız onaylandı. DS-160 formunuz danışmanlarımız tarafından hazırlanıyor.",
-  APPOINTMENT_ACCOUNT:
-    "DS-160 formunuz tamamlandı. Randevu hesabınız danışmanlarımız tarafından oluşturuluyor.",
-  VISA_FEE: "Randevu hesabınız oluşturuldu. Başvurunuz vize harcı aşamasında.",
-  APPOINTMENT_DATE: "Vize harcı ödemeniz alındı. Başvurunuz randevu tarihi aşamasında.",
-  APPOINTMENT_BOOKING: "Uygun tarihleriniz alındı. Randevunuz danışmanlarımız tarafından alınıyor.",
+  APPOINTMENT_ACCOUNT: "DS-160 formunuz tamamlandı. Başvurunuz vize harcı aşamasında.",
+  VISA_FEE: "DS-160 formunuz tamamlandı. Başvurunuz vize harcı aşamasında.",
+  APPOINTMENT_DATE:
+    "Vize harcı ödemeniz alındı. Randevu tarihiniz danışmanlarımız tarafından belirleniyor.",
+  APPOINTMENT_BOOKING:
+    "Vize harcı ödemeniz alındı. Randevu tarihiniz danışmanlarımız tarafından belirleniyor.",
   PREPARATION_PLANNING:
     "Randevunuz alındı. Mülakat hazırlığınız danışmanlarımız tarafından planlanıyor.",
   MOCK_INTERVIEW: "Mülakat provanız planlandı. Prova günü danışmanlarımız sizi arayacak.",
   RESERVATIONS:
     "Mülakat provanız tamamlandı. Rezervasyon işlemleriniz danışmanlarımız tarafından yürütülüyor.",
   APPOINTMENT_DAY: "Rezervasyon belgeleriniz hazır. Randevu gününüz yaklaşıyor.",
-  FOLLOW_UP: "Randevunuz gerçekleşti. Danışmanlarımız sizinle görüşecek.",
+  FOLLOW_UP: "Rezervasyon belgeleriniz hazır. Randevu gününüz yaklaşıyor.",
   COMPLETED: "CS Global danışmanlık süreciniz tamamlandı.",
   CANCELLED: "Bu başvuru iptal edilmiştir.",
 } as const satisfies Record<ApplicationStatus, string>;

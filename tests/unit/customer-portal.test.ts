@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 
 import { APPLICATION_STATUSES, type ApplicationStatus } from "@/config/statuses";
 import {
+  CUSTOMER_PROCESS_STEPS,
   CUSTOMER_STATUS_MESSAGE,
+  customerStatus,
   documentCompletion,
   isCustomerEditable,
   processProgress,
@@ -252,6 +254,53 @@ describe("süreç göstergesi (BUSINESS_RULES §11.1)", () => {
       expect(progress.steps.map((step) => step.state).join(",")).toBe(expected[status]);
       expect(progress.revision).toBe(status === "REVISION_REQUIRED");
     } else expect.unreachable();
+  });
+
+  it("müşteri eşlemesi (D-219): gizli iç aşamalar görünen karşılığıyla aynı gösterilir", () => {
+    const CUSTOMER: Record<ApplicationStatus, string | null> = {
+      AWAITING_DOCUMENTS:
+        "done,current,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming",
+      UNDER_REVIEW:
+        "done,done,current,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming",
+      REVISION_REQUIRED:
+        "done,current,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming",
+      DOCUMENTS_APPROVED:
+        "done,done,done,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming",
+      DS160:
+        "done,done,done,current,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming",
+      APPOINTMENT_ACCOUNT:
+        "done,done,done,done,current,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming",
+      VISA_FEE: "done,done,done,done,current,upcoming,upcoming,upcoming,upcoming,upcoming,upcoming",
+      APPOINTMENT_DATE:
+        "done,done,done,done,done,current,upcoming,upcoming,upcoming,upcoming,upcoming",
+      APPOINTMENT_BOOKING:
+        "done,done,done,done,done,current,upcoming,upcoming,upcoming,upcoming,upcoming",
+      PREPARATION_PLANNING:
+        "done,done,done,done,done,done,current,upcoming,upcoming,upcoming,upcoming",
+      MOCK_INTERVIEW: "done,done,done,done,done,done,done,current,upcoming,upcoming,upcoming",
+      RESERVATIONS: "done,done,done,done,done,done,done,done,current,upcoming,upcoming",
+      APPOINTMENT_DAY: "done,done,done,done,done,done,done,done,done,current,upcoming",
+      FOLLOW_UP: "done,done,done,done,done,done,done,done,done,current,upcoming",
+      COMPLETED: "done,done,done,done,done,done,done,done,done,done,done",
+      CANCELLED: null,
+    };
+    expect(CUSTOMER_PROCESS_STEPS).not.toContain("Randevu Hesabı");
+    expect(CUSTOMER_PROCESS_STEPS).not.toContain("Randevu Alma");
+    expect(CUSTOMER_PROCESS_STEPS).not.toContain("Geri Bildirim");
+    for (const status of APPLICATION_STATUSES) {
+      const progress = processProgress(status, "customer");
+      if (CUSTOMER[status] === null) expect(progress).toEqual({ kind: "cancelled" });
+      else if (progress.kind === "steps") {
+        expect(progress.steps.map((step) => step.state).join(",")).toBe(CUSTOMER[status]);
+      } else expect.unreachable();
+      // Görünen statü gizli aşama olamaz; açıklaması görünen karşılığıyla aynıdır.
+      const shown = customerStatus(status);
+      expect(["APPOINTMENT_ACCOUNT", "APPOINTMENT_BOOKING", "FOLLOW_UP"]).not.toContain(shown);
+      expect(CUSTOMER_STATUS_MESSAGE[status]).toBe(CUSTOMER_STATUS_MESSAGE[shown]);
+    }
+    expect(customerStatus("APPOINTMENT_ACCOUNT")).toBe("VISA_FEE");
+    expect(customerStatus("APPOINTMENT_BOOKING")).toBe("APPOINTMENT_DATE");
+    expect(customerStatus("FOLLOW_UP")).toBe("APPOINTMENT_DAY");
   });
 
   it("müşteri açıklamaları STATE_TRANSITIONS §1 ile aynı; yükleme yalnızca evrak bekleyen/düzeltme statülerinde", () => {

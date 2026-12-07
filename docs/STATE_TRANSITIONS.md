@@ -13,21 +13,21 @@
 | `REVISION_REQUIRED` | Düzeltme Bekleniyor | Bazı evraklarınızın düzeltilmesi gerekiyor. | Hayır |
 | `DOCUMENTS_APPROVED` | Evraklar Onaylandı | Evraklarınız onaylandı. Başvuru işlemlerine geçilecek. | Hayır — **OD-36:** yeni akış bu aşamaya girmez (yalnızca eski kayıtlar; 0016 migration'ı mevcutları `DS160`'a taşıdı) |
 | `DS160` | DS-160 | Evraklarınız onaylandı. DS-160 formunuz danışmanlarımız tarafından hazırlanıyor. | Hayır |
-| `APPOINTMENT_ACCOUNT` | Randevu Hesabı | DS-160 formunuz tamamlandı. Randevu hesabınız danışmanlarımız tarafından oluşturuluyor. | Hayır |
-| `VISA_FEE` | Vize Harcı | Randevu hesabınız oluşturuldu. Başvurunuz vize harcı aşamasında. | Hayır |
-| `APPOINTMENT_DATE` | Randevu Tarihi | Vize harcı ödemeniz alındı. Başvurunuz randevu tarihi aşamasında. | Hayır |
-| `APPOINTMENT_BOOKING` | Randevu Alma | Uygun tarihleriniz alındı. Randevunuz danışmanlarımız tarafından alınıyor. | Hayır |
+| `APPOINTMENT_ACCOUNT` | Randevu Hesabı | DS-160 formunuz tamamlandı. Başvurunuz vize harcı aşamasında. *(müşteriye "Vize Harcı" aşaması olarak görünür — D-219)* | Hayır |
+| `VISA_FEE` | Vize Harcı | DS-160 formunuz tamamlandı. Başvurunuz vize harcı aşamasında. | Hayır |
+| `APPOINTMENT_DATE` | Randevu Tarihi | Vize harcı ödemeniz alındı. Randevu tarihiniz danışmanlarımız tarafından belirleniyor. | Hayır |
+| `APPOINTMENT_BOOKING` | Randevu Alma | Vize harcı ödemeniz alındı. Randevu tarihiniz danışmanlarımız tarafından belirleniyor. *(müşteriye "Randevu Tarihi" aşaması olarak görünür — D-219)* | Hayır |
 | `PREPARATION_PLANNING` | Hazırlık Planlaması | Randevunuz alındı. Mülakat hazırlığınız danışmanlarımız tarafından planlanıyor. | Hayır |
 | `MOCK_INTERVIEW` | Prova | Mülakat provanız planlandı. Prova günü danışmanlarımız sizi arayacak. | Hayır |
 | `RESERVATIONS` | Rezervasyonlar | Mülakat provanız tamamlandı. Rezervasyon işlemleriniz danışmanlarımız tarafından yürütülüyor. | Hayır |
 | `APPOINTMENT_DAY` | Randevu Günü | Rezervasyon belgeleriniz hazır. Randevu gününüz yaklaşıyor. | Hayır |
-| `FOLLOW_UP` | Geri Bildirim | Randevunuz gerçekleşti. Danışmanlarımız sizinle görüşecek. | Hayır |
+| `FOLLOW_UP` | Geri Bildirim | Rezervasyon belgeleriniz hazır. Randevu gününüz yaklaşıyor. *(müşteriye "Randevu Günü" aşaması olarak görünür — D-219)* | Hayır |
 | `COMPLETED` | Tamamlandı | CS Global danışmanlık süreciniz tamamlandı. *(Resmî vize sonucu değildir.)* | Evet* |
 | `CANCELLED` | İptal Edildi | Bu başvuru iptal edilmiştir. | Evet* |
 
 \* "Terminal": normal akışta çıkışı olmayan, müşteri paneli salt okunur statü. Personel yalnızca yeniden açma geçişleriyle (T8, T9) çıkarabilir.
 
-Başlangıç statüsü: `AWAITING_DOCUMENTS` (OD-33: geçmiş satırı yazılmaz). **PHASE 06'da uygulandı:** başvuru oluşturma transaction'ında `NULL → AWAITING_DOCUMENTS` (`CREATE`, aktör personel) yazılır; snapshot evrakları `NOT_UPLOADED` başlar. T1–T12 geçişleri **PHASE 09'da uygulandı** (D-108…D-110). Arşiv statüsü **yoktur** (OD-23). **PHASE 07:** müşteri paneli yukarıdaki müşteri açıklamalarını birebir gösterir (`CUSTOMER_STATUS_MESSAGE`, unit testli); hiçbir statü geçişi yapmaz; yükleme yer tutucusu yalnızca `AWAITING_DOCUMENTS`/`REVISION_REQUIRED`'da görünür, diğer statüler salt okunurdur (D-092).
+Başlangıç statüsü: `AWAITING_DOCUMENTS` (OD-33: geçmiş satırı yazılmaz). **PHASE 06'da uygulandı:** başvuru oluşturma transaction'ında `NULL → AWAITING_DOCUMENTS` (`CREATE`, aktör personel) yazılır; snapshot evrakları `NOT_UPLOADED` başlar. T1–T12 geçişleri **PHASE 09'da uygulandı** (D-108…D-110). Arşiv statüsü **yoktur** (OD-23). **PHASE 07:** müşteri paneli yukarıdaki müşteri açıklamalarını birebir gösterir (`CUSTOMER_STATUS_MESSAGE`, unit testli); hiçbir statü geçişi yapmaz; yükleme yer tutucusu yalnızca `AWAITING_DOCUMENTS`/`REVISION_REQUIRED`'da görünür, diğer statüler salt okunurdur (D-092). **D-219:** müşteri DTO'su iç statüyü değil müşteriye görünen karşılığını taşır — `APPOINTMENT_ACCOUNT` → `VISA_FEE`, `APPOINTMENT_BOOKING` → `APPOINTMENT_DATE`, `FOLLOW_UP` → `APPOINTMENT_DAY`; rozet, açıklama ve süreç göstergesi bu değerden çizilir.
 
 > **D-197 (Product Owner, 2026-12-05):** "Başvuru İşlemleri / Başvuru İşlemde" (`IN_PROCESS`) statüsü ve ona bağlı T5 (`START_PROCESSING`), T6 (`COMPLETE`), T9 (`REOPEN_COMPLETED`), T10 (`REVERT_TO_DOCUMENTS_APPROVED`) kaldırıldı (migration 0027). `COMPLETED` ("Tamamlandı") süreç göstergesinin son adımı olarak durur; D-201 ile Geri Bildirim'den (T31) ulaşılır.
 

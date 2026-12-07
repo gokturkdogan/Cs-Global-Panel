@@ -21,7 +21,11 @@ import {
 
 import { TONE, type Tone } from "@/components/ui/tone";
 import type { ApplicationStatus } from "@/config/statuses";
-import { PROCESS_STEPS, processProgress } from "@/features/customer-portal/domain/progress";
+import {
+  processProgress,
+  type JourneyAudience,
+  type ProcessStepLabel,
+} from "@/features/customer-portal/domain/progress";
 import { cn } from "@/lib/utils";
 
 /**
@@ -34,32 +38,39 @@ import { cn } from "@/lib/utils";
  * - `CANCELLED`: aşama göstergesi yerine bilgi kartı (iptal "tamamlandı" gibi görünmez).
  * Salt görseldir: tıklanamaz, statü değiştirmez. Aktif aşama `aria-current="step"`; durum metinle verilir.
  */
-const STEP_ICONS = [
-  FolderPlus,
-  FileUp,
-  FileSearch,
-  ClipboardPen,
-  UserRoundPlus,
-  Receipt,
-  CalendarClock,
-  CalendarCheck,
-  CalendarCog,
-  Presentation,
-  TicketsPlane,
-  CalendarHeart,
-  PhoneCall,
-  BadgeCheck,
-] as const satisfies readonly LucideIcon[];
+const STEP_ICON: Record<ProcessStepLabel, LucideIcon> = {
+  "Kayıt Oluşturuldu": FolderPlus,
+  "Evrak Yükleme": FileUp,
+  "Evrak İnceleme": FileSearch,
+  "DS-160": ClipboardPen,
+  "Randevu Hesabı": UserRoundPlus,
+  "Vize Harcı": Receipt,
+  "Randevu Tarihi": CalendarClock,
+  "Randevu Alma": CalendarCheck,
+  "Hazırlık Planlaması": CalendarCog,
+  Prova: Presentation,
+  Rezervasyonlar: TicketsPlane,
+  "Randevu Günü": CalendarHeart,
+  "Geri Bildirim": PhoneCall,
+  Tamamlandı: BadgeCheck,
+};
 
 type Layout = "portal" | "staff";
 
-/** Yatay düzene geçiş (14 aşama): portal ve personel `md`; daha darda dikey liste. */
+/** D-219: portal müşteri aşamalarını (11), personel tüm iş akışını (14) gösterir. */
+const AUDIENCE: Record<Layout, JourneyAudience> = { portal: "customer", staff: "staff" };
+
+/**
+ * Yatay düzene geçiş: personel (14 aşama) `md`'den itibaren yatay. D-222: portal (11 aşama) üst bilgi kartında,
+ * yalnızca `xl`'den itibaren yatay (aşama başına ≥ ~100px — "Rezervasyonlar" gibi tek kelimelik adlar sığar);
+ * daha darda kompakt dikey zaman çizelgesi (taşma/üst üste binme yok).
+ */
 const HORIZONTAL = {
   portal: {
-    list: "md:grid-cols-14 md:gap-1",
-    item: "md:flex-col md:items-center md:gap-2 md:pb-0 md:text-center",
-    vertical: "md:hidden",
-    horizontal: "hidden md:block",
+    list: "xl:grid-cols-11 xl:gap-1",
+    item: "xl:flex-col xl:items-center xl:gap-2 xl:pb-0 xl:text-center",
+    vertical: "xl:hidden",
+    horizontal: "hidden xl:block",
   },
   staff: {
     list: "md:grid-cols-14 md:gap-1",
@@ -70,28 +81,31 @@ const HORIZONTAL = {
 } as const;
 
 /**
- * Boyut: portal (müşteri, mobile-first) adım altı durum metniyle geniş; personel detayı kompakt — durum
- * renk + ikon + `aria-current` ile anlaşılır, adım altı metin yok (D-164 ek 9).
+ * Boyut: portal (müşteri) kompakt dikey çizelge — yalnızca aktif aşamanın altında durum metni görünür,
+ * diğerlerinin durumu ekran okuyucuya metinle verilir (D-220); personel detayı kompakt — durum renk + ikon +
+ * `aria-current` ile anlaşılır, adım altı metin yok (D-164 ek 9).
  */
 const SIZE = {
   portal: {
-    node: "size-11",
-    icon: "size-5",
-    vLine: "top-12 left-[1.3125rem]",
-    hLine: "top-[1.3125rem] right-[calc(50%+1.75rem)] left-[calc(-50%+1.75rem)]",
-    text: "gap-0.5 pt-1.5",
-    label: "text-[0.9375rem] leading-snug font-semibold",
-    stateText: true,
+    item: "gap-3 pb-3.5",
+    node: "size-9",
+    icon: "size-[1.125rem]",
+    vLine: "top-10 bottom-0.5 left-[1.0625rem]",
+    hLine: "top-[1.0625rem] right-[calc(50%+1.5rem)] left-[calc(-50%+1.5rem)]",
+    text: "gap-0.5 pt-2 xl:pt-0",
+    label: "text-[0.9375rem] leading-5 font-semibold xl:text-[0.8125rem] xl:leading-4",
+    stateText: "current",
   },
   // D-200: personel detayı daha kompakt — küçük düğüm/ikon, küçük etiket (oranlar korunur).
   staff: {
+    item: "gap-4 pb-6",
     node: "size-7",
     icon: "size-3.5",
-    vLine: "top-8 left-[0.875rem]",
+    vLine: "top-8 bottom-1 left-[0.875rem]",
     hLine: "top-3.5 right-[calc(50%+1.25rem)] left-[calc(-50%+1.25rem)]",
     text: "gap-0 pt-0.5",
     label: "text-[0.6875rem] leading-tight font-medium",
-    stateText: false,
+    stateText: "none",
   },
 } as const;
 
@@ -108,8 +122,11 @@ export type JourneySummary =
     };
 
 /** Özet metin verisi — yalnızca `processProgress` çıktısından (yeni hesap yok). */
-export function journeySummary(status: ApplicationStatus): JourneySummary {
-  const progress = processProgress(status);
+export function journeySummary(
+  status: ApplicationStatus,
+  audience: JourneyAudience = "staff",
+): JourneySummary {
+  const progress = processProgress(status, audience);
   if (progress.kind === "cancelled") return { kind: "cancelled" };
   const done = progress.steps.filter((step) => step.state === "done").length;
   const current = progress.steps.find((step) => step.state === "current");
@@ -117,7 +134,7 @@ export function journeySummary(status: ApplicationStatus): JourneySummary {
   return {
     kind: "steps",
     done,
-    total: PROCESS_STEPS.length,
+    total: progress.steps.length,
     focus: current?.label ?? next?.label ?? null,
     focusIsCurrent: current !== undefined,
     revision: progress.revision,
@@ -142,14 +159,14 @@ export function JourneyTrack({
   readonly layout: Layout;
   readonly subStatus?: JourneySubStatus | null;
 }) {
-  const progress = processProgress(status);
+  const progress = processProgress(status, AUDIENCE[layout]);
   if (progress.kind === "cancelled") return null;
   const h = HORIZONTAL[layout];
   const size = SIZE[layout];
   return (
     <ol className={cn("grid", h.list)} data-testid="process-steps">
       {progress.steps.map((step, index) => {
-        const Icon = STEP_ICONS[index]!;
+        const Icon = STEP_ICON[step.label];
         const revisionHere = progress.revision && step.state === "current";
         const sub = step.state === "current" ? (subStatus ?? null) : null;
         const previous = progress.steps[index - 1];
@@ -160,14 +177,14 @@ export function JourneyTrack({
             key={step.label}
             aria-current={step.state === "current" ? "step" : undefined}
             data-state={step.state}
-            className={cn("relative flex min-w-0 items-start gap-4 pb-6 last:pb-0", h.item)}
+            className={cn("relative flex min-w-0 items-start last:pb-0", size.item, h.item)}
           >
             {/* Dikey bağlantı (dar ekran): bu düğümden bir sonrakine. */}
             {last ? null : (
               <span
                 aria-hidden="true"
                 className={cn(
-                  "absolute bottom-1 w-0.5 rounded-full",
+                  "absolute w-0.5 rounded-full",
                   size.vLine,
                   h.vertical,
                   progress.steps[index + 1]!.state !== "upcoming"
@@ -223,7 +240,7 @@ export function JourneyTrack({
                 className={cn(
                   size.label,
                   step.state === "upcoming" ? "text-muted-foreground" : "text-foreground",
-                  !size.stateText && revisionHere && "text-warning-strong",
+                  size.stateText === "none" && revisionHere && "text-warning-strong",
                 )}
               >
                 {step.label}
@@ -239,10 +256,12 @@ export function JourneyTrack({
                   {sub.label}
                 </span>
               ) : null}
-              {size.stateText ? (
+              {size.stateText !== "none" ? (
                 <span
                   className={cn(
                     "text-sm",
+                    // D-220: portalda yalnızca aktif aşamanın durumu görünür; diğerleri ekran okuyucu için.
+                    step.state !== "current" && "sr-only",
                     step.state === "done" && "text-success-strong",
                     step.state === "current" &&
                       (revisionHere
@@ -278,10 +297,10 @@ export function JourneyMeter({
   compact = false,
 }: {
   readonly status: ApplicationStatus;
-  /** Personel detayı: yalnızca "N/14 aşama tamamlandı" + ince çubuk (D-164 ek 9). */
+  /** Personel detayı: yalnızca "N/14 aşama tamamlandı" + ince çubuk (D-164 ek 9). Tam hâli portal (D-219). */
   readonly compact?: boolean;
 }) {
-  const summary = journeySummary(status);
+  const summary = journeySummary(status, compact ? "staff" : "customer");
   if (summary.kind === "cancelled") return null;
   const percent = (summary.done * 100) / summary.total;
   const bar = (

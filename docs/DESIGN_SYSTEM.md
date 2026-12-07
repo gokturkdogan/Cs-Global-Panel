@@ -53,7 +53,7 @@ Not: "Yüklendi" artık yeşil değil mavidir (onayla karışmasın).
 - **Kabuk**: lacivert sidebar (metin logo — OD-15, amblem yok + "Çalışma alanı" grubu + etkin öğe sol çubuğu + hesap kutusu), açık üst bar, içerik `max-w-[90rem]`.
 - **Genel Bakış**: tek sayaç şeridi (4 hücre + durum dağılımı), avatarlı son başvurular, sıralı inceleme kuyruğu, depolama.
 - **Başvuru detayı**: kahraman başlık (statü karosu, numara `h1`, müşteri · hizmet, özet ızgarası) → süreç ve işlemler (yolculuk + personel açıklaması + işlem düğmeleri; ileri geçiş birincil, geri alma/düzeltme ikincil, iptal ikincil-yıkıcı) → iki sütun: evrak çalışma alanı (ilerleme özeti + evrak satırları), zaman çizelgeli geçmiş, yorumlar | müşteri, bağlantı, iç notlar, tehlikeli işlemler.
-- **Portal**: lacivert karşılama (özet + yolculuk illüstrasyonu), durum mesajı, "Şimdi ne yapmalıyım?" kartı (sayfa içi bağlantı; yalnızca mevcut veriden), süreç, evrak ilerlemesi, evrak kartları (tür ikonu, statü, düzeltme talebi kutusu, dosya satırı, yükleme alanı), gönderim, mesajlar, zaman çizelgesi, iletişim. `max-w-3xl`.
+- **Portal**: D-222 — tek sütun, kabuk `max-w-7xl`. Üst bilgi kartı: lacivert karşılama (özet `lg`+ 4 sütun + yolculuk illüstrasyonu) + aynı kartın alt bölümünde süreç göstergesi (personel detayındaki gibi; `xl`+ yatay, daha darda kompakt dikey). Durum mesajı (`AWAITING_DOCUMENTS`'ta yok), "Şimdi ne yapmalıyım?" (sayfa içi bağlantı yok), CS Global belgeleri, evrak kartları (`@container` satır başına 3/2/1; dosya varsa inceleme işareti, yoksa zorunluluk yıldızı; numara ve ayrı rozet yok; yükleme alanında metin yok), mesajlar, iletişim; "İncelemeye Gönder" ekran altında sabit tek satırlık bar (ilk engel + düğme). Sağ sabit panel şimdilik yok (ileride gereken içerik için). Bağlantı ara sayfası ve erişim ekranları `max-w-3xl`.
 - **Giriş**: geniş ekranda lacivert marka paneli + illüstrasyon; dar ekranda yalnızca form.
 
 ### 00.8 Doğrulama
@@ -263,13 +263,13 @@ Tek sütun, maks genişlik `max-w-2xl`, sidebar/tablo/grafik **yok**.
 5. Bilgi kutusu (statüye göre): ne yapması gerektiği tek cümleyle.
 6. **Evrak kartları** (sıralı):
    - Başlık + "Zorunlu"/"İsteğe bağlı" etiketi + durum rozeti.
-   - Açıklama, talimat (açılır-kapanır "Nasıl yüklemeliyim?").
+   - Açıklama, talimat (D-222: düz metin).
    - Düzeltme gerekçesi (varsa) — uyarı kutusu, başlık ve rozetlerin hemen altında (önce hangi evrak olduğu okunur), `role="status"`.
    - Aktif dosya (en fazla bir): ad (`truncate` + tam ad `title`), boyut ("2,4 MB"), tarih ("24.11.2026 14:05"), "Görüntüle", (izinliyse) "Değiştir" ve "Kaldır".
    - Yükleme alanı (aktif dosya yoksa): tam genişlik büyük buton "PDF Yükle" (native `<input type="file" accept="application/pdf,.pdf">` — mobilde dosya/iCloud/Drive seçici), sürükle-bırak yalnızca desktop'ta ek olarak. Yardım metni: "Yalnızca PDF · en fazla 10 MB".
    - Yükleme sırasında: gerçek % ilerleme + "Yükleniyor… %45"; sonrasında "Kontrol ediliyor…" → "Yüklendi". Değiştirme sırasında mevcut dosya, yenisi kabul edilene kadar görünür kalır.
    - Hatalar (Türkçe): "Yalnızca PDF dosyası yükleyebilirsiniz.", "Dosya boyutu en fazla 10 MB olabilir.", "Şifre korumalı PDF yüklenemez.", "Dosyanız doğrulanamadı. Lütfen farklı bir PDF yükleyin.", "Bu evrak için devam eden bir yükleme var.", "Başvurunuzun durumu bu sırada değiştiği için dosya kaydedilemedi.", "Bağlantı sorunu nedeniyle yükleme tamamlanamadı. Lütfen tekrar deneyin." Dosyalar için "virüssüz/güvenli" ifadesi **kullanılmaz** (OD-07).
-7. **"İncelemeye Gönder"** butonu: mobilde ekran altına sabit (safe-area inset'li) birincil buton; koşullar sağlanmadıysa disabled + nedenler listesi ("Pasaport evrakı henüz yüklenmedi"). Onay dialog'u.
+7. **"İncelemeye Gönder"** butonu: her genişlikte ekran altına sabit (safe-area inset'li, personelin "Başvuru Oluştur" alt barıyla aynı desen — D-221) birincil buton; koşullar sağlanmadıysa disabled + nedenler listesi ("Pasaport evrakı henüz yüklenmedi"). Onay dialog'u.
 8. İletişim kartı (OD-14): şirket telefonu (`tel:`) ve WhatsApp iletişim bağlantısı (`https://wa.me/...`) — `src/config/company.ts`'ten. Değer yoksa buton disabled + "İletişim bilgisi yakında eklenecek".
 9. Footer: aydınlatma metni linki (hukuki metin sağlandığında), "Bu bağlantı size özeldir, başkalarıyla paylaşmayınız."
 10. Salt okunur statülerde (`UNDER_REVIEW`, `DOCUMENTS_APPROVED`, `IN_PROCESS`, `COMPLETED`, `CANCELLED`) yükleme/değiştirme/kaldırma/gönderim öğeleri gösterilmez; statüye uygun bilgi kutusu gösterilir.
@@ -342,10 +342,8 @@ Hassas alanlar `data-sensitive` ile işaretlidir (ekran görüntüsü maskesi). 
 |---|---|---|
 | PortalShell | `portal-shell.tsx` | Header metin logo (giriş/çıkış öğesi yok), `main` `max-w-2xl`, safe-area dolgusu; footer "Bu bağlantı size özeldir, başkalarıyla paylaşmayınız." |
 | WelcomeCard | `welcome-card.tsx` | "Merhaba, {Ad Soyad}" (h1), `dl`: Başvuru No, Durum rozeti, Hizmet (snapshot), Oluşturulma tarihi (`Europe/Istanbul`); statü mesajı bilgi kutusu; COMPLETED'a "(Resmî vize sonucu değildir.)" |
-| ProcessStepper | `process-stepper.tsx` | `ol`; `<sm` dikey, `sm+` yatay; tamamlandı/aktif/sırada + düzeltmede uyarı ikonu; `aria-current="step"`; CANCELLED'da nötr bilgi kartı; "vize sonucu veya süre hakkında bilgi vermez" notu |
-| DocumentProgress | `document-progress.tsx` | "X / Y zorunlu evrak yüklendi · %Z", `role="progressbar"` + `aria-valuenow`; çubuk SVG (CSP — satır içi stil yok); toplam/eksik/onaylanan/düzeltme bekleyen satırları; zorunlu evrak yoksa "Zorunlu evrak bulunmuyor" |
-| DocumentCard | `document-card.tsx` | Sıra numaralı başlık, Zorunlu/İsteğe bağlı + durum rozeti, düzeltme açıklaması (`role="status"`), açıklama, "Nasıl yüklemeliyim?" (`details` varsayılan açık, klavyeyle aç/kapa), sabit dosya kuralı satırı; düzenlenebilir statüde onaylanmamış evrakta "PDF yükleme yakında kullanıma açılacak." kutusu (dosya seçici yok, sahte başarı yok) |
-| SubmitPlaceholder | `submit-placeholder.tsx` | Devre dışı "İncelemeye Gönder" + "yakında" açıklaması (PHASE 09) |
+| Süreç (WelcomeCard alt bölümü) | `welcome-card.tsx` | D-222: üst bilgi kartına entegre; `xl`+ yatay 11 aşama, daha darda kompakt dikey; tamamlandı/aktif/sırada + düzeltmede uyarı ikonu; `aria-current="step"`; CANCELLED'da nötr bilgi kartı; "vize sonucu veya süre hakkında bilgi vermez" notu |
+| DocumentCard | `document-card.tsx` | D-221: personel `StaffDocumentCard` ile aynı dil — başlıkta numara yok; sağ üst köşede dosya varsa inceleme işareti, yoksa (`isRequired`) zorunluluk yıldızı; ayrı "Zorunlu"/"Yüklenmedi" rozeti yok; düzeltme açıklaması (`role="status"`), açıklama ve talimat düz metin (D-222 — açılır kutu yok); kompakt yükleme alanı (illüstrasyon + düğme, metin yok) |
 | ContactCard | `contact-card.tsx` | `company.ts`; değer `null` → devre dışı Telefon/WhatsApp + "İletişim bilgisi yakında eklenecek." (uydurma numara yok) |
 | AccessMessage | `access-message.tsx` | Geçersiz bağlantı / oturum sona erdi / sayfa güncel değil / şu anda erişilemiyor; ikon + başlık (h1) + tek cümle; geçici hatada "Yeniden dene"; kişisel veri yok |
 | RevalidateOnReturn, ReloadButton | aynı klasör | Görünmez yeniden doğrulama; erişilebilir buton |

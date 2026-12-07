@@ -134,17 +134,26 @@
 ## 11. İlerleme Göstergeleri
 
 ### 11.1 Başvuru süreci
-5 adım: **1 Kayıt Oluşturuldu → 2 Evrak Yükleme → 3 Evrak İnceleme → 4 Başvuru İşlemleri → 5 Süreç Tamamlandı**
+Müşteri paneli (D-219) 11 adım: **1 Kayıt Oluşturuldu → 2 Evrak Yükleme → 3 Evrak İnceleme → 4 DS-160 → 5 Vize Harcı → 6 Randevu Tarihi → 7 Hazırlık Planlaması → 8 Prova → 9 Rezervasyonlar → 10 Randevu Günü → 11 Tamamlandı**. Personel detayı iş akışının 14 aşamasının tamamını gösterir. İç aşamalardan Randevu Hesabı, Randevu Alma ve Geri Bildirim müşteriye gösterilmez; müşteri bunların yerine görünen karşılığını görür (rozet, açıklama ve gösterge aynı):
 
-| Statü | Gösterim |
-|---|---|
-| `AWAITING_DOCUMENTS` | 1 tamam, 2 aktif |
-| `UNDER_REVIEW` | 1–2 tamam, 3 aktif |
-| `REVISION_REQUIRED` | 1 tamam, 2 aktif + **"Düzeltme bekleniyor"** uyarı rozeti |
-| `DOCUMENTS_APPROVED` | 1–3 tamam, 4 bekliyor |
-| `IN_PROCESS` | 1–3 tamam, 4 aktif |
-| `COMPLETED` | Tümü tamam — "CS Global danışmanlık süreciniz tamamlandı." (vize sonucu ifadesi yok) |
-| `CANCELLED` | Gösterge yerine nötr bilgi kartı: "Bu başvuru iptal edilmiştir." |
+| Statü | Müşteriye görünen | Gösterim |
+|---|---|---|
+| `AWAITING_DOCUMENTS` | aynı | 1 tamam, 2 aktif |
+| `UNDER_REVIEW` | aynı | 1–2 tamam, 3 aktif |
+| `REVISION_REQUIRED` | aynı | 1 tamam, 2 aktif + **"Düzeltme bekleniyor"** uyarı rozeti |
+| `DOCUMENTS_APPROVED` (eski kayıt) | aynı | 1–3 tamam, 4 bekliyor |
+| `DS160` | aynı | 1–3 tamam, 4 aktif |
+| `APPOINTMENT_ACCOUNT` | `VISA_FEE` | 1–4 tamam, 5 aktif |
+| `VISA_FEE` | aynı | 1–4 tamam, 5 aktif |
+| `APPOINTMENT_DATE` | aynı | 1–5 tamam, 6 aktif |
+| `APPOINTMENT_BOOKING` | `APPOINTMENT_DATE` | 1–5 tamam, 6 aktif |
+| `PREPARATION_PLANNING` | aynı | 1–6 tamam, 7 aktif |
+| `MOCK_INTERVIEW` | aynı | 1–7 tamam, 8 aktif |
+| `RESERVATIONS` | aynı | 1–8 tamam, 9 aktif |
+| `APPOINTMENT_DAY` | aynı | 1–9 tamam, 10 aktif |
+| `FOLLOW_UP` | `APPOINTMENT_DAY` | 1–9 tamam, 10 aktif |
+| `COMPLETED` | aynı | Tümü tamam — "CS Global danışmanlık süreciniz tamamlandı." (vize sonucu ifadesi yok) |
+| `CANCELLED` | aynı | Gösterge yerine nötr bilgi kartı: "Bu başvuru iptal edilmiştir." |
 
 Gösterge vize onay olasılığı veya sonuç garantisi ifade etmez.
 

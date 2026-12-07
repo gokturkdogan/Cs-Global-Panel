@@ -2,6 +2,27 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) esinli; fazlara göre gruplanır. Tarihler `YYYY-MM-DD`.
 
+## [Portal yükleme bildirimleri — D-225] — 2026-12-07
+- Müşteri panelinde "N / N dosya yüklendi" çubuğu kaldırıldı; yükleme sonucu yalnızca toast ile; yükleme sürerken durum kutusu kalır. "Değiştir" ve "Kaldır" yan yana.
+
+## ["Formu indir" ve yıldız açıklaması — D-224] — 2026-12-07
+- Şablon düğmesi "Formu indir"; Evrak Bekleniyor'da "Evraklarım" başlığının yanında "Yıldızlı olanlar zorunludur".
+
+## [Boş form + PDF Yükle yan yana — D-223] — 2026-12-07
+- Şablonu olan evrakta "Boş formu indir" ve "PDF Yükle" yarı yarıya aynı satırda; diğer evraklar değişmedi.
+
+## [Portal sadeleştirme — D-222] — 2026-12-07
+- Süreç göstergesi üst bilgi kartına taşındı (geniş ekranda yatay); sağ panel kaldırıldı, sayfa tek sütun. Evrak kartları sadeleşti ve taşmalar giderildi; yükleme alanındaki "PDF dosyanızı seçin" ve "en fazla 10 MB" metinleri kaldırıldı. Alt gönderim barı tek satır (uyarı + düğme).
+
+## [Müşteri evrak alanı sadeleştirmesi — D-221] — 2026-12-07
+- Evrak ilerlemesi kaldırıldı; evrak kartları personelinkiyle aynı dilde (satır başına 3, yıldız = zorunlu, numara/ayrı rozet yok); "Yalnızca PDF" bilgi satırı ve "sıradaki adım" sayfa içi bağlantıları kaldırıldı; "İncelemeye Gönder" her genişlikte ekran altına sabit; genel kabuk daha geniş.
+
+## [Müşteri paneli masaüstü düzeni — D-220] — 2026-12-07
+- Masaüstünde iki sütun: solda içerik, sağda sabit "Başvuru süreci" paneli (kompakt dikey zaman çizelgesi); mobilde tek sütun korunur.
+
+## [Müşteri paneli statü eşlemesi — D-219] — 2026-12-07
+- Müşteri süreç göstergesi 11 aşama: Randevu Hesabı (Vize Harcı olarak), Randevu Alma (Randevu Tarihi olarak) ve Geri Bildirim (Randevu Günü olarak) müşteriye gösterilmez; rozet ve açıklama da eşlenmiş statüden. Personel detayı değişmedi.
+
 ## [İletişim değişikliğinde bağlantı yenileme — D-218] — 2026-12-06
 - Müşterinin telefonu veya e-postası değişince eski müşteri bağlantısı geçersiz olur ve otomatik yeni bağlantı oluşturulur; düzenleme modalı ve kayıt sonrası uyarı, yeni bağlantının müşteriyle tekrar paylaşılması gerektiğini söyler.
 

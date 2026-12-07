@@ -176,9 +176,7 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     for (const index of required) {
       await choosePdf(docs.nth(index), index === revised ? "kimlik-v1.pdf" : `evrak-${index}.pdf`);
     }
-    await expect(customer.getByTestId("document-progress")).toContainText(
-      `${required.length} / ${required.length} zorunlu evrak yüklendi · %100`,
-    );
+    // D-221: evrak ilerlemesi kaldırıldı — gönderim butonu zaten engel kalmayınca etkinleşir.
     // 10. İncelemeye gönder.
     await customer.getByRole("button", { name: "İncelemeye Gönder" }).click();
     await confirm(customer, "İncelemeye Gönder");
@@ -292,7 +290,8 @@ test.describe("ana senaryo — 19 adım (TESTING_STRATEGY §5.1)", () => {
     await openCustomerLink(customer, token);
     await expect(customer).toHaveURL(/\/portal\/[A-Za-z0-9_-]{22}$/);
     await expect(customer.getByTestId("portal-status-message")).toContainText(
-      "Randevu hesabınız danışmanlarımız tarafından oluşturuluyor.",
+      // D-219: Randevu Hesabı müşteriye Vize Harcı olarak görünür.
+      "Başvurunuz vize harcı aşamasında.",
     );
     await expect(customer.getByTestId("portal-staff-documents")).toContainText(
       "DS-160 Onay Belgesi",

@@ -35,7 +35,7 @@ const COPY: Record<AccessMessageKind, { title: string; description: string }> = 
 export function AccessMessage({ kind }: { readonly kind: AccessMessageKind }) {
   const { title, description } = COPY[kind];
   return (
-    <div className="grid gap-5" data-portal-state={kind}>
+    <div className="mx-auto grid w-full max-w-3xl gap-5" data-portal-state={kind}>
       <section className="cs-enter grid justify-items-center gap-3 rounded-3xl border bg-card px-5 py-10 text-center shadow-sm">
         {kind === "invalid" || kind === "expired" ? (
           <BrokenLinkIllustration />

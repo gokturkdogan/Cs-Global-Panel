@@ -279,14 +279,9 @@ test.describe("müşteri portalı (izole veritabanı)", () => {
     await expect(summary).toContainText(app.number);
     await expect(summary).toContainText(app.serviceName);
     await expect(summary).toContainText("Evrak Bekleniyor");
-    await expect(page.getByTestId("portal-status-message")).toHaveText(
-      "Gerekli evraklarınızı yükleyip incelemeye gönderin.",
-    );
+    // D-221: AWAITING_DOCUMENTS'ta durum açıklaması ve evrak ilerlemesi kaldırıldı (Evraklarım zaten altta).
+    await expect(page.getByTestId("portal-status-message")).toHaveCount(0);
     await expect(page.locator('[aria-current="step"]')).toContainText("Evrak Yükleme");
-    await expect(page.getByTestId("document-progress-text")).toHaveText(
-      "0 / 2 zorunlu evrak yüklendi · %0",
-    );
-    await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
     const titles = await page
       .getByTestId("portal-document")
       .getByRole("heading", { level: 3 })
@@ -641,10 +636,6 @@ test.describe("müşteri portalı (izole veritabanı)", () => {
       "Bazı evraklarınızın düzeltilmesi gerekiyor.",
     );
     await expect(page.locator('[aria-current="step"]')).toContainText("Düzeltme bekleniyor");
-    await expect(page.getByTestId("document-progress")).toContainText("Düzeltme bekleyen evrak: 1");
-    await expect(page.getByTestId("document-progress-text")).toHaveText(
-      "1 / 2 zorunlu evrak yüklendi · %50",
-    );
     await expect(
       page
         .getByTestId("portal-document")
@@ -663,7 +654,8 @@ test.describe("müşteri portalı (izole veritabanı)", () => {
     await expect(page.getByTestId("portal-status-message")).toContainText(
       "CS Global danışmanlık süreciniz tamamlandı. (Resmî vize sonucu değildir.)",
     );
-    await expect(page.locator('[data-state="done"]')).toHaveCount(5);
+    // D-219: portal 11 müşteri aşaması gösterir; COMPLETED'ta hepsi tamam.
+    await expect(page.locator('[data-state="done"]')).toHaveCount(11);
     await expect(page.getByTestId("pdf-upload")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "İncelemeye Gönder" })).toHaveCount(0);
     await shot(page, testInfo, "status-completed");
@@ -682,8 +674,7 @@ test.describe("müşteri portalı (izole veritabanı)", () => {
       documents: [{ title: "Ek Belge", required: false }],
     });
     await openCustomerLink(page, optionalOnly.token);
-    await expect(page.getByTestId("document-progress")).toContainText("Zorunlu evrak bulunmuyor.");
-    await expect(page.getByRole("progressbar")).toHaveCount(0);
+    await expect(page.getByTestId("portal-document")).toHaveCount(1);
   });
 
   for (const width of [320, 360, 375, 390, 414, 430, 768, 1024, 1440]) {
@@ -723,19 +714,17 @@ test.describe("müşteri portalı (izole veritabanı)", () => {
     });
   }
 
-  test("klavye: odak görünür, ayrıntı aç/kapa klavyeyle çalışır", async ({ page, runtimeDb }) => {
+  test("klavye: yükleme düğmesi odak alır (D-222: talimat açılır kutu değil düz metin)", async ({
+    page,
+    runtimeDb,
+  }) => {
     const app = await seedApplication(runtimeDb, userId);
     await openCustomerLink(page, app.token);
-    const summary = page.locator("summary").first();
-    // Akışla gelen içerik yerine yerleşene kadar (gizli kapsayıcıdan taşınma odağı düşürür).
-    await expect(summary).toBeVisible();
+    const upload = page.getByTestId("portal-document").first().getByRole("button").first();
+    await expect(upload).toBeVisible();
     await expect(async () => {
-      await summary.focus();
-      await expect(summary).toBeFocused({ timeout: 1_000 });
+      await upload.focus();
+      await expect(upload).toBeFocused({ timeout: 1_000 });
     }).toPass({ timeout: 10_000 });
-    const details = page.locator("details").first();
-    await expect(details).toHaveAttribute("open", "");
-    await page.keyboard.press("Enter");
-    await expect(details).not.toHaveAttribute("open", "");
   });
 });
